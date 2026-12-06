@@ -9,8 +9,9 @@
 # read & write permission).
 #
 # The version number comes from the tag (e.g. v0.3.0 -> 0.3.0).
-# The website (website/) is deployed to Cloudflare Pages (meshdisk.com) with every release
-# and can also be deployed by hand via "Run workflow" (workflow_dispatch).
+# The website (website/) is deployed to Cloudflare (Worker with static assets, meshdisk.com and
+# www.meshdisk.com) with every release and can also be deployed by hand via "Run workflow".
+# Cloudflare token: template "Edit Cloudflare Workers", zone meshdisk.com.
 name: Container
 
 on:
@@ -85,8 +86,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      PROJECT: meshdisk
-      DOMAINS: meshdisk.com www.meshdisk.com
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,40 +97,29 @@ jobs:
           img="${{ secrets.DOCKER_USER }}/meshdisk"
           cp -r website _site
           find _site -name '*.html' -exec sed -i "s|{{VERSION}}|${v:-dev}|g; s|{{DOCKER_IMAGE}}|${img}|g" {} +
-          echo "version ${v:-dev}, image ${img}"
-      - name: Cloudflare account and Pages project
+          echo "version ${v:-dev}"
+      - name: Cloudflare account
         run: |
-          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$@"; }
           api https://api.cloudflare.com/client/v4/user/tokens/verify | jq -c '{token:.result.status,errors}'
           # account ID: secret CLOUDFLARE_ACCOUNT_ID, else from the zone meshdisk.com, else the account list
           acc="${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
           [ -n "$acc" ] || acc=$(api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -r '.result[0].account.id // empty')
           [ -n "$acc" ] || acc=$(api https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id // empty')
-          if [ -z "$acc" ]; then
-            api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -c '{zones:.success,errors}'
-            echo "::error::no Cloudflare account ID: give the token Zone:Read for meshdisk.com or add the secret CLOUDFLARE_ACCOUNT_ID"; exit 1
-          fi
+          [ -n "$acc" ] || { echo "::error::no Cloudflare account ID: the token needs Zone:Read for meshdisk.com"; exit 1; }
           echo "CLOUDFLARE_ACCOUNT_ID=$acc" >> "$GITHUB_ENV"
-          base=https://api.cloudflare.com/client/v4/accounts/$acc/pages/projects
-          if [ "$(api "$base/$PROJECT" | jq -r .success)" != true ]; then
-            r=$(api -X POST "$base" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
-            echo "$r" | jq -c '{success,errors}'
-            [ "$(echo "$r" | jq -r .success)" = true ] || exit 1
-          fi
-      - name: Deploy
-        run: npx --yes wrangler@4 pages deploy _site --project-name "$PROJECT" --branch main --commit-dirty=true
-      - name: Custom domains and DNS
+      - name: Deploy (Cloudflare Workers with static assets, meshdisk.com + www)
         run: |
-          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
-          base=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/domains
-          zone=$(api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -r '.result[0].id')
-          for d in $DOMAINS; do
-            api -X POST "$base" -d "{\"name\":\"$d\"}" | jq -c '{domain:"'"$d"'",success,errors}'
-            if [ -n "$zone" ] && [ "$zone" != null ] &&
-               [ "$(api "https://api.cloudflare.com/client/v4/zones/$zone/dns_records?name=$d" | jq '.result | length')" = 0 ]; then
-              api -X POST "https://api.cloudflare.com/client/v4/zones/$zone/dns_records" \
-                -d "{\"type\":\"CNAME\",\"name\":\"$d\",\"content\":\"$PROJECT.pages.dev\",\"proxied\":true}" |
-                jq -c '{dns:"'"$d"'",success,errors}'
-            fi
-          done
-          api "$base" | jq -c '.result[] | {name,status}'
+          cat > wrangler.toml <<'TOML'
+          name = "meshdisk-website"
+          compatibility_date = "2026-12-01"
+          workers_dev = false
+          routes = [
+            { pattern = "meshdisk.com", custom_domain = true },
+            { pattern = "www.meshdisk.com", custom_domain = true },
+          ]
+          [assets]
+          directory = "./_site"
+          not_found_handling = "404-page"
+          TOML
+          npx --yes wrangler@4 deploy
