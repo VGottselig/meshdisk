@@ -1,13 +1,13 @@
 // Package version: MeshDisk version number.
 //
-// Base is set by hand (bigger steps, e.g. "0.2" or "1.0"). The last component is counted
-// up automatically by the GitHub build, which sets Version via -ldflags:
+// Released versions get their number from the Git tag (v0.3.0 -> 0.3.0); the release build
+// sets Version via -ldflags:
 //
-//	-X github.com/vgottselig/meshdisk/internal/version.Version=0.1.17
+//	-X github.com/vgottselig/meshdisk/internal/version.Version=0.3.0
 package version
 
-// Base: the hand-maintained start of the version number.
+// Base: the hand-maintained start of the version number for local builds.
 const Base = "0.2"
 
-// Version: set at build time; local builds use Base-dev.
+// Version: set by the release build; local builds use Base-dev.
 var Version = Base + "-dev"

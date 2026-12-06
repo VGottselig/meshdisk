@@ -41,9 +41,9 @@ mkdir -p data/{config,repo,hold,restore} && sudo chown -R 1000:1000 data
 docker compose up -d --build
 ```
 
-Without building yourself: GitHub builds a ready image for amd64 and arm64 on every commit to
-`main` (`ghcr.io/vgottselig/meshdisk:latest`). Remove the `build:` block from
-`docker-compose.yml`, enter `image: ghcr.io/vgottselig/meshdisk:latest`, then run
+Without building yourself: every release (Git tag `vX.Y.Z`) is published as a ready image for
+amd64 and arm64 (`ghcr.io/vgottselig/meshdisk:latest` or `:X.Y.Z`). Remove the `build:` block
+from `docker-compose.yml`, enter `image: ghcr.io/vgottselig/meshdisk:latest`, then run
 `docker compose pull && docker compose up -d`. As long as the repository is private, run
 `docker login ghcr.io` first (GitHub user + token with `read:packages`).
 

@@ -1,9 +1,10 @@
-# Builds the Docker image (amd64 + arm64) and pushes it to the GitHub Container Registry:
-#   ghcr.io/vgottselig/meshdisk:latest   (state of main)
-#   ghcr.io/vgottselig/meshdisk:0.1.N    (version, counted up on every push to main)
-#   ghcr.io/vgottselig/meshdisk:<sha>    (every commit)
-# Version = Base from internal/version/version.go + "." + running build number; the commit
-# gets the Git tag vX.Y.N. A manually set tag vX.Y.Z builds exactly that version.
+# Tests on every push; releases only for version tags.
+#
+#   push to main         -> tests + trial builds for Windows/macOS, nothing is published
+#   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
+#                           ghcr.io/vgottselig/meshdisk:X.Y.Z and :latest
+#
+# The version number comes from the tag (e.g. v0.3.0 -> 0.3.0).
 name: Container
 
 on:
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # set the version's Git tag
+  contents: read
   packages: write
 
 jobs:
@@ -32,18 +33,13 @@ jobs:
 
   image:
     needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - id: v
-        name: Determine version
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            base=$(sed -n 's/^const Base = "\(.*\)"/\1/p' internal/version/version.go)
-            echo "version=${base}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          fi
+        name: Version from the tag
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -56,9 +52,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/meshdisk
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.v.outputs.version }}
-            type=sha,format=short,prefix=
+            type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -70,8 +65,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Set Git tag
-        if: github.ref_type == 'branch'
-        run: |
-          git tag "v${{ steps.v.outputs.version }}"
-          git push origin "v${{ steps.v.outputs.version }}"
