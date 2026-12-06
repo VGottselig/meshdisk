@@ -1,0 +1,198 @@
+// MeshDisk: backup and sync among friends – one program with Syncthing (transfer), restic
+// (archive) and its own web UI.
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"sort"
+	"time"
+
+	"github.com/vgottselig/meshdisk/internal/agent"
+	"github.com/vgottselig/meshdisk/internal/config"
+	"github.com/vgottselig/meshdisk/internal/mesh"
+	"github.com/vgottselig/meshdisk/internal/model"
+	"github.com/vgottselig/meshdisk/internal/placement"
+	"github.com/vgottselig/meshdisk/internal/syncthing"
+	"github.com/vgottselig/meshdisk/internal/version"
+	"github.com/vgottselig/meshdisk/internal/web"
+)
+
+const usage = "Commands: run | id | join <id|code> [address] | invite <id> <name> [address] " +
+	"| leave | status | key [confirm] | health | version"
+
+func main() {
+	args := os.Args[1:]
+	cmd := "run"
+	if len(args) > 0 {
+		cmd, args = args[0], args[1:]
+	}
+	if cmd == "version" {
+		fmt.Println(version.Version)
+		return
+	}
+	if cmd == "health" {
+		os.Exit(health())
+	}
+	s, err := config.FromEnv()
+	if err != nil {
+		fail(err)
+	}
+	switch cmd {
+	case "run":
+		run(s)
+	case "id":
+		id, err := syncthing.New(s.StURL, s.StAPIKey).MyID()
+		if err != nil {
+			fail(err)
+		}
+		fmt.Println(id)
+	case "join":
+		need(args, 1)
+		fail(cliAgent(s).Join(args[0], opt(args, 1)))
+	case "invite":
+		need(args, 2)
+		fail(cliAgent(s).Invite(args[0], args[1], opt(args, 2)))
+	case "leave":
+		fail(cliAgent(s).SetLeaving(true))
+	case "status":
+		status(s)
+	case "key":
+		fmt.Println(s.RecoveryKey)
+		if opt(args, 0) == "confirm" {
+			sec := s.ReadSecrets()
+			t := true
+			sec.RecoveryConfirmed = &t
+			if err := s.SaveSecrets(sec); err != nil {
+				fail(err)
+			}
+			fmt.Println("Confirmed as saved.")
+		}
+	default:
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+}
+
+func fail(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func need(args []string, n int) {
+	if len(args) < n {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+}
+
+func opt(args []string, i int) string {
+	if i < len(args) {
+		return args[i]
+	}
+	return ""
+}
+
+func cliAgent(s *config.Settings) *agent.Agent {
+	a := agent.New(s)
+	id, err := a.ST.MyID()
+	if err != nil {
+		fail(err)
+	}
+	a.Me = id
+	return a
+}
+
+// health: check for Docker (web UI responds and the agent is ready).
+func health() int {
+	port := os.Getenv("MESHDISK_GUI_PORT")
+	if port == "" {
+		port = "22080"
+	}
+	c := http.Client{Timeout: 4 * time.Second}
+	r, err := c.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return 1
+	}
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		return 1
+	}
+	return 0
+}
+
+func run(s *config.Settings) {
+	a := agent.New(s)
+	a.Restart = func() {
+		if err := agent.RestartSelf(); err != nil {
+			agent.Log("Restart failed: " + err.Error())
+			os.Exit(1)
+		}
+	}
+	agent.Log(fmt.Sprintf("MeshDisk %s starting as '%s'", version.Version, s.Name))
+	if s.ManageSyncthing {
+		a.StProcess = agent.NewProcess(s)
+		if err := a.StProcess.Start(); err != nil {
+			fail(err)
+		}
+	}
+	if _, err := web.Serve(a, s.GUIPort, s.GUIPassword); err != nil {
+		fail(err)
+	}
+	a.Backup.Start()
+	if err := a.WaitForSyncthing(2 * time.Minute); err != nil {
+		fail(err)
+	}
+	a.ConfigureSyncthingGUI()
+	a.Loop()
+}
+
+func status(s *config.Settings) {
+	m := mesh.New(s.MeshDir(), nil, nil)
+	group, nodes := m.ReadGroup(), m.ReadNodes()
+	now := model.Now()
+	pl := placement.Compute(nodes, group, now)
+	name := func(id string) string {
+		if n, ok := nodes[id]; ok && n.Name != "" {
+			return n.Name
+		}
+		return model.Short(id)
+	}
+	fmt.Printf("Group '%s', %d nodes, default copies: %d\n", group.Name, len(nodes), group.Replicas)
+	ids := make([]string, 0, len(nodes))
+	for id := range nodes {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return nodes[ids[i]].Name < nodes[ids[j]].Name })
+	for _, id := range ids {
+		n := nodes[id]
+		fmt.Printf("  %-10s %-8s hb=%s offered=%gGB folders=%d holds=%d\n", name(id),
+			placement.NodeState(n, now, group), n.Heartbeat, n.OfferedGB, len(n.Repos), len(n.Holding))
+	}
+	fmt.Println("Placement:")
+	fids := make([]string, 0, len(pl.Targets))
+	for f := range pl.Targets {
+		fids = append(fids, f)
+	}
+	sort.Strings(fids)
+	for _, f := range fids {
+		repo := nodes[pl.Owners[f]].Repos[f]
+		parts := ""
+		for i, t := range pl.Targets[f] {
+			if i > 0 {
+				parts += ", "
+			}
+			parts += fmt.Sprintf("%s(%.0f%%)", name(t), repo.Replicas[t].Pct)
+		}
+		if parts == "" {
+			parts = "-"
+		}
+		fmt.Printf("  %-28s %dx -> %s\n", f, repo.Copies, parts)
+	}
+	for _, w := range pl.Warnings {
+		fmt.Println("WARN", w)
+	}
+}

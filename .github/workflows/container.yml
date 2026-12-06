@@ -1,0 +1,77 @@
+# Builds the Docker image (amd64 + arm64) and pushes it to the GitHub Container Registry:
+#   ghcr.io/vgottselig/meshdisk:latest   (state of main)
+#   ghcr.io/vgottselig/meshdisk:0.1.N    (version, counted up on every push to main)
+#   ghcr.io/vgottselig/meshdisk:<sha>    (every commit)
+# Version = Base from internal/version/version.go + "." + running build number; the commit
+# gets the Git tag vX.Y.N. A manually set tag vX.Y.Z builds exactly that version.
+name: Container
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # set the version's Git tag
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+      # also compiles for Windows and macOS (check that nothing is Linux-specific)
+      - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk
+      - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Determine version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            base=$(sed -n 's/^const Base = "\(.*\)"/\1/p' internal/version/version.go)
+            echo "version=${base}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/meshdisk
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.v.outputs.version }}
+            type=sha,format=short,prefix=
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          pull: true
+          push: true
+          build-args: MESHDISK_VERSION=${{ steps.v.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Set Git tag
+        if: github.ref_type == 'branch'
+        run: |
+          git tag "v${{ steps.v.outputs.version }}"
+          git push origin "v${{ steps.v.outputs.version }}"

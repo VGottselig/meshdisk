@@ -1,0 +1,281 @@
+# MeshDisk
+
+Distributed, encrypted backup for small groups who know each other – family, friends, a
+small office. Everyone provides some storage and in return backs up their data with the
+others.
+
+- **Encrypted at the others:** whoever holds copies only sees encrypted blocks – no file
+  names, no folder names, not even what the folder is called.
+- **No central server:** the devices coordinate through a shared folder and distribute the
+  copies themselves (rendezvous hashing). If a device fails permanently, its copies are
+  redistributed.
+- **A single secret:** the recovery key. All passwords are derived from it. With it you get
+  everything back after a total loss.
+- **Trash instead of instant deletion:** deleted and changed files stay restorable for a
+  configurable time.
+- **Several devices per account:** e.g. back up the PC and provide storage on the NAS. Your
+  own backups never end up on your own devices.
+- **Sync with your own devices:** backed-up folders can additionally be kept as normal files
+  on your other devices, synced in both directions – like OneDrive, without a cloud.
+
+Technology: a Docker image with [Syncthing](https://syncthing.net) (transfer, "untrusted
+devices" encryption), [restic](https://restic.net) (versioning, deduplication) and MeshDisk
+itself: a single Go program (agent and web UI) that can also be built for Windows and macOS.
+Background: [docs/CONCEPT.md](docs/CONCEPT.md).
+
+> **Status: prototype.** Good enough for trying out and testing, not yet meant as the only
+> backup of important data.
+
+---
+
+## Installation
+
+Every member runs **one container** on a machine that is on as often as possible (NAS, home
+server, Raspberry Pi or your own PC). Requirement: Docker with Compose.
+
+```bash
+git clone https://github.com/VGottselig/meshdisk.git
+cd meshdisk
+nano docker-compose.yml                       # adjust folders and password (see below)
+mkdir -p data/{config,repo,hold,restore} && sudo chown -R 1000:1000 data
+docker compose up -d --build
+```
+
+Without building yourself: GitHub builds a ready image for amd64 and arm64 on every commit to
+`main` (`ghcr.io/vgottselig/meshdisk:latest`). Remove the `build:` block from
+`docker-compose.yml`, enter `image: ghcr.io/vgottselig/meshdisk:latest`, then run
+`docker compose pull && docker compose up -d`. As long as the repository is private, run
+`docker login ghcr.io` first (GitHub user + token with `read:packages`).
+
+Then open `http://<host>:22080`. The setup wizard asks for everything needed: name, recovery
+key, group (found a new one or join), folders, schedule, storage.
+
+The [`docker-compose.yml`](docker-compose.yml) at a glance – everything marked **[optional]**
+can stay commented out:
+
+```yaml
+# MeshDisk – one device of the group.
+#
+#   [required]     must stay like this or be adjusted
+#   [recommended]  should be set
+#   [optional]     can stay commented out
+#
+# Only what the container needs to run is here. Everything else – name, group, folders,
+# schedule, storage – is set in the web UI. It is stored in ./data/config and survives
+# restarts and updates.
+#
+# Start:   docker compose up -d --build
+# Update:  git pull && docker compose up -d --build --pull always
+
+services:
+  meshdisk:
+    build:
+      context: .
+      args:
+        SYNCTHING_VERSION: "2"          # [optional] "2" = latest 2.x at build time, or fixed, e.g. "2.1.7"
+    image: meshdisk
+    container_name: meshdisk
+    restart: unless-stopped
+
+    ports:
+      - "22080:22080"                   # [required] web UI: http://<host>:22080
+                                        #   port taken? change only the left number, e.g. "9999:22080"
+      - "22000:22000/tcp"               # [recommended] Syncthing: others can connect directly.
+      - "22000:22000/udp"               #   Works without, but often slower (via relay servers).
+    # network_mode: host                # [optional] instead of "ports": full discovery in the LAN
+
+    environment:
+      TZ: Europe/Berlin                 # [recommended] time zone for the schedule and display
+      # MESHDISK_GUI_PASSWORD: "..."   # [optional] login: user admin + this password.
+                                        #   Without = web UI without login (meant for a home network).
+                                        #   Set it if other devices in the network must not read along
+                                        #   (the web UI shows the recovery key) or when accessed via a
+                                        #   reverse proxy. ASCII only; write $ as $$.
+      # MESHDISK_ADDRESS: "tcp://my-address.example:22000"
+                                        # [optional] only if port 22000 is forwarded in the router
+      # MESHDISK_GUI_PORT: "22080"      # [optional] port inside the container, only needed with network_mode: host
+      # MESHDISK_ST_GUI_PASSWORD: "..." # [optional] Syncthing UI on port 8384 for troubleshooting
+                                        #   (then also add "8384:8384" under ports)
+
+    volumes:
+      # create the folders first: mkdir -p data/{config,repo,hold,restore}
+      #                           sudo chown -R 1000:1000 data
+      - ./data/config:/config           # [required] key, settings, device ID – never delete!
+      - ./data/repo:/data/repo          # [required] your encrypted backup
+      - ./data/hold:/data/hold          # [required] copies of the others (size: what you provide)
+      - ./data/restore:/restore         # [required] restores go here
+      # - /mnt/disk2/meshdisk:/data/hold2   # [optional] another storage location, e.g. a second disk
+
+      # Folders you CAN back up from – read-only (:ro). Mounting does not mean backing up: what is
+      # backed up is chosen in the web UI. So you may well mount a whole disk (e.g.
+      # D:/:/sources/D:ro) and pick individual folders from it.
+      # A device that only provides storage (e.g. a NAS) needs none.
+      - /home/me/Documents:/sources/Documents:ro   # [adjust]
+      - /home/me/Photos:/sources/Photos:ro         # [adjust]
+      # If a folder should also be synced in both directions with your own devices
+      # (share with …), mount it without :ro – otherwise only from the original to the devices.
+```
+
+### Good to know
+
+- **Real-time or archive:** under *What to back up* you choose the mode per folder.
+  - **Real-time** *(default)*: every change goes to the others encrypted right away; they keep
+    deleted and overwritten versions (as long as the trash period, 30 days by default). Needs
+    **no extra space** on your device, but full size plus every old version in full at the
+    others. Single files and versions are restored under *Restore* as long as a member holding
+    your copy is reachable. Good for photos, videos, music.
+  - **Archive**: fixed snapshots on a schedule as an encrypted, compressed archive (restic).
+    Needs about the folder size again on your device; restoring also works without a
+    connection. Good for documents and anything that changes often.
+  - Switching the mode transfers the folder again; the old backup at the others is deleted
+    once the new one is complete.
+- **Language:** the web UI is in English by default; switch to **DE** at the top right (the
+  browser remembers it). Translations: `internal/web/static/i18n/de.json` – fixed texts and
+  patterns with placeholders `{1}`, `{2}` …, including messages from the agent. If an entry is
+  missing, the English text is shown.
+- **Save the recovery key in a password manager.** Without it your backups are useless after
+  losing the device, and nobody in the group can recover it.
+- **Joining a group:** a member creates an invite code under *Overview → Members → Invite
+  someone* (valid once, 7 days) and sends it to you. You paste it in the wizard and are
+  admitted automatically as soon as the member is online. Without a code it also works via the
+  device IDs – then in both directions.
+- **Restarts and updates:** all settings are in `data/config` and survive restarts, even
+  recreating the container. The wizard only starts as long as no recovery key is stored.
+- **Share with your own devices (sync):** every backed-up folder can additionally be shared with
+  your own devices under *What to back up*. There it is kept as normal files and synced in both
+  directions – like OneDrive, only without a cloud. Only what is backed up can be shared.
+  - **Which devices:** MeshDisk devices of your account are available automatically. Devices
+    running only Syncthing (laptop, tablet …) are added with their device ID under *Settings →
+    Own devices for sharing*. Other members of the group never get plain text; their device IDs
+    are rejected.
+  - **Connecting:** add the device, add this device in Syncthing there, tick it under *What to
+    back up* and save, then accept the offer there – preferably into an empty folder. Another
+    MeshDisk device of your account shows the offer in the overview.
+  - **Both directions** only if the folder is mounted without `:ro`; otherwise changes only go
+    from the original to the devices (the web UI points this out).
+  - **Deleting applies everywhere.** A file comes back from the backup (trash).
+  - **Conflicts:** if the same file is changed on two devices while they are not connected, both
+    versions are kept (`…sync-conflict-…`); the overview shows this.
+  - **Disconnecting:** untick – the files stay on both sides. When reconnecting, anything
+    deleted on one side in the meantime may come back.
+- **More folders or disks:** the container only sees what is mounted under `volumes`. Add a new
+  volume, run `docker compose up -d`, then select it in the web UI.
+- **What is set where:** the Compose file only covers running the container (ports, volumes,
+  password, address). Name, group, folders, schedule and storage are set once in the web UI –
+  they end up in `data/config`.
+- **Without a browser, e.g. a NAS nobody ever touches:** mounting an existing `config` folder is
+  enough; with a recovery key in it no wizard starts, and the device keeps running with its
+  settings (moving to new hardware, recreated container). Only use the `config` folder of *this*
+  device – a copy from another device would be the same device twice (same device ID). If that
+  happens anyway, MeshDisk notices within a few minutes: the container that was already running
+  stays the device. The copy continues as a separate device of your account (new device ID, name
+  e.g. `emil-2`, no folders, 0 GB) and is invited into the group automatically by the original.
+  Nothing is deleted – the old contents of `config` are in `config/copy-…`, data copied along in
+  `repo`/`hold` stays where it is.
+- **Who may do what?** Every device signs its entries in the group folder with the key of its
+  Syncthing installation; forged or replayed entries are ignored and shown as a warning. So
+  nobody can throw another member out of the group. What is possible:
+  - **Exclude for me** (member list): you no longer connect to the device, hold nothing for it,
+    and your backups do not go there. Affects only you, is visible to everyone and reversible.
+  - **Remove yourself:** first *Leave group*. Once your copies for others are redistributed,
+    "Remove from the group for good" appears under *Advanced*.
+  - **Remove own devices**, e.g. a lost one: only for devices of your account and only once
+    their backups are continued by another device.
+  - Devices gone for more than 90 days are hidden in the member list (expandable).
+- **Security:** without `MESHDISK_GUI_PASSWORD` the web UI is reachable without login – meant for
+  a home network with trusted devices. It shows the recovery key: if guests or unknown devices
+  are in the same network, set a password. Never expose it directly to the internet – for access
+  on the go use a VPN or a reverse proxy with HTTPS (then with a password).
+
+---
+
+## Try the demo
+
+The demo starts five devices on one machine (anna, bernd, carla, dora, dora-pc) with sample
+data and shortened deadlines. Requirement: Linux or WSL with Docker and Docker Compose, `curl`,
+`python3` (only for the demo script).
+
+```bash
+git clone https://github.com/VGottselig/meshdisk.git
+cd meshdisk/testbed
+./up.sh
+```
+
+Then in the browser:
+
+| Device | Web UI | Role |
+|---|---|---|
+| anna | http://localhost:18081 | founder, **not set up yet** – the setup wizard starts here |
+| bernd, carla | :18082, :18083 | back up documents and photos, run "occasionally" |
+| dora | :18084 | home server, runs 24/7 |
+| dora-pc | :18085 | second device in dora's account, only backs up |
+
+To try out: `docker compose stop dora` simulates a failure (redistribution after ~2 minutes),
+`./status.sh bernd` shows the group from bernd's point of view. The procedure after a total
+loss is described in [testbed/README.md](testbed/README.md).
+Tear down: `docker compose down -v`.
+
+---
+
+## Restore
+
+- **Single files or folders:** *Restore* → choose folder and snapshot → browse → *Restore*.
+  The result lands in a new subfolder of `data/restore`; nothing is overwritten. *Trash* shows
+  deleted files. For real-time folders, pick a version of a file and restore it.
+- **After a total loss:** reinstall MeshDisk, choose **"Replace a lost device"** in the wizard,
+  enter the recovery key and join the group. The old device's backups appear under *Restore*:
+  *Download* → browse/restore → *Continue here …* (the backup continues in the same repository,
+  with almost no new upload) → *Mark as lost*.
+
+## Command line
+
+```bash
+docker exec meshdisk meshdisk id                 # own device ID
+docker exec meshdisk meshdisk status             # group status
+docker exec meshdisk meshdisk key [confirm]      # show/confirm the recovery key
+docker exec meshdisk meshdisk invite <ID> <name> # invite someone
+docker exec meshdisk meshdisk join <ID|code>     # join a group
+docker exec meshdisk meshdisk leave              # leave the group in an orderly way
+docker exec meshdisk meshdisk version            # version number
+```
+
+## Development
+
+Requirement: [Go](https://go.dev) 1.27 or later.
+
+```bash
+go test ./...                                      # tests
+go build -o meshdisk ./cmd/meshdisk                # build the program
+GOOS=windows GOARCH=amd64 go build ./cmd/meshdisk  # e.g. for Windows
+docker build -t meshdisk .                         # Docker image
+```
+
+Layout: `cmd/meshdisk` (command line, start), `internal/agent` (main loop, status, shares,
+real-time, recovery), `internal/placement` (distribution, accounts, states),
+`internal/reconcile` (Syncthing desired/actual reconciliation), `internal/mesh` (group folder,
+signatures), `internal/backup` (restic), `internal/heal` (restart stuck folders),
+`internal/web` with `static/index.html` (web UI, embedded into the program).
+
+Paths outside Docker can be set via environment variables: `MESHDISK_CONFIG`,
+`MESHDISK_REPO_DIR`, `MESHDISK_HOLD_DIR`, `MESHDISK_RESTORE_DIR`, `MESHDISK_SOURCES_ROOT`,
+`MESHDISK_STORAGE_ROOT`; `syncthing` and `restic` are looked up next to the program or in the
+`PATH` (or `MESHDISK_SYNCTHING` / `MESHDISK_RESTIC`).
+
+## License
+
+MeshDisk is free software under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0): using, changing and passing it on is explicitly allowed. Whoever passes on a
+modified version or offers it to others as a service must also disclose its source code under
+the AGPL.
+
+The Docker image contains, unchanged:
+- [Syncthing](https://syncthing.net) – Mozilla Public License 2.0,
+  source code: <https://github.com/syncthing/syncthing>
+- [restic](https://restic.net) – BSD-2-Clause, source code: <https://github.com/restic/restic>
+
+The MeshDisk program also contains the Go standard library and `golang.org/x/crypto`,
+`golang.org/x/sys` (BSD-3-Clause) as well as `miscreant.go` (MIT).
+
+The image is based on the official `alpine` image (Alpine Linux). It includes programs under
+GPL-2.0 (including busybox, apk-tools); their source code is available from Alpine:
+<https://gitlab.alpinelinux.org/alpine/aports>.

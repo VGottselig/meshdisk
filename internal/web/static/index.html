@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshDisk</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+    --accent: #2f6fdb; --ok: #1f9d55; --warn: #c27c0e; --bad: #c8382e; --chip: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171d; --card: #1c2028; --text: #e6e9ef; --muted: #9098a9; --line: #2c323d;
+            --accent: #6b9cf0; --ok: #3fbf74; --warn: #e0a23a; --bad: #ec6a5f; --chip: #262b35; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 24px 8px;
+           max-width: 1080px; margin: 0 auto; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  main { max-width: 1080px; margin: 0 auto; padding: 8px 24px 40px;
+         display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  h3 { font-size: 14px; margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .big { font-size: 28px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .grow { flex: 1; min-width: 0; }
+  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .bar.ok > div { background: var(--ok); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--chip);
+          font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .chip.me { background: var(--accent); color: #fff; font-weight: 600; }
+  tr.me-row td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  td.bars { min-width: 220px; }
+  .sbar { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .sbar .track { height: 8px; border-radius: 4px; background: var(--chip); border: 1px solid var(--line);
+                box-sizing: border-box; overflow: hidden; }
+  .sbar .area { flex: 0 0 120px; }
+  .sbar .track.stor { background: #8b6fd6; border-color: #8b6fd6; }
+  .sbar .fill { height: 100%; background: var(--accent); }
+  .sbar .fill.over { background: var(--bad); }
+  .sbar .lbl { font-size: 12px; white-space: nowrap; }
+  .legend { font-weight: normal; font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+  .sw { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: middle; }
+  .sw.prov { background: var(--accent); } .sw.stor { background: #8b6fd6; }
+  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+  .banner { grid-column: 1 / -1; border-radius: 10px; padding: 12px 16px; border: 1px solid; }
+  .banner.warn { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+  .banner.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--card)); }
+  .banner.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--card)); }
+  .banner ul { margin: 4px 0 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; }
+  td { padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  input, select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+          background: var(--bg); color: var(--text); font: inherit; }
+  input.full { width: 100%; margin-bottom: 8px; }
+  input.num { width: 90px; }
+  input[type=radio], input[type=checkbox] { width: auto; margin: 0; }
+  input[type=range] { padding: 0; }
+  textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
+             background: var(--bg); color: var(--text); font: 13px ui-monospace, Consolas, monospace; }
+  button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: #fff; font: inherit; cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button.small { padding: 2px 9px; font-size: 13px; }
+  button.danger { border-color: var(--bad); background: transparent; color: var(--bad); }
+  .nav { margin-left: auto; display: flex; gap: 6px; }
+  .lang { display: flex; gap: 0; margin-left: 10px; }
+  .lang button { padding: 2px 8px; border-radius: 0; }
+  .lang button:first-child { border-radius: 6px 0 0 6px; }
+  .lang button:last-child { border-radius: 0 6px 6px 0; }
+  .lang button.active { background: var(--accent); color: #fff; }
+  .nav button { padding: 4px 12px; background: transparent; color: var(--accent); }
+  .nav button.active { background: var(--accent); color: #fff; }
+  /* tabs, not buttons: underline instead of fill */
+  .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line, #ddd); }
+  .tabs button { padding: 6px 12px; border: none; border-bottom: 2px solid transparent;
+                 border-radius: 0; margin-bottom: -1px; color: var(--muted, #666); }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600;
+                        cursor: default; }
+  .hidden { display: none !important; }
+  details summary { cursor: pointer; color: var(--muted); }
+  .msg { font-size: 13px; min-height: 1em; }
+  .events div { font-size: 12.5px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .opt { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+  .browser { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-top: 4px; }
+  .dir { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 14px; }
+  .dir:hover { background: var(--chip); }
+  .disk { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; display: flex; margin: 6px 0 2px; }
+  .disk .u { background: var(--muted); opacity: .45; } .disk .h { background: var(--accent); }
+  .quota { margin: 12px 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--chip); font-size: 14px; }
+  .savebar { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .savebar .msg { margin-right: auto; }
+  #settingsBar { position: sticky; bottom: 0; z-index: 5; background: var(--card); border: 1px solid var(--line);
+                 border-radius: 10px; padding: 10px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,.08); }
+  #settingsBar.dirty { border-color: var(--warn); }
+  #askSave { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--card); color: var(--text); }
+  #askSave::backdrop { background: rgba(0,0,0,.35); }
+  #askSave .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .folder { border-top: 1px solid var(--line); padding: 10px 0; }
+  .folder:first-child { border-top: 0; padding-top: 0; }
+  .reps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 14px; margin-top: 6px; }
+  .crumbs a { cursor: pointer; color: var(--accent); }
+  .file td:first-child { word-break: break-all; }
+  main.wizard { max-width: 820px; }
+  main.wizard > .card, main.wizard > .savebar { grid-column: 1 / -1; }
+  .steps { display: flex; gap: 4px; margin: 10px 0 2px; }
+  .steps div { flex: 1; height: 4px; border-radius: 2px; background: var(--chip); }
+  .steps div.done { background: var(--accent); }
+  .key { font: 600 20px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .04em; padding: 12px 14px;
+         border: 1px dashed var(--accent); border-radius: 8px; word-break: break-all; margin: 10px 0; }
+  .lead { font-size: 15px; margin: 0 0 10px; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line);
+            border-radius: 8px; margin: 8px 0; cursor: pointer; }
+  .choice input { margin-top: 4px; }
+  .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+  .note { padding: 8px 10px; border-radius: 6px; background: var(--chip); font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>MeshDisk</h1>
+  <span class="sub" id="sub">connecting …</span>
+  <nav class="nav">
+    <button class="active" data-view="overview">Overview</button>
+    <button data-view="restore">Restore</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+  <div class="lang" title="Language / Sprache">
+    <button class="ghost small" data-lang="en">EN</button><button class="ghost small" data-lang="de">DE</button>
+  </div>
+</header>
+
+<!-- ============================ Overview ============================ -->
+<main id="view-overview">
+  <div class="banner warn hidden" id="pwBanner">
+    <strong>Save your recovery key.</strong>
+    Without it your data cannot be restored from the other hosts. Save it in your password manager.
+    <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap">
+      <button class="ghost" id="pwShow">Show key</button>
+      <button id="pwConfirm">Saved in my password manager</button>
+    </div>
+    <div id="pwValue" class="hidden small" style="margin-top:8px"></div>
+  </div>
+  <div class="banner bad hidden" id="removedBanner"><strong>This device is no longer in the group</strong>
+    <p style="margin:6px 0 0" id="removedText"></p></div>
+  <div class="banner bad hidden" id="cloneBanner">
+    <strong>This device is running twice</strong>
+    <p style="margin:6px 0">A second container is using the same device ID – usually because the
+    <code>config</code> folder was copied. To keep things consistent, syncing and backups are paused here. Check which container is the right one:</p>
+    <ul style="margin:0 0 10px">
+      <li><strong>The right device:</strong> Shut down the other container (or reset it there as the copy) and keep this one running.</li>
+      <li><strong>The copy:</strong> Continues as a separate device of your account – with a new device ID, a new name, no folders and 0 GB until you configure it. Nothing is deleted; the previous contents of <code>config</code> moves to <code>config/kopie-…</code>.</li>
+    </ul>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button id="cloneKeep">This is the right device</button>
+      <button class="ghost" id="cloneReset">This is the copy – continue as a separate device</button>
+    </div>
+    <div id="cloneMsg" class="small" style="margin-top:6px"></div>
+  </div>
+  <div class="banner warn hidden" id="warnBanner"><strong>Notices</strong><ul id="warnList"></ul></div>
+  <div class="banner ok hidden" id="okBanner">All good: every folder is fully stored with the others.</div>
+
+  <section class="card wide">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
+      <h2 style="margin:0">My backup</h2>
+      <span class="muted small grow" id="backupPlan"></span>
+      <span class="msg" id="backupMsg"></span>
+      <button id="backupNow">Back up now</button>
+    </div>
+    <div id="folders"></div>
+  </section>
+
+  <section class="card wide hidden" id="recvCard">
+    <h2>Shares from your other devices</h2>
+    <div id="shareOffers"></div>
+    <div id="recvList"></div>
+  </section>
+
+  <section class="card">
+    <h2>I store for others</h2>
+    <div class="big" id="holdSize">–</div>
+    <div class="muted small" id="holdInfo"></div>
+    <div style="margin-top:12px" id="holding"></div>
+  </section>
+
+  <section class="card">
+    <h2>This device</h2>
+    <div class="small muted">Name</div><div id="myName">–</div>
+    <div class="small muted" id="myVersion" style="margin-top:2px"></div>
+    <div id="myAcctBox" class="hidden"><div class="small muted" style="margin-top:8px">Other devices of your account</div><div id="myAcct"></div></div>
+    <div class="small muted" style="margin-top:8px">Device ID (pass on to get invited)</div>
+    <div style="display:flex; gap:8px; align-items:center">
+      <code id="myId" class="grow">–</code>
+      <button class="ghost small" id="copyId">Copy</button>
+    </div>
+    <div class="small muted" style="margin-top:8px" id="bwInfo"></div>
+    <details style="margin-top:14px">
+      <summary>Advanced</summary>
+      <div class="small" style="margin-top:8px" id="stLink"></div>
+      <div style="margin-top:10px"><button class="danger" id="leaveBtn">Leave group</button>
+        <button class="danger hidden" id="removeSelfBtn">Remove from the group for good</button></div>
+      <div class="small muted" id="leaveInfo" style="margin-top:6px"></div>
+      <div class="events" style="margin-top:12px" id="events"></div>
+    </details>
+  </section>
+
+  <section class="card wide">
+    <h2>Group <span class="muted small" id="groupInfo"></span></h2>
+    <table>
+      <thead><tr><th>Member</th><th>State</th><th>Last seen</th><th>Storage <span class="legend"><i class="sw prov"></i>provides (used) <i class="sw stor"></i>backs up at others</span></th><th>Holds copies of</th><th></th></tr></thead>
+      <tbody id="nodes"></tbody>
+    </table>
+    <div class="muted small" id="pending" style="margin-top:8px"></div>
+    <div class="muted small" id="hiddenNodes" style="margin-top:4px"></div>
+    <div class="small" id="memberMsg" style="margin-top:4px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Members</h2>
+    <div class="tabs">
+      <button class="ghost active" data-tab="invite">Invite someone</button>
+      <button class="ghost" data-tab="join">Join a group</button>
+    </div>
+    <div id="tab-invite">
+      <div class="small muted">Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.</div>
+      <input class="full" id="codeName" placeholder="Name of the new member (optional, e.g. bernd)">
+      <button id="codeBtn">Create invite code</button> <span class="msg" id="codeMsg"></span>
+      <div id="codeBox" class="hidden">
+        <div style="display:flex; gap:8px; align-items:center; margin-top:8px">
+          <code class="grow" id="codeVal" style="word-break:break-all"></code>
+          <button class="ghost small" id="codeCopy">Copy</button>
+        </div>
+      </div>
+      <details style="margin-top:12px">
+        <summary class="small">Or invite with the new member's device ID</summary>
+        <input class="full" id="invId" placeholder="Device ID (XXXXXXX-XXXXXXX-…)">
+        <input class="full" id="invName" placeholder="Name, e.g. bernd">
+        <input class="full" id="invAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
+        <button id="invBtn">Invite</button> <span class="msg" id="invMsg"></span>
+      </details>
+    </div>
+    <div id="tab-join" class="hidden">
+      <div class="small muted">Paste a member's invite code – you will be admitted automatically. Without a code, the member's device ID also works; then the member must also invite you with your device ID.</div>
+      <input class="full" id="joinId" placeholder="Invite code (meshdisk:…) or a member's device ID">
+      <input class="full" id="joinAddr" placeholder="Address (optional)">
+      <button id="joinBtn">Join</button> <span class="msg" id="joinMsg"></span>
+    </div>
+  </section>
+</main>
+
+<!-- ============================= Restore ============================= -->
+<main id="view-restore" class="hidden">
+  <section class="card wide hidden" id="recCard">
+    <h2>Backups of your other devices</h2>
+    <div class="small muted">After a total loss, fetch your old device's backups from the other members here. They are decrypted with your recovery key. Then you can restore files and continue the backup on this device – almost nothing needs to be uploaded again.</div>
+    <table style="margin-top:8px">
+      <thead><tr><th>Backup</th><th>Size</th><th>Snapshot</th><th></th></tr></thead>
+      <tbody id="recList"></tbody>
+    </table>
+    <div class="note hidden" id="recMsg"></div>
+  </section>
+
+  <section class="card wide">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+      <h2 style="margin:0">Restore</h2>
+      <select id="rsFolder"></select>
+      <div class="tabs" style="margin:0" id="rsTabs">
+        <button class="ghost active" data-rtab="browse">Browse</button>
+        <button class="ghost" data-rtab="trash">Trash</button>
+      </div>
+    </div>
+    <div class="small muted" style="margin-top:6px">Restored files land in a new folder under
+      <code id="rsTarget">/restore</code> – nothing is overwritten.</div>
+
+    <div id="rtab-browse" style="margin-top:14px">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <span class="small muted">Snapshot from</span>
+        <select id="rsSnap"></select>
+        <span class="crumbs small grow" id="rsCrumbs"></span>
+        <button class="ghost small" id="rsRestoreDir">Restore this folder</button>
+      </div>
+      <table style="margin-top:8px">
+        <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+        <tbody id="rsList"></tbody>
+      </table>
+    </div>
+
+    <div id="rtab-rt" class="hidden" style="margin-top:14px">
+      <div class="small muted">Folders in <strong>Real-time</strong>: The members holding your copy keep deleted and overwritten versions. You see them here – decrypted only on this device. Restoring works as long as one of those members is reachable.</div>
+      <div style="display:flex; gap:10px; align-items:center; margin-top:8px; flex-wrap:wrap">
+        <input id="rtFilter" placeholder="Search file" style="width:220px">
+        <label class="small"><input type="checkbox" id="rtDeleted"> deleted only</label>
+        <button class="ghost small" id="rtReload">Reload</button>
+      </div>
+      <table style="margin-top:8px">
+        <thead><tr><th>File</th><th>Version</th><th>Held by</th><th></th></tr></thead>
+        <tbody id="rtList"></tbody>
+      </table>
+      <div id="rtReqs" style="margin-top:10px"></div>
+    </div>
+
+    <div id="rtab-trash" class="hidden" style="margin-top:14px">
+      <div class="small muted">Files that exist in older snapshots but are missing from the latest one.</div>
+      <table style="margin-top:8px">
+        <thead><tr><th>File</th><th>Last backed up</th><th></th></tr></thead>
+        <tbody id="trashList"></tbody>
+      </table>
+    </div>
+    <div class="note hidden" id="rsMsg"></div>
+  </section>
+
+  <section class="card wide hidden" id="versionsCard">
+    <div style="display:flex; align-items:center; gap:8px">
+      <h2 style="margin:0" class="grow">Versions of <code id="verPath"></code></h2>
+      <button class="ghost small" id="verClose">Close</button>
+    </div>
+    <table style="margin-top:8px">
+      <thead><tr><th>Snapshot</th><th>Size</th><th>File changed</th><th></th></tr></thead>
+      <tbody id="verList"></tbody>
+    </table>
+  </section>
+</main>
+
+<!-- ============================ Settings ============================ -->
+<main id="view-settings" class="hidden">
+  <section class="card wide wz-only" id="wzHead">
+    <div style="display:flex; align-items:baseline; gap:10px">
+      <h2 style="margin:0" class="grow">Setup</h2>
+      <span class="small muted" id="wzCount"></span>
+    </div>
+    <div class="steps" id="wzSteps"></div>
+  </section>
+
+  <section class="card wide wz-only" data-step="welcome">
+    <p class="lead"><strong>Welcome to MeshDisk.</strong></p>
+    <p>Your data is backed up encrypted with other members of your group – in return you provide storage for their backups. The others only ever see encrypted blocks of your data.</p>
+    <p>The wizard asks in a few steps for:</p>
+    <ol class="small">
+      <li>your recovery key,</li>
+      <li>the group,</li>
+      <li>which folders are backed up and how many copies,</li>
+      <li>how often backups run,</li>
+      <li>how much storage you provide for the others.</li>
+    </ol>
+    <div style="margin-top:14px"><strong>What should this device be called in the group?</strong></div>
+    <div class="small muted">Other members see you under this name, e.g. your first name. Letters, digits, - and _.</div>
+    <input id="wzNameIn" maxlength="24" autocomplete="off" spellcheck="false" style="margin-top:6px; width:260px">
+    <div class="small muted" id="wzNameFixed" style="margin-top:4px"></div>
+    <div id="wzModeBox">
+      <div style="margin-top:16px"><strong>Is this your first device in MeshDisk?</strong></div>
+      <label class="choice"><input type="radio" name="wzMode" value="new" checked>
+        <div><strong>Yes, my first device</strong>
+          <div class="small muted">A new recovery key is created for your account.</div></div></label>
+      <label class="choice"><input type="radio" name="wzMode" value="add">
+        <div><strong>Another device for my account</strong> – e.g. the NAS in addition to the PC
+          <div class="small muted">In the next step you enter your account's recovery key. Storage and quota of your devices are added up, and your backups never end up on your own devices – they are in the same house, after all.</div></div></label>
+      <label class="choice"><input type="radio" name="wzMode" value="restore">
+        <div><strong>Replace a lost device</strong> – broken, stolen or reinstalled
+          <div class="small muted">You enter your account's recovery key and then fetch the old device's backups from the other members. You pick the folders from the old backups – they continue on this device without re-uploading everything.</div></div></label>
+    </div>
+  </section>
+
+  <section class="card wide wz-only" data-step="key">
+    <h2>Your recovery key</h2>
+    <div id="wzKeyNew">
+    <p>Your backups are encrypted with this one key. If this device is lost, you can get your data back <strong>only with this key</strong>. Nobody in the group can recover it.</p>
+    <div class="key" id="wzKey">…</div>
+    <button class="ghost small" id="wzKeyCopy">Copy</button>
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="wzKeyOk"> <strong>I have saved the key in my password manager.</strong></label>
+    </div>
+    <div id="wzKeyAdd" class="hidden">
+      <p id="wzKeyAddText">Enter your account's recovery key. You'll find it in your password manager or on your other device under <em>Settings → Recovery key</em>.</p>
+      <div style="display:flex; gap:8px">
+        <input class="grow" id="wzKeyAddIn" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+        <button id="wzKeyAddBtn">Apply</button>
+      </div>
+      <div class="note hidden" id="wzKeyAddOk">✓ Key applied – this device now belongs to your account. Your other devices confirm it as soon as they are connected.</div>
+    </div>
+    <details style="margin-top:12px" id="wzKeyOwnBox">
+      <summary>I already have a recovery key (reinstall)</summary>
+      <div class="small muted" style="margin-top:6px">Takes over your previous key so your old backups stay readable.</div>
+      <div style="display:flex; gap:8px; margin-top:6px">
+        <input class="grow" id="wzKeyOwn" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+        <button class="ghost" id="wzKeyOwnBtn">Apply</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="card wide wz-only" data-step="group">
+    <h2>Group</h2>
+    <div id="wzChoice" class="hidden">
+      <label class="choice"><input type="radio" name="wzGroup" value="join" checked>
+        <div><strong>Join an existing group</strong>
+          <div class="small muted">Someone in your family or circle of friends already uses MeshDisk.</div></div></label>
+      <label class="choice"><input type="radio" name="wzGroup" value="found">
+        <div><strong>Found a new group</strong>
+          <div class="small muted">You are the first one. You invite the others afterwards.</div></div></label>
+      <div id="wzFoundForm" class="hidden" style="margin:6px 0 4px">
+        <div class="small muted">Group name – visible to all members, e.g. “The Millers”</div>
+        <input id="wzGroupNameIn" maxlength="40" style="width:260px; margin-top:4px" placeholder="e.g. Family">
+      </div>
+    </div>
+    <div id="wzFounder" class="hidden">
+      <p>This device founds the group <strong id="wzGroupName"></strong>.</p>
+      <p class="small">You invite new members later in the overview under “Members → Invite someone” with an invite code.<span id="wzAlone"> As long as you are alone, nothing is backed up at others yet.</span></p>
+    </div>
+    <div id="wzJoin" class="hidden">
+      <p>Ask a member for an <strong>invite code</strong> (there under
+      <em>Overview → Members → Invite someone</em>) and paste it here:</p>
+      <input class="full" id="wzJoinId" placeholder="Invite code (meshdisk:…)" style="margin-top:4px">
+      <input class="full" id="wzJoinAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
+      <button id="wzJoinBtn">Connect</button>
+      <details style="margin-top:12px">
+        <summary class="small">Without a code: join with device IDs</summary>
+        <div class="small" style="margin-top:6px"><strong>1.</strong> Give a member your device ID so they can invite you:</div>
+        <div style="display:flex; gap:8px; align-items:center; margin:4px 0 8px">
+          <code class="grow" id="wzMyId"></code><button class="ghost small" id="wzCopyId">Copy</button>
+        </div>
+        <div class="small"><strong>2.</strong> Enter this member's device ID above instead of a code.</div>
+      </details>
+    </div>
+    <div class="small hidden" id="wzAddHint" style="margin-top:8px">The easiest way: create an invite code on your other device (<em>Overview → Members → Invite someone</em>) and paste it above.<span id="wzLostHint"></span></div>
+    <div class="note" id="wzGroupState"></div>
+    <div class="note hidden" id="wzRestoreState"></div>
+  </section>
+
+  <section class="card wide" data-step="sources">
+    <h2>What to back up – and how many copies at others?</h2>
+    <details class="small" style="margin-bottom:8px"><summary>Real-time or archive?</summary>
+      <table style="margin-top:6px">
+        <thead><tr><th></th><th>Real-time (default)</th><th>Archive</th></tr></thead>
+        <tbody>
+          <tr><td>How it works</td><td>Every change goes to the others encrypted right away; they keep deleted and overwritten versions</td><td>Fixed snapshots on a schedule as an encrypted archive</td></tr>
+          <tr><td>Extra space on your side</td><td>none</td><td>about the folder size</td></tr>
+          <tr><td>Space at the others</td><td>full size, plus every old version in full</td><td>compressed, duplicates stored once</td></tr>
+          <tr><td>Restore a single file</td><td>yes, as long as a member holding your copy is reachable</td><td>yes, even without a connection</td></tr>
+          <tr><td>Protection against deletion and malware</td><td colspan="2">yes, as long as the retention lasts (trash period)</td></tr>
+          <tr><td>Good for</td><td>Photos, videos, music – large collections that rarely change</td><td>Documents, paperwork – anything that changes often</td></tr>
+        </tbody></table></details>
+    <table>
+      <thead><tr><th>Folder</th><th>Mode <span class="muted" title="Real-time: every change goes to the others encrypted right away, they keep old versions – no extra space on your side.&#10;Archive: fixed snapshots on a schedule, compact – needs extra space on your side.">ⓘ</span></th><th>Copies at others</th><th>Used at others</th><th class="share-col">Share with <span class="muted" title="The folder is also kept as normal files on these devices of yours, synced in both directions">ⓘ</span></th><th></th></tr></thead>
+      <tbody id="srcList"></tbody>
+    </table>
+    <div class="small muted" style="margin-top:12px">Add folder</div>
+    <div class="browser">
+      <div class="small" style="display:flex; gap:8px; align-items:center; margin-bottom:6px">
+        <button class="ghost small" id="brUp" title="one level up">↑</button>
+        <code id="brPath" class="grow"></code>
+        <button class="small" id="brAdd">Back up this folder</button>
+      </div>
+      <div class="small" id="brHint" style="color:var(--warn); margin-bottom:6px"></div>
+      <div id="brDirs"></div>
+    </div>
+    <div class="small muted" style="margin-top:6px">Only what is added here is backed up – not everything that is mounted. You can choose folders under <code>/sources</code>; mounting a whole disk is fine if you pick individual folders from it.</div>
+    <div class="small muted" style="margin-top:12px">Exclude (one pattern per line)</div>
+    <textarea id="excludes" rows="3"></textarea>
+  </section>
+
+  <section class="card" data-step="schedule">
+    <h2>How often to back up?</h2>
+    <label class="opt"><input type="radio" name="sched" value="daily"> Daily at <input type="time" id="dailyTime"></label>
+    <label class="opt"><input type="radio" name="sched" value="hourly"> Every <input type="number" id="everyHours" min="1" max="24" class="num"> hours</label>
+    <label class="opt"><input type="radio" name="sched" value="manual"> Manually only</label>
+    <div class="small muted" style="margin-top:14px">Trash: keep old versions for</div>
+    <div><input type="number" id="keepDays" min="1" max="3650" class="num"> days</div>
+    <div class="small muted" style="margin-top:4px">Changed and deleted files can be restored for this long.</div>
+  </section>
+
+  <section class="card wide" data-step="storage">
+    <h2>Storage for the group</h2>
+    <div class="small muted" style="margin-bottom:8px">What you provide for the others determines your quota: your folders × copies must fit into it.</div>
+    <table>
+      <thead><tr><th>Storage location</th><th>Disk</th><th>Provide</th><th></th></tr></thead>
+      <tbody id="stoList"></tbody>
+    </table>
+    <div style="display:flex; gap:8px; align-items:center; margin-top:10px">
+      <select id="stoAdd"></select>
+      <button class="ghost small" id="stoAddBtn">Add storage location</button>
+    </div>
+    <div class="small muted" style="margin-top:6px">Storage locations are volumes under <code>/data</code>, e.g.
+      <code>-v /mnt/hdd1/meshdisk:/data/hold</code> and <code>-v /mnt/hdd2/meshdisk:/data/hold2</code>. New copies go to the location with the most free space.</div>
+    <div style="margin-top:12px">Of this, I donate for extra copies for everyone: <input type="number" id="donate" min="0" class="num"> GB</div>
+    <div class="quota" id="quotaText"></div>
+  </section>
+
+  <section class="card wide" data-step="storage" id="secAvail">
+    <h2>When does this device run?</h2>
+    <label class="choice"><input type="radio" name="avail" value="always">
+      <div><strong>Around the clock</strong> – server, NAS, Raspberry Pi
+        <div class="small muted" id="avAlwaysTxt"></div></div></label>
+    <label class="choice"><input type="radio" name="avail" value="irregular">
+      <div><strong>Occasionally</strong> – gaming PC, office PC, laptop
+        <div class="small muted" id="avIrrTxt"></div></div></label>
+    <div class="small muted">Every backed-up folder gets – if possible – at least one copy on a device that runs around the clock.</div>
+  </section>
+
+  <section class="card" data-step="storage">
+    <h2>Bandwidth</h2>
+    <div class="small muted">Applies to transfers to and from the others. 0 = unlimited.</div>
+    <div class="opt">Upload <input type="number" id="bwUp" min="0" step="0.1" class="num"> Mbit/s</div>
+    <div class="opt">Download <input type="number" id="bwDown" min="0" step="0.1" class="num"> Mbit/s</div>
+    <label class="opt"><input type="checkbox" id="bwLan"> also limit within the local network</label>
+    <div class="small muted" id="bwHint"></div>
+  </section>
+
+  <section class="card wide" id="shareDevCard">
+    <h2>Own devices for sharing</h2>
+    <div class="small muted">Backed-up folders can additionally be shared with your own devices under <em>What to back up</em>: there they are kept as normal files and synced in both directions. Other members of the group never get them. MeshDisk devices of your account are available automatically; devices running only Syncthing are added here.</div>
+    <div id="shareDevList" style="margin-top:8px"></div>
+    <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <input id="shareDevName" placeholder="Device name" style="width:160px">
+      <input id="shareDevId" placeholder="Syncthing device ID (XXXXXXX-XXXXXXX-…)" style="width:440px" spellcheck="false" autocomplete="off">
+      <button id="shareDevAdd">Add</button><span class="msg small" id="shareDevMsg"></span>
+    </div>
+    <div class="small muted" style="margin-top:6px">On that device, add this device in Syncthing: <code id="shareMyId"></code>
+      <button class="ghost small" id="shareMyIdCopy">Copy</button> – afterwards under <em>What to back up</em> check it, save, and accept it there.</div>
+  </section>
+
+  <section class="card">
+    <h2>Recovery key</h2>
+    <div class="small">Without this key your data cannot be restored from the other hosts. It belongs in your password manager.</div>
+    <button class="ghost" id="pwShow2" style="margin-top:8px">Show</button>
+    <div id="pwValues2" class="hidden small" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card wide wz-only" data-step="done">
+    <h2>Summary</h2>
+    <div id="wzSummary"></div>
+    <label class="opt" style="margin-top:10px"><input type="checkbox" id="wzBackupNow" checked> Start the first backup right away</label>
+  </section>
+
+  <div class="savebar wz-only" id="wzNav">
+    <span class="msg" id="wzMsg"></span>
+    <button class="ghost" id="wzBack">Back</button>
+    <button id="wzNext">Next</button>
+  </div>
+
+  <div class="savebar" id="settingsBar">
+    <span class="msg" id="saveMsg"></span>
+    <button class="ghost" id="resetBtn">Discard</button>
+    <button id="saveBtn">Save</button>
+  </div>
+</main>
+
+<dialog id="askSave">
+  <div>The settings were changed. Save?</div>
+  <div class="btns">
+    <button class="ghost" id="askNo">No</button>
+    <button id="askYes">Yes</button>
+  </div>
+</dialog>
+
+<script>
+// ------------------------------------------------------------------ Language
+// The UI is written in English. For German, i18n/de.json translates everything that is
+// displayed: fixed texts directly, texts with values via patterns ({1}, {2} …) – including
+// messages from the agent. Anything missing stays in English.
+// ?lang=de / ?lang=en in the address preselects the language (and remembers it)
+const qLang = new URLSearchParams(location.search).get("lang");
+if (qLang === "de" || qLang === "en") localStorage.setItem("meshdisk-lang", qLang);
+const I18N = { lang: localStorage.getItem("meshdisk-lang") || "en", exact: {}, pats: [], busy: false };
+const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+async function loadI18n() {
+  try {
+    const d = await (await fetch("i18n/de.json")).json();
+    // keys as when looking them up: whitespace (including line breaks) collapsed
+    I18N.exact = Object.fromEntries(Object.entries(d.exact).map(([k, v]) => [k.trim().replace(/\s+/g, " "), v]));
+    I18N.pats = d.patterns.map(([src, dst]) => {
+      const order = (src.match(/\{\d+\}/g) || []).map(x => x.slice(1, -1));
+      const re = new RegExp("^" + src.split(/\{\d+\}/).map(reEsc).join("(.+?)") + "$", "s");
+      return [re, dst, order];
+    });
+  } catch (e) { console.warn("translation not loaded", e); }
+}
+function tr(str) {
+  if (I18N.lang === "en" || !str || !/[A-Za-z]/.test(str)) return str;
+  if (str.includes("\n\n")) return str.split("\n\n").map(tr).join("\n\n");
+  const lead = str.match(/^\s*/)[0], tail = str.match(/\s*$/)[0];
+  const core = str.trim(), key = core.replace(/\s+/g, " ");
+  if (I18N.exact[key] != null) return lead + I18N.exact[key] + tail;
+  for (const [re, dst, order] of I18N.pats) {
+    const m = key.match(re);
+    if (m) {
+      const val = {};
+      order.forEach((n, i) => { val[n] = tr(m[i + 1]); });
+      return lead + dst.replace(/\{(\d+)\}/g, (_, n) => val[n] ?? "") + tail;
+    }
+  }
+  return str;
+}
+const SKIP = new Set(["SCRIPT", "STYLE", "CODE", "TEXTAREA"]);
+function trNode(n) {
+  if (n.nodeType === 3) {
+    const p = n.parentNode;
+    if (!p || SKIP.has(p.nodeName) || p.closest?.(".key, code")) return;
+    if (n.__tr !== n.nodeValue) n.__src = n.nodeValue;  // new source text
+    const t = tr(n.__src);
+    if (n.nodeValue !== t) n.nodeValue = t;
+    n.__tr = t;
+  } else if (n.nodeType === 1) {
+    if (SKIP.has(n.nodeName)) return;
+    for (const a of ["title", "placeholder"]) {
+      if (!n.hasAttribute(a)) continue;
+      const v = n.getAttribute(a), k = "__src_" + a;
+      if (n["__tr_" + a] !== v) n[k] = v;
+      const t = tr(n[k]);
+      if (v !== t) n.setAttribute(a, t);
+      n["__tr_" + a] = t;
+    }
+    n.childNodes.forEach(trNode);
+  }
+}
+function trAll() {
+  I18N.busy = true;
+  try { trNode(document.body); } finally { I18N.busy = false; }
+  document.documentElement.lang = I18N.lang;
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === I18N.lang));
+}
+new MutationObserver(ms => {
+  if (I18N.busy) return;
+  I18N.busy = true;
+  try {
+    for (const m of ms) {
+      if (m.type === "characterData") trNode(m.target);
+      else if (m.type === "attributes") trNode(m.target);
+      m.addedNodes && m.addedNodes.forEach(trNode);
+    }
+  } finally { I18N.busy = false; }
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true,
+                                       attributes: true, attributeFilter: ["title", "placeholder"] });
+for (const f of ["alert", "confirm", "prompt"]) {
+  const orig = window[f].bind(window);
+  window[f] = (msg, ...rest) => orig(tr(String(msg ?? "")), ...rest);
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+  I18N.lang = b.dataset.lang;
+  localStorage.setItem("meshdisk-lang", I18N.lang);
+  trAll();
+});
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gb = (v) => v >= 1 ? v.toFixed(2) + " GB" : v * 1024 >= 1 ? (v * 1024).toFixed(1) + " MB" : (v * 1048576).toFixed(0) + " KB";
+const bytes = (b) => b < 1024 ? `${b} B` : gb(b / 1073741824);
+const ago = (s) => s == null ? "–" : s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s/60)} min ago`
+  : s < 172800 ? `${Math.round(s/3600)} h ago` : `${Math.round(s/86400)} days ago`;
+const when = (t) => t ? new Date(t).toLocaleString([], {dateStyle: "short", timeStyle: "short"}) : "–";
+const dur = (s) => s < 120 ? `${s} seconds` : s < 7200 ? `${Math.round(s / 60)} minutes`
+  : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`;
+const STATE = { active: ["online", "ok"], offline: ["offline", "warn"], gone: ["gone", "bad"] };
+let last = null, view = "overview", showStale = false;
+// Two bars per member: storage provided (filled = used by others) and what its backups
+// take up at others (data × copies actually placed)
+function storageBars(n, scale) {
+  const pct = v => v > 0 ? Math.max(1.5, Math.min(100, v / scale * 100)) : 0;
+  const off = +n.offered_gb || 0, held = n.held_gb || 0, stor = n.stored_gb || 0;
+  const over = held > off + 1e-9;
+  const fill = off > 0 ? Math.min(100, held / off * 100) : (held > 0 ? 100 : 0);
+  return `<div class="sbar" title="provides ${gb(off)}, of which ${gb(held)} used by others">
+      <div class="area"><div class="track" style="width:${pct(Math.max(off, held))}%"><div class="fill prov${over ? " over" : ""}" style="width:${held > 0 ? Math.max(fill, 3) : 0}%"></div></div></div>
+      <span class="lbl">${gb(held)} / ${gb(off)}</span></div>
+    <div class="sbar" title="data ${gb(n.repo_gb)}, with all copies ${gb(stor)} at others">
+      <div class="area"><div class="track stor" style="width:${pct(stor)}%"></div></div>
+      <span class="lbl">${gb(stor)}${n.repo_gb && stor ? ` <span class="muted">(${gb(n.repo_gb)} data)</span>` : ""}</span></div>`;
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ------------------------------------------------------------------ Shares
+// Line below a backed-up folder or an accepted share
+function shareLine(r) {
+  if (!r) return "";
+  const st = r.errors ? `<span class="chip bad">${r.errors} errors</span>`
+    : (r.need_gb > 0 || (r.state && r.state !== "idle")) ? `<span class="chip warn">syncing${r.need_gb > 0 ? ` · ${gb(r.need_gb)} missing` : ""}</span>` : "";
+  const devs = r.devices.map(d => `<span class="chip ${d.connected && d.pct >= 100 ? "ok" : d.connected ? "warn" : ""}" title="${d.connected ? `connected · ${d.pct}% synced` : "not connected (or not accepted there yet)"}">${esc(d.name)}${d.connected ? (d.pct >= 100 ? " ✓" : ` ${d.pct}%`) : " · offline"}</span>`).join(" ");
+  // devices with Syncthing only that have not accepted yet: what is the offer called there?
+  const open = r.kind === "source" ? r.devices.filter(d => d.kind === "syncthing" && !(d.connected && d.accepted)) : [];
+  const hint = open.length ? `<div class="note" style="margin-top:6px">Accept in Syncthing on ${open.map(d => `<strong>${esc(d.name)}</strong>`).join(", ")}:
+      Offer <strong>“${esc(r.st_label || r.label)}”</strong>, folder ID <code>${esc(r.id)}</code>.
+      ${r.st_label && r.st_label !== r.label ? `Enter <strong>${esc(r.label)}</strong> as the name when accepting – the name only applies on that device; the other members only see “${esc(r.st_label)}”.` : ""}
+      Best choose an empty folder as the target.</div>` : "";
+  return `${hint}<div class="small" style="margin-top:6px">${r.kind === "received" ? "Synced with" : "Shared with"}: ${devs || '<span class="muted">–</span>'}
+      ${r.two_way ? "" : ' <span class="chip warn" title="Folder is mounted read-only">send only</span>'} ${st}</div>
+    ${r.conflict_count ? `<details class="small"><summary style="color:var(--warn)">${r.conflict_count} conflict file(s) – changed on two devices at the same time</summary>
+      <div class="muted">Both versions are kept; the losing one is called <code>…sync-conflict-…</code>. Check, keep the right one, delete the other.</div>
+      <ul>${r.conflicts.map(c => `<li><code>${esc(c)}</code></li>`).join("")}</ul></details>` : ""}`;
+}
+let shareKey = "";
+function renderShares(s) {
+  const offers = s.share_offers || [], recv = (s.shares || []).filter(r => r.kind === "received");
+  const devs = s.share_devices || [];
+  $("shareMyId").textContent = s.me.id;
+  // only redraw when something changed (otherwise input would be lost)
+  const key = JSON.stringify([offers, recv, devs]);
+  if (key === shareKey) return;
+  shareKey = key;
+  $("shareDevList").innerHTML = devs.length ? devs.map(d => `<div class="row"><div class="grow">${esc(d.name)}
+      <span class="chip">${d.kind === "syncthing" ? "Syncthing only" : "MeshDisk · your account"}</span>
+      ${d.kind === "syncthing" ? `<code class="muted small">${esc(d.id.slice(0, 15))}…</code>` : ""}
+      ${d.blocked ? '<span class="chip warn">now a member of another account – blocked</span>' : ""}</div>
+      <span class="chip ${d.connected ? "ok" : ""}">${d.connected ? "connected" : "not connected"}</span>
+      ${d.kind === "syncthing" ? `<button class="ghost small" data-devrm="${d.id}" data-name="${esc(d.name)}">Remove</button>` : ""}</div>`).join("")
+    : '<div class="small muted">No own devices yet.</div>';
+  $("recvCard").classList.toggle("hidden", !offers.length && !recv.length);
+  $("shareOffers").innerHTML = offers.map(o => `<div class="banner ok" style="margin-top:8px">
+      <strong>${esc(o.from.join(", "))}</strong> shares the folder <strong>${esc(o.label || o.id)}</strong> with you.
+      <div style="margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <span class="small">Put into</span>
+        <input data-offerpath="${o.id}" value="/sources/${esc(o.label || "Folder")}" style="width:260px" spellcheck="false">
+        <button data-accept="${o.id}">Accept</button>
+        <span class="small muted">new or empty folder, mounted writable</span>
+      </div></div>`).join("");
+  $("recvList").innerHTML = recv.map(r => `<div class="folder">
+      <div style="display:flex; gap:10px; align-items:baseline; flex-wrap:wrap">
+        <h3>${esc(r.label)}</h3><code class="muted">${esc(r.path)}</code><span class="grow"></span>
+        <button class="ghost small" data-leave="${r.id}" data-label="${esc(r.label)}">Stop</button></div>
+      ${shareLine(r)}
+      <div class="small muted">${r.backed_up ? "Also backed up on this device." : "It is backed up on the device that shares it."}</div>
+    </div>`).join("");
+  const act = async (path, body, msg) => {
+    try { await api(path, body); shareKey = ""; await refresh(); }
+    catch (e) { if (msg) msg.textContent = e.message; else alert(e.message); }
+  };
+  document.querySelectorAll("[data-accept]").forEach(b => b.onclick = () =>
+    act("/api/share/accept", { id: b.dataset.accept, path: document.querySelector(`[data-offerpath="${b.dataset.accept}"]`).value }));
+  document.querySelectorAll("[data-leave]").forEach(b => b.onclick = () => {
+    if (!confirm(`Stop the share “${b.dataset.label}” on this device?\n\nThe files stay here but are no longer synced.`)) return;
+    act("/api/share/leave", { id: b.dataset.leave });
+  });
+  document.querySelectorAll("[data-devrm]").forEach(b => b.onclick = () => {
+    if (!confirm(`Remove ${b.dataset.name}? It then gets no shares anymore; the files on the device stay.`)) return;
+    act("/api/share/device/remove", { device_id: b.dataset.devrm }, $("shareDevMsg"));
+  });
+}
+$("shareMyIdCopy").onclick = () => navigator.clipboard?.writeText($("shareMyId").textContent);
+$("shareDevAdd").onclick = async () => {
+  $("shareDevMsg").textContent = "";
+  try {
+    await api("/api/share/device/add", { device_id: $("shareDevId").value, name: $("shareDevName").value });
+    $("shareDevId").value = ""; $("shareDevName").value = "";
+    shareKey = ""; await refresh();
+    if (view === "settings" && !isDirty()) loadForm();  // show the new device under “What to back up” right away
+  } catch (e) { $("shareDevMsg").textContent = e.message; }
+};
+
+// ------------------------------------------------------------------ Overview
+function render(s) {
+  if (!s.ready) { $("sub").textContent = "starting …"; return; }
+  const me = s.me, p = s.prefs, b = s.backup;
+  $("dot").style.background = s.warnings.length ? "var(--warn)" : "var(--ok)";
+  $("sub").textContent = `${me.name} · group “${s.group.name}” · ${s.nodes.length} member(s) · as of ${new Date(s.updated).toLocaleTimeString()}`;
+
+  $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
+  if (s.needs_setup && !wz.active && !wz.finished) startWizard();
+  if (wz.active) renderWizardLive();
+  $("cloneBanner").classList.toggle("hidden", !s.clone);
+  const warns = s.warnings.filter(w => !(s.clone && w.startsWith("This device is running twice")));
+  $("warnBanner").classList.toggle("hidden", !warns.length);
+  $("warnList").innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join("");
+  const allOk = s.folders.length && s.folders.every(f => f.replicas.filter(r => r.target && r.pct >= 100).length >= f.copies);
+  $("okBanner").classList.toggle("hidden", !!s.warnings.length || !allOk);
+
+  const plan = p.schedule === "daily" ? `daily at ${p.daily_time}` : p.schedule === "hourly" ? `every ${p.every_hours} h` : "manually only";
+  $("backupPlan").textContent = p.sources.length
+    ? `${plan} · trash ${p.keep_days} days` + (b.next_run ? ` · next ${when(b.next_run)}` : "") : "";
+  const archived = p.sources.filter(x => (x.mode || "realtime") === "archive");
+  $("backupNow").disabled = b.running || !archived.length;
+  $("backupNow").title = archived.length ? "" : "Only archive folders are backed up on a schedule – real-time runs continuously";
+  $("backupNow").textContent = b.running ? "Backing up …" : "Back up now";
+  const shareOf = Object.fromEntries((s.shares || []).filter(r => r.kind === "source").map(r => [r.path, r]));
+  $("folders").innerHTML = !s.folders.length
+    ? '<div class="muted small">No folders selected yet – choose them under <a href="#" data-go="settings">Settings</a>.</div>'
+    : s.folders.map(f => {
+      const done = f.replicas.filter(r => r.target && r.pct >= 100).length;
+      const bk = f.backup || {};
+      const sum = bk.last_summary;
+      return `<div class="folder">
+        <div style="display:flex; gap:10px; align-items:baseline; flex-wrap:wrap">
+          <h3>${esc(f.label)}</h3><code class="muted">${esc(f.path)}</code>
+          <span class="chip" title="${f.mode === "realtime" ? "every change goes to the others encrypted right away" : "fixed snapshots on a schedule"}">${f.mode === "realtime" ? "Real-time" : "Archive"}</span>
+          <span class="grow"></span>
+          <span class="small">${gb(f.size_gb)}</span>
+          <span class="chip ${done >= f.copies ? "ok" : "warn"}">${done} of ${f.copies} copies</span>
+        </div>
+        <div class="small muted">${f.mode === "realtime" ? `Transferred continuously · old versions kept ${p.keep_days} days at the others</div><div class="hidden">` : ""}Last backup: ${b.running ? "running …" : when(bk.last_ok)}
+          ${sum ? ` · ${sum.files} files, ${sum.new} new, ${sum.changed} changed` : ""}
+          ${bk.last_error ? `<span style="color:var(--bad)"> · Error: ${esc(bk.last_error)}</span>` : ""}</div>
+        <div class="reps">${f.replicas.map(r => `<div class="small">${esc(r.name)}${r.target ? "" : ' <span class="chip">being replaced</span>'}
+          <div class="bar ${r.pct >= 100 ? "ok" : ""}"><div style="width:${Math.min(100, r.pct)}%"></div></div></div>`).join("")
+          || '<span class="small muted">No targets yet.</span>'}</div>
+        ${shareLine(shareOf[f.path])}
+      </div>`; }).join("");
+  renderShares(s);
+
+  const held = s.holding.reduce((a, h) => a + h.gb, 0);
+  $("holdSize").textContent = gb(held);
+  $("holdInfo").textContent = `of ${me.offered_gb} GB provided on ${s.storages.length} storage location(s)` + (me.donate_gb ? `, of which ${me.donate_gb} GB donated` : "");
+  $("holding").innerHTML = s.holding.length ? s.holding.map(h => `
+    <div class="row"><div class="grow">${esc(h.owner)} <span class="muted small" title="${esc(h.folder)}">Backup ${esc(h.folder.slice(-6))} · encrypted, contents not visible</span></div>
+      <div class="small">${gb(h.gb)}</div>
+      ${h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : esc(h.state)}</span>`}
+    </div>`).join("") : '<div class="muted small">Currently no copies of other members.</div>';
+
+  $("groupInfo").textContent = `· default ${s.group.replicas} copies per folder`;
+  // leftovers: gone for more than 90 days -> hidden (expandable)
+  const stale = n => !n.me && n.state === "gone" && (n.last_seen_s || 0) > 90 * 86400;
+  const hiddenN = s.nodes.filter(stale).length;
+  $("hiddenNodes").innerHTML = hiddenN ? `${hiddenN} device(s) not seen for over 90 days – ${showStale ? "<a href='#' id='staleToggle'>hide</a>" : "<a href='#' id='staleToggle'>show</a>"}` : "";
+  if (hiddenN) $("staleToggle").onclick = e => { e.preventDefault(); showStale = !showStale; render(last); };
+  // common scale so the bars are comparable between members
+  const scale = Math.max(1e-9, ...s.nodes.map(n => Math.max(+n.offered_gb || 0, n.stored_gb || 0, n.held_gb || 0)));
+  $("nodes").innerHTML = s.nodes.filter(n => showStale || !stale(n)).map(n => {
+    const [label, cls] = STATE[n.state] || [n.state, ""];
+    const act = n.me ? "" : n.own_account
+      ? `<button class="ghost small" data-rmdev="${n.id}" data-name="${esc(n.name)}" title="Remove own device from the group for good">Remove</button>`
+      : `<button class="ghost small" data-excl="${n.id}" data-on="${n.excluded ? "" : "1"}" data-name="${esc(n.name)}" title="Affects this device only">${n.excluded ? "Allow again" : "Exclude for me"}</button>`;
+    return `<tr${n.me ? ' class="me-row"' : ""}><td>${n.me ? `<span class="chip me" title="this device">${esc(n.name)} · me</span>` : esc(n.name)} <span class="chip" title="${n.availability === "irregular" ? "runs occasionally" : "runs around the clock"}">${n.availability === "irregular" ? "occasionally" : "24/7"}</span>${n.account_peers.length ? ` <span class="chip" title="same account – they get no copies from each other">account with ${esc(n.account_peers.join(", "))}</span>` : ""}${n.leaving ? ' <span class="chip warn">leaving</span>' : ""}${n.excluded ? ' <span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? ' <span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</td>
+      <td><span class="chip ${cls}">${label}</span>${!n.connected && n.state === "active" ? ' <span class="chip warn">not connected</span>' : ""}</td>
+      <td class="muted">${ago(n.last_seen_s)}</td><td class="bars">${storageBars(n, scale)}</td>
+      <td class="muted">${n.holds.length ? n.holds.map(h => h === s.me.name ? `<span class="chip me" title="holds copies of yours">${esc(h)}</span>` : esc(h)).join(", ") : "–"}</td><td style="text-align:right">${act}</td></tr>`;
+  }).join("");
+  $("pending").textContent = s.pending_invites.length ? "Invited, not yet connected: " + s.pending_invites.map(p => p.name).join(", ") : "";
+
+  $("myName").textContent = me.name;
+  $("myVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
+  $("myAcctBox").classList.toggle("hidden", !s.account.devices.length);
+  $("myAcct").textContent = s.account.devices.join(", ");
+  $("myId").textContent = me.id;
+  const bw = p.bandwidth;
+  $("bwInfo").textContent = (bw.up_mbit || bw.down_mbit)
+    ? `Bandwidth: up ${bw.up_mbit || "∞"} / down ${bw.down_mbit || "∞"} Mbit/s${bw.limit_lan ? " (also in the LAN)" : ""}` : "Bandwidth: unlimited";
+  $("stLink").innerHTML = s.syncthing_gui
+    ? `Syncthing UI (for troubleshooting only): <a href="${location.protocol}//${location.hostname}:${location.port === "18081" ? "18384" : "8384"}/" target="_blank" rel="noopener">open</a>, user <code>admin</code>`
+    : "The Syncthing UI is only reachable inside the container (set MESHDISK_ST_GUI_PASSWORD to expose it).";
+  $("leaveBtn").textContent = me.leaving ? "Cancel leaving" : "Leave group";
+  $("leaveBtn").dataset.leaving = me.leaving ? "1" : "";
+  $("removeSelfBtn").classList.toggle("hidden", !me.can_remove_self);
+  $("leaveInfo").textContent = me.leaving && !me.can_remove_self
+    ? "Leaving in progress: once your copies for others have been redistributed, you can remove yourself here for good." : "";
+  $("removedBanner").classList.toggle("hidden", !s.removed_self);
+  if (s.removed_self) $("removedText").textContent = (s.removed_self.removed_by
+    ? "Another device of your account removed it for good."
+    : "You removed it for good after leaving.")
+    + " It no longer syncs or backs up anything at others. You can delete the container; your data in config, repo and hold stays untouched.";
+  $("events").innerHTML = s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString()}</span> ${esc(e.msg)}</div>`).join("");
+  document.querySelectorAll("[data-go]").forEach(a => a.onclick = (e) => { e.preventDefault(); show(a.dataset.go); });
+  if (view === "restore") { fillRestoreFolders(); renderRtReqs(); }
+  renderRecovery(s.recovery || []);
+}
+
+// ------------------------------------------------- Recovery after a loss
+const rec = { adopt: null, path: "", copies: null };
+const recLabel = (r) => r.label || `Backup ${r.folder.slice(-6)}`;
+function renderRecovery(rows) {
+  $("recCard").classList.toggle("hidden", !rows.length);
+  if (!rows.length) return;
+  if (rec.adopt && ["recPath", "recCopies"].includes(document.activeElement?.id)) return;  // don't redraw while typing
+  const byDev = {};
+  rows.forEach(r => (byDev[r.owner] = byDev[r.owner] || []).push(r));
+  const stateChip = (r) => r.retired ? '<span class="chip bad">marked as lost</span>'
+    : `<span class="chip ${(STATE[r.owner_state] || [])[1] || ""}">${(STATE[r.owner_state] || [r.owner_state])[0]}</span>`;
+  $("recList").innerHTML = Object.values(byDev).map(list => {
+    const d = list[0];
+    const head = `<tr><td colspan="4" style="padding-top:12px"><strong>${esc(d.owner_name)}</strong> ${stateChip(d)}
+      ${!d.retired && d.owner_state !== "active" ? `<button class="ghost small" data-retire="${esc(d.owner)}" style="margin-left:8px"
+        title="Redistribute the copies this device holds for others right away">Mark as lost</button>` : ""}</td></tr>`;
+    return head + list.map(r => {
+      let state = "", act = "";
+      if (r.status === "available") act = `<button class="small" data-rstart="${esc(r.folder)}">Download</button>`;
+      if (r.status === "downloading") {
+        state = `<div class="bar" style="width:120px"><div style="width:${r.pct}%"></div></div><span class="small muted">${r.pct} % · from ${r.holders} holder(s)</span>`;
+        act = `<button class="ghost small" data-rstop="${esc(r.folder)}">Cancel</button>`;
+      }
+      if (r.status === "ready") {
+        state = '<span class="chip ok">downloaded</span>';
+        act = `<button class="ghost small" data-rbrowse="${esc(r.slug)}">Browse</button>
+               <button class="small" data-radopt="${esc(r.folder)}">Continue here …</button>
+               <button class="ghost small" data-rstop="${esc(r.folder)}">Discard</button>`;
+      }
+      if (r.status === "adopted") state = `<span class="chip ok">continued here</span>`;
+      let row = `<tr><td>${esc(recLabel(r))} <code class="muted small">${esc(r.folder.slice(-6))}</code></td>
+        <td class="small">${gb(r.size_gb)}</td><td>${state}</td><td style="text-align:right; white-space:nowrap">${act}</td></tr>`;
+      if (rec.adopt === r.folder && r.status === "ready") {
+        const max = Math.max(last.max_copies, r.copies);
+        row += `<tr><td colspan="4"><div class="note" style="margin-top:0">
+          Where are the files on this device? Put them back there first (or copy them from elsewhere) and choose the folder.
+          The next backup goes into the same repository – unchanged data is not transferred again.
+          <div style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap">
+            <input id="recPath" class="grow" value="${esc(rec.path)}" style="min-width:240px">
+            <select id="recCopies">${Array.from({ length: max }, (_, k) => k + 1).map(n => `<option value="${n}" ${n === (rec.copies || r.copies) ? "selected" : ""}>${n}× at others</option>`).join("")}</select>
+            <button class="small" id="recAdoptGo">Continue</button>
+            <button class="ghost small" id="recAdoptCancel">Cancel</button>
+          </div></div></td></tr>`;
+      }
+      return row;
+    }).join("");
+  }).join("");
+  const post = async (url, body, msg) => {
+    try { await api(url, body); if (msg) { $("recMsg").classList.remove("hidden"); $("recMsg").textContent = msg; } refresh(); }
+    catch (e) { $("recMsg").classList.remove("hidden"); $("recMsg").textContent = "Error: " + e.message; }
+  };
+  $("recList").querySelectorAll("[data-rstart]").forEach(b => b.onclick = () =>
+    post("/api/recovery/start", { folder: b.dataset.rstart }, "Download started – the holders release the copy as soon as they see your device."));
+  $("recList").querySelectorAll("[data-rstop]").forEach(b => b.onclick = () => {
+    if (confirm("Delete the downloaded copy on this device? The copies at the others are kept.")) post("/api/recovery/stop", { folder: b.dataset.rstop });
+  });
+  $("recList").querySelectorAll("[data-retire]").forEach(b => b.onclick = () => {
+    if (confirm("Mark this device as lost? The copies it held for others are redistributed right away. Its own backups stay with the others."))
+      post("/api/recovery/retire", { device_id: b.dataset.retire });
+  });
+  $("recList").querySelectorAll("[data-rbrowse]").forEach(b => b.onclick = async () => {
+    fillRestoreFolders(); $("rsFolder").value = b.dataset.rbrowse; await selectFolder(b.dataset.rbrowse);
+  });
+  $("recList").querySelectorAll("[data-radopt]").forEach(b => b.onclick = () => {
+    const r = rows.find(x => x.folder === b.dataset.radopt);
+    rec.adopt = r.folder; rec.path = "/sources/" + (r.label || ""); rec.copies = r.copies; renderRecovery(rows);
+  });
+  if ($("recPath")) {
+    $("recPath").oninput = () => rec.path = $("recPath").value;
+    $("recCopies").onchange = () => rec.copies = +$("recCopies").value;
+    $("recAdoptCancel").onclick = () => { rec.adopt = null; renderRecovery(rows); };
+    $("recAdoptGo").onclick = () => {
+      const f = rec.adopt; rec.adopt = null;
+      post("/api/recovery/adopt", { folder: f, path: rec.path, copies: rec.copies }, `The backup continues from ${rec.path} from now on.`);
+    };
+  }
+}
+
+async function refresh() {
+  try { last = await api("/api/status"); render(last); }
+  catch (e) { $("sub").textContent = "no connection to the agent"; $("dot").style.background = "var(--bad)"; }
+}
+
+function askSave() {
+  return new Promise(res => {
+    const d = $("askSave");
+    $("askYes").onclick = () => { d.close(); res(true); };
+    $("askNo").onclick = () => { d.close(); res(false); };
+    d.oncancel = (e) => { e.preventDefault(); };   // Esc: don't close without an answer
+    d.showModal();
+  });
+}
+async function show(v) {
+  if (wz.active && v !== "settings") return;
+  if (view === "settings" && v !== "settings" && !wz.active && isDirty()) {
+    if (await askSave()) { if (!(await save())) return; }   // error: stay on the page
+    savedSnap = null;
+  }
+  if (v === "settings" && view === "settings" && !wz.active) return;  // don't discard input
+  view = v;
+  document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === v));
+  for (const n of ["overview", "restore", "settings"]) $("view-" + n).classList.toggle("hidden", n !== v);
+  if (v === "settings" && !wz.active) loadForm();
+  applyWizardLayout();
+  if (v === "restore") openRestore();
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === b));
+  for (const t of ["invite", "join"]) $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
+});
+$("invBtn").onclick = async () => {
+  try { await api("/api/invite", { device_id: $("invId").value, name: $("invName").value, address: $("invAddr").value });
+        $("invMsg").textContent = "Invited."; $("invId").value = $("invName").value = $("invAddr").value = ""; refresh(); }
+  catch (e) { $("invMsg").textContent = e.message; }
+};
+const joinDone = v => v.trim().toLowerCase().startsWith("meshdisk:")
+  ? "Connecting to the member – you'll be admitted automatically as soon as they are online."
+  : "Saved. Now the member must invite you with your device ID.";
+$("codeBtn").onclick = async () => {
+  try { const r = await api("/api/invite-code", { name: $("codeName").value });
+        $("codeVal").textContent = r.code; $("codeBox").classList.remove("hidden");
+        $("codeMsg").textContent = `Valid until ${new Date(r.expires).toLocaleDateString()}`; }
+  catch (e) { $("codeMsg").textContent = e.message; }
+};
+$("codeCopy").onclick = e => copyText(e.currentTarget, "codeVal");
+$("joinBtn").onclick = async () => {
+  try { await api("/api/join", { device_id: $("joinId").value, address: $("joinAddr").value });
+        $("joinMsg").textContent = joinDone($("joinId").value); refresh(); }
+  catch (e) { $("joinMsg").textContent = e.message; }
+};
+async function showPasswords(target) {
+  const p = await api("/api/secret");
+  $(target).innerHTML = `<div class="key">${esc(p.recovery_key)}</div>
+    <details><summary>Details for experts</summary><div style="margin-top:6px">Derived from it:<br>
+    Backup password (restic): <code>${esc(p.repo_password)}</code><br>Folder password (Syncthing): <code>${esc(p.folder_password)}</code></div></details>`;
+  $(target).classList.remove("hidden");
+}
+$("pwShow").onclick = () => showPasswords("pwValue");
+$("pwShow2").onclick = () => showPasswords("pwValues2");
+$("pwConfirm").onclick = async () => { await api("/api/confirm-recovery", {}); refresh(); };
+$("cloneKeep").onclick = async () => {
+  if (!confirm("Is the other container shut down or reset? Otherwise the duplicate will be detected again right away.")) return;
+  try { await api("/api/clone/keep", {}); $("cloneMsg").textContent = ""; refresh(); }
+  catch (e) { $("cloneMsg").textContent = e.message; }
+};
+$("cloneReset").onclick = async () => {
+  if (!confirm("This device gets a new device ID and a new name and continues as a separate device of your account (no folders, 0 GB). The previous config contents are moved to config/copy-…. Continue?")) return;
+  try {
+    await api("/api/clone/reset", {});
+    $("cloneMsg").textContent = "Restarting …";
+    setTimeout(() => location.reload(), 15000);
+  } catch (e) { $("cloneMsg").textContent = e.message; }
+};
+// Copy: Clipboard API (only in a secure context / with permission), otherwise execCommand,
+// otherwise select the text. Feedback directly on the button.
+async function copyText(btn, srcId) {
+  const text = $(srcId).textContent.trim();
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+  if (!ok) {  // last resort: select, the user presses Ctrl+C
+    const r = document.createRange(); r.selectNodeContents($(srcId));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  const old = btn.textContent;
+  btn.textContent = ok ? "Copied ✓" : "Selected – Ctrl+C";
+  setTimeout(() => { btn.textContent = old; }, 2000);
+}
+$("copyId").onclick = e => copyText(e.currentTarget, "myId");
+$("backupNow").onclick = async () => {
+  try { await api("/api/backup-now", {}); $("backupMsg").textContent = "Backup started …"; setTimeout(refresh, 1500); }
+  catch (e) { $("backupMsg").textContent = e.message; }
+};
+
+$("nodes").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.rmdev) {
+      if (!confirm(`Remove ${b.dataset.name} from the group for good? The device can no longer take part afterwards (only with a new device ID). What it held for others is redistributed.`)) return;
+      await api("/api/remove-device", { device_id: b.dataset.rmdev });
+      $("memberMsg").textContent = `${b.dataset.name} removed.`;
+    } else if (b.dataset.excl) {
+      const on = !!b.dataset.on;
+      if (on && !confirm(`Exclude ${b.dataset.name} for this device? You no longer connect to ${b.dataset.name}, hold nothing for ${b.dataset.name}, and your backups don't go there. The others can see this. Reversible.`)) return;
+      await api("/api/exclude", { device_id: b.dataset.excl, on });
+      $("memberMsg").textContent = "";
+    }
+    refresh();
+  } catch (err) { $("memberMsg").textContent = err.message; }
+};
+$("removeSelfBtn").onclick = async () => {
+  if (!confirm("Remove this device from the group for good? Your backups at the others are then deleted, and the device can only rejoin with a new device ID.")) return;
+  try { await api("/api/remove-self", {}); refresh(); } catch (e) { $("leaveInfo").textContent = e.message; }
+};
+$("leaveBtn").onclick = async () => {
+  const leaving = !$("leaveBtn").dataset.leaving;
+  if (leaving && !confirm("Really leave the group? Your copies at others will be removed.")) return;
+  await api("/api/leave", { leaving }); refresh();
+};
+
+// ------------------------------------------------- Restore: real-time
+let rtData = null;
+async function loadRt() {
+  $("versionsCard").classList.add("hidden");
+  $("rtList").innerHTML = '<tr><td colspan="4" class="muted small">loading versions …</td></tr>';
+  try { rtData = await api(`/api/rt/versions?folder=${encodeURIComponent(rs.slug.slice(3))}`); renderRt(); }
+  catch (e) { $("rtList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
+}
+function renderRt() {
+  if (!rtData) return;
+  const q = $("rtFilter").value.trim().toLowerCase(), onlyDel = $("rtDeleted").checked;
+  const files = rtData.files.filter(f => (!q || f.path.toLowerCase().includes(q)) && (!onlyDel || f.deleted));
+  $("rtList").innerHTML = files.length ? files.map((f, i) => `<tr>
+      <td><code>${esc(f.path)}</code>${f.deleted ? ' <span class="chip warn">deleted</span>' : ""}</td>
+      <td><select data-rtv="${i}">${f.versions.map(v => `<option value="${esc(v.tag)}">${when(v.time)} · ${gb(v.size / 1073741824)}</option>`).join("")}</select></td>
+      <td class="small" data-rth="${i}"></td>
+      <td style="text-align:right"><button class="ghost small" data-rtget="${i}">Restore</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted small">${rtData.files.length ? "Nothing found." : "No older versions yet – they appear once you change or delete something here."}</td></tr>`;
+  const holders = (i) => {
+    const v = files[i].versions.find(v => v.tag === document.querySelector(`[data-rtv="${i}"]`).value);
+    document.querySelector(`[data-rth="${i}"]`).innerHTML = v.holders.map(h => `<span class="chip ${h.connected ? "ok" : ""}" title="${h.connected ? "connected" : "currently not reachable"}">${esc(h.name)}</span>`).join(" ");
+  };
+  files.forEach((_, i) => { holders(i); document.querySelector(`[data-rtv="${i}"]`).onchange = () => holders(i); });
+  document.querySelectorAll("[data-rtget]").forEach(b => b.onclick = async () => {
+    const f = files[+b.dataset.rtget], tag = document.querySelector(`[data-rtv="${b.dataset.rtget}"]`).value;
+    b.disabled = true;
+    try { await api("/api/rt/restore", { folder: rtData.folder, path: f.path, tag }); await refresh(); renderRtReqs(); }
+    catch (e) { alert(e.message); b.disabled = false; }
+  });
+}
+function renderRtReqs() {
+  const reqs = (last?.rt_requests || []).filter(r => !rtData || r.label === rtData.label);
+  const st = { "requested": ["requested – waiting for the holder", "warn"], "transferring": ["transferring", "warn"],
+    "done": ["done", "ok"], "partial": ["no longer available", "bad"], "error": ["error", "bad"] };
+  $("rtReqs").innerHTML = reqs.length ? '<div class="small muted">Requested</div>' + reqs.map(r => {
+    const [txt, cls] = st[r.status] || [r.status, ""];
+    return `<div class="row"><div class="grow small">${r.items.map(it => `<code>${esc(it.path)}</code> (${when(it.tag ? `${it.tag.slice(0,4)}-${it.tag.slice(4,6)}-${it.tag.slice(6,8)}T${it.tag.slice(9,11)}:${it.tag.slice(11,13)}:${it.tag.slice(13,15)}` : "")})`).join(", ")} from ${esc(r.holder_name)}
+      ${r.target ? `<div class="muted">is in <code>${esc(r.target)}</code></div>` : ""}${r.error ? `<div style="color:var(--bad)">${esc(r.error)}</div>` : ""}</div>
+      <span class="chip ${cls}">${txt}</span></div>`; }).join("") : "";
+}
+$("rtFilter").oninput = renderRt;
+$("rtDeleted").onchange = renderRt;
+$("rtReload").onclick = loadRt;
+
+// ----------------------------------------------------------- Restore
+const rs = { slug: null, snap: null, path: "/", tab: "browse" };
+function fillRestoreFolders() {
+  const sel = $("rsFolder"), cur = sel.value;
+  const opts = (last?.folders || []).map(f => f.mode === "realtime"
+      ? `<option value="rt:${esc(f.folder_id)}">${esc(f.label)} (${esc(f.path)}) · real-time</option>`
+      : `<option value="${esc(f.slug)}">${esc(f.label)} (${esc(f.path)})</option>`).join("")
+    + (last?.recovery || []).filter(r => r.status === "ready").map(r => `<option value="${esc(r.slug)}">${esc(recLabel(r))} – from ${esc(r.owner_name)} (downloaded)</option>`).join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts || '<option value="">– no folders –</option>'; sel.dataset.opts = opts; if (cur) sel.value = cur; }
+  $("rsTarget").textContent = last?.me.restore_dir || "/restore";
+}
+async function openRestore() {
+  fillRestoreFolders();
+  if ($("rsFolder").value && $("rsFolder").value !== rs.slug) await selectFolder($("rsFolder").value);
+}
+async function selectFolder(slug) {
+  rs.slug = slug; rs.snap = null;
+  const isRt = slug.startsWith("rt:");
+  $("rsTabs").classList.toggle("hidden", isRt);
+  $("rtab-rt").classList.toggle("hidden", !isRt);
+  $("rtab-browse").classList.toggle("hidden", isRt || rs.tab !== "browse");
+  $("rtab-trash").classList.toggle("hidden", isRt || rs.tab !== "trash");
+  if (isRt) return loadRt();
+  $("versionsCard").classList.add("hidden");
+  $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">loading snapshots …</td></tr>';
+  try {
+    const { snapshots } = await api(`/api/restore/snapshots?slug=${encodeURIComponent(slug)}`);
+    $("rsSnap").innerHTML = snapshots.map((s, i) => `<option value="${s.id}">${when(s.time)}${i === 0 ? " (latest)" : ""}</option>`).join("");
+    if (!snapshots.length) { $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">No backup yet.</td></tr>'; return; }
+    rs.snap = snapshots[0].id;
+    const src = (last.folders.find(f => f.slug === slug) || {}).path || (snapshots[0].paths || [])[0] || "/";
+    await browseSnap(src);
+  } catch (e) { $("rsList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
+  if (rs.tab === "trash") loadTrash();
+}
+async function browseSnap(path) {
+  rs.path = path;
+  const parts = path.split("/").filter(Boolean);
+  $("rsCrumbs").innerHTML = ['<a data-p="/" title="top level">⌂</a>'].concat(parts.map((p, i) =>
+    `<a data-p="/${esc(parts.slice(0, i + 1).join("/"))}">${esc(p)}</a>`)).join(" / ");
+  $("rsCrumbs").querySelectorAll("a").forEach(a => a.onclick = () => browseSnap(a.dataset.p));
+  $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">loading …</td></tr>';
+  try {
+    const r = await api(`/api/restore/ls?slug=${encodeURIComponent(rs.slug)}&snap=${rs.snap}&path=${encodeURIComponent(path)}`);
+    $("rsList").innerHTML = r.entries.length ? r.entries.map(e => e.type === "dir"
+      ? `<tr class="file"><td><a class="dir" data-dir="${esc(e.path)}">📁 ${esc(e.name)}</a></td><td></td><td class="muted small">${when(e.mtime)}</td>
+          <td style="text-align:right"><button class="ghost small" data-restore="${esc(e.path)}">Restore</button></td></tr>`
+      : `<tr class="file"><td>📄 ${esc(e.name)}</td><td class="small">${bytes(e.size)}</td><td class="muted small">${when(e.mtime)}</td>
+          <td style="text-align:right; white-space:nowrap"><button class="ghost small" data-versions="${esc(e.path)}">Versions</button>
+          <button class="ghost small" data-restore="${esc(e.path)}">Restore</button></td></tr>`).join("")
+      : '<tr><td colspan="4" class="muted small">Empty.</td></tr>';
+    bindRestoreButtons($("rsList"), rs.snap);
+    $("rsList").querySelectorAll("[data-dir]").forEach(a => a.onclick = () => browseSnap(a.dataset.dir));
+    $("rsList").querySelectorAll("[data-versions]").forEach(b => b.onclick = () => showVersions(b.dataset.versions));
+  } catch (e) { $("rsList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
+}
+function bindRestoreButtons(root, snap) {
+  root.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => doRestore(b.dataset.snap || snap, b.dataset.restore));
+}
+async function doRestore(snap, path) {
+  $("rsMsg").classList.remove("hidden"); $("rsMsg").textContent = `Restoring ${path} …`;
+  try {
+    const r = await api("/api/restore", { slug: rs.slug, snap, path });
+    $("rsMsg").innerHTML = `Restored to <code>${esc(r.target)}</code>`;
+  } catch (e) { $("rsMsg").textContent = "Error: " + e.message; }
+}
+async function showVersions(path) {
+  $("versionsCard").classList.remove("hidden");
+  $("verPath").textContent = path;
+  $("verList").innerHTML = '<tr><td colspan="4" class="muted small">looking for versions …</td></tr>';
+  try {
+    const { versions } = await api(`/api/restore/versions?slug=${encodeURIComponent(rs.slug)}&path=${encodeURIComponent(path)}`);
+    const changed = versions.filter(v => v.changed);
+    $("verList").innerHTML = changed.map((v, i) => `<tr><td>${when(v.time)}${i === 0 ? ' <span class="chip">current</span>' : ""}</td>
+      <td class="small">${bytes(v.size)}</td><td class="muted small">${when(v.mtime)}</td>
+      <td style="text-align:right"><button class="ghost small" data-restore="${esc(path)}" data-snap="${v.snapshot}">Restore this version</button></td></tr>`).join("")
+      || '<tr><td colspan="4" class="muted small">No versions found.</td></tr>';
+    bindRestoreButtons($("verList"));
+    $("versionsCard").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("verList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
+}
+async function loadTrash() {
+  $("trashList").innerHTML = '<tr><td colspan="3" class="muted small">looking for deleted files …</td></tr>';
+  try {
+    const { files } = await api(`/api/restore/trash?slug=${encodeURIComponent(rs.slug)}`);
+    $("trashList").innerHTML = files.map(f => `<tr class="file"><td><code>${esc(f.path)}</code></td><td class="muted small">${when(f.time)}</td>
+      <td style="text-align:right; white-space:nowrap"><button class="ghost small" data-versions="${esc(f.path)}">Versions</button>
+      <button class="ghost small" data-restore="${esc(f.path)}" data-snap="${f.snapshot}">Restore</button></td></tr>`).join("")
+      || '<tr><td colspan="3" class="muted small">The trash is empty.</td></tr>';
+    bindRestoreButtons($("trashList"));
+    $("trashList").querySelectorAll("[data-versions]").forEach(b => b.onclick = () => showVersions(b.dataset.versions));
+  } catch (e) { $("trashList").innerHTML = `<tr><td colspan="3" class="muted small">${esc(e.message)}</td></tr>`; }
+}
+$("rsFolder").onchange = () => selectFolder($("rsFolder").value);
+$("rsSnap").onchange = () => { rs.snap = $("rsSnap").value; browseSnap(rs.path); };
+$("rsRestoreDir").onclick = () => doRestore(rs.snap, rs.path);
+$("verClose").onclick = () => $("versionsCard").classList.add("hidden");
+document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => {
+  rs.tab = b.dataset.rtab;
+  document.querySelectorAll("[data-rtab]").forEach(x => x.classList.toggle("active", x === b));
+  for (const t of ["browse", "trash"]) $("rtab-" + t).classList.toggle("hidden", t !== rs.tab);
+  if (rs.tab === "trash" && rs.slug) loadTrash();
+});
+
+// -------------------------------------------------------------- Settings
+let form = null, brCur = null;
+function loadForm() {
+  if (!last || !last.prefs) return;
+  form = JSON.parse(JSON.stringify(last.prefs));
+  $("excludes").value = form.excludes.join("\n");
+  document.querySelectorAll("[name=sched]").forEach(r => r.checked = r.value === form.schedule);
+  $("dailyTime").value = form.daily_time;
+  $("everyHours").value = form.every_hours;
+  $("keepDays").value = form.keep_days;
+  $("donate").value = form.donate_gb;
+  $("bwUp").value = form.bandwidth.up_mbit; $("bwDown").value = form.bandwidth.down_mbit;
+  $("bwLan").checked = form.bandwidth.limit_lan;
+  document.querySelectorAll("[name=avail]").forEach(r => r.checked = r.value === form.availability);
+  const g = last.group;
+  $("avAlwaysTxt").textContent = `Counts as offline after ${dur(g.offline_warn_s)} without a sign of life, as lost after ${dur(g.offline_rebalance_s)} – then the copies it holds are redistributed.`;
+  $("avIrrTxt").textContent = `May be off for longer: offline only after ${dur(g.irregular_warn_s)}, lost after ${dur(g.irregular_rebalance_s)}. Never holds the only copy of a folder if a 24/7 device has room.`;
+  $("saveMsg").textContent = "";
+  renderSources(); renderStorages(); loadCandidates();
+  savedSnap = JSON.stringify(settingsBody()); markDirty();
+  browse(form.sources[0] ? form.sources[0].path.replace(/\/[^/]+$/, "") : "");
+}
+function renderSources() {
+  const max = Math.max(1, last.max_copies);
+  const shareDevs = (last.share_devices || []).filter(d => !d.blocked);
+  const writableOf = Object.fromEntries(last.folders.map(f => [f.path, f.writable]));
+  const sizes = Object.fromEntries(last.folders.map(f => [f.path, f.size_gb]));
+  $("srcList").innerHTML = form.sources.length ? form.sources.map((s, i) => {
+    const opts = Array.from({ length: Math.max(max, s.copies, last.group.replicas) }, (_, k) => k + 1)
+      .map(n => `<option value="${n}" ${n === s.copies ? "selected" : ""}>${n}×</option>`).join("");
+    const size = sizes[s.path];
+    const share = s.share || [], before = s.shared_before || [];
+    const ro = writableOf[s.path] === false && share.length;
+    const again = share.filter(d => before.includes(d)).length;
+    const shareCell = shareDevs.length
+      ? shareDevs.map(d => `<label class="small" style="margin-right:8px; white-space:nowrap" title="${d.kind === "syncthing" ? "Device with Syncthing only" : "MeshDisk device of your account"}"><input type="checkbox" data-share="${i}" data-dev="${d.id}" ${share.includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("")
+        + (ro ? '<div class="small" style="color:var(--warn)">mounted read-only (:ro) – changes from there do not come back</div>' : "")
+        + (again ? '<div class="small" style="color:var(--warn)">Reconnecting: anything deleted on one side in the meantime may come back from the other.</div>' : "")
+      : '<span class="small muted" title="Add under “Own devices for sharing”">–</span>';
+    const mode = s.mode || "realtime";
+    return `<tr><td><code>${esc(s.path)}</code></td>
+      <td><select data-mode="${i}"><option value="realtime" ${mode === "realtime" ? "selected" : ""}>Real-time</option><option value="archive" ${mode === "archive" ? "selected" : ""}>Archive</option></select></td>
+      <td><select data-copies="${i}">${opts}</select>${s.copies > max ? ' <span class="chip warn">too few members</span>' : ""}</td>
+      <td class="small muted">${size != null ? gb(size * s.copies) : "not backed up yet"}</td>
+      <td>${shareCell}</td>
+      <td style="text-align:right"><button class="ghost small" data-rm="${i}">Remove</button></td></tr>`;
+  }).join("") : '<tr><td colspan="6" class="muted small">Nothing selected yet.</td></tr>';
+  $("srcList").querySelectorAll("[data-mode]").forEach(sel => sel.onchange = () => {
+    const src = form.sources[+sel.dataset.mode], was = src.mode || "realtime";
+    if (src.slug && was !== sel.value && !confirm(`Switch mode to “${sel.value === "realtime" ? "Real-time" : "Archive"}”?\n\nThe folder is then transferred to the others again; the previous backup with its old snapshots is deleted there once the new one is complete.`)) { sel.value = was; return; }
+    src.mode = sel.value; renderSources(); markDirty();
+  });
+  $("srcList").querySelectorAll("[data-share]").forEach(cb => cb.onchange = () => {
+    const src = form.sources[+cb.dataset.share], cur = new Set(src.share || []);
+    cb.checked ? cur.add(cb.dataset.dev) : cur.delete(cb.dataset.dev);
+    src.share = [...cur].sort(); renderSources(); markDirty();
+  });
+  $("srcList").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { form.sources.splice(+b.dataset.rm, 1); renderSources(); renderQuota(); markDirty(); });
+  $("srcList").querySelectorAll("[data-copies]").forEach(sel => sel.onchange = () => { form.sources[+sel.dataset.copies].copies = +sel.value; renderSources(); renderQuota(); });
+  renderQuota(); updateAddState();
+}
+async function browse(path) {
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
+    brCur = r;
+    $("brPath").textContent = r.path;
+    $("brUp").disabled = !r.parent;
+    updateAddState();
+    $("brDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
+      : '<div class="small muted">No subfolders.</div>';
+    $("brDirs").querySelectorAll("[data-p]").forEach(el => el.onclick = () => browse(el.dataset.p));
+  } catch (e) { $("brDirs").innerHTML = `<div class="small muted">${esc(e.message)}</div>`; }
+}
+$("brUp").onclick = () => brCur && brCur.parent && browse(brCur.parent);
+const within = (a, b) => a === b || a.startsWith(b.replace(/\/$/, "") + "/");
+function addConflict(path) {
+  for (const s of form.sources) {
+    if (s.path === path) return "This folder is already backed up.";
+    if (within(path, s.path)) return `Lies inside the already backed-up folder ${s.path}.`;
+    if (within(s.path, path)) return `Contains the already backed-up folder ${s.path} – remove that first.`;
+  }
+  return "";
+}
+function updateAddState() {
+  if (!brCur || !form) return;
+  const c = addConflict(brCur.path);
+  $("brAdd").disabled = !!c;
+  $("brHint").textContent = c;
+}
+$("brAdd").onclick = () => {
+  if (!brCur || addConflict(brCur.path)) return;
+  form.sources.push({ path: brCur.path, copies: last.group.replicas, mode: "realtime" });
+  form.sources.sort((a, b) => a.path.localeCompare(b.path));
+  renderSources(); markDirty();
+};
+function renderStorages() {
+  const info = Object.fromEntries(last.storages.map(s => [s.path, s]));
+  $("stoList").innerHTML = form.storages.map((s, i) => {
+    const d = info[s.path] || cand[s.path] || {};
+    const held = d.held_gb || 0, total = d.total_gb || 0;
+    const max = Math.floor((d.free_gb || 0) + held);
+    return `<tr><td><code>${esc(s.path)}</code></td>
+      <td style="min-width:180px"><div class="disk"><div class="u" style="width:${total ? (d.used_gb - held) / total * 100 : 0}%"></div><div class="h" style="width:${total ? held / total * 100 : 0}%"></div></div>
+        <div class="small muted">${total} GB total · ${d.free_gb ?? "?"} GB free · for others ${gb(held)}</div></td>
+      <td style="white-space:nowrap"><input type="range" min="0" max="${max}" step="1" value="${Math.min(s.offered_gb, max)}" data-range="${i}" style="width:120px; vertical-align:middle">
+        <input type="number" class="num" min="0" max="${max}" value="${s.offered_gb}" data-gb="${i}"> GB</td>
+      <td style="text-align:right">${form.storages.length > 1 ? `<button class="ghost small" data-rmsto="${i}">Remove</button>` : ""}</td></tr>`;
+  }).join("");
+  $("stoList").querySelectorAll("[data-range]").forEach(el => el.oninput = () => {
+    form.storages[+el.dataset.range].offered_gb = +el.value;
+    $("stoList").querySelector(`[data-gb="${el.dataset.range}"]`).value = el.value; renderQuota(); });
+  $("stoList").querySelectorAll("[data-gb]").forEach(el => el.oninput = () => {
+    form.storages[+el.dataset.gb].offered_gb = +el.value || 0;
+    $("stoList").querySelector(`[data-range="${el.dataset.gb}"]`).value = el.value; renderQuota(); });
+  $("stoList").querySelectorAll("[data-rmsto]").forEach(b => b.onclick = () => {
+    const s = form.storages[+b.dataset.rmsto];
+    if ((info[s.path]?.held_gb || 0) > 0 && !confirm("This storage location holds copies for others. They will be moved to other locations or members. Continue?")) return;
+    form.storages.splice(+b.dataset.rmsto, 1); renderStorages(); loadCandidates(); markDirty(); });
+  renderQuota();
+}
+let cand = {};
+async function loadCandidates() {
+  try {
+    const { candidates } = await api("/api/storage-candidates");
+    cand = Object.fromEntries(candidates.map(c => [c.path, c]));
+    const free = candidates.filter(c => !form.storages.some(s => s.path === c.path));
+    $("stoAdd").innerHTML = free.map(c => `<option value="${esc(c.path)}">${esc(c.path)} (${c.free_gb} GB free)</option>`).join("")
+      || '<option value="">– no further volume under /data –</option>';
+    $("stoAddBtn").disabled = !free.length;
+  } catch (e) { /* ignore */ }
+}
+$("stoAddBtn").onclick = () => {
+  const p = $("stoAdd").value; if (!p) return;
+  form.storages.push({ path: p, offered_gb: 0 }); renderStorages(); loadCandidates(); markDirty();
+};
+function renderQuota() {
+  if (!form) return;
+  const acc = last.account;
+  const here = form.storages.reduce((a, s) => a + (+s.offered_gb || 0), 0);
+  const offered = here + acc.offered_gb;
+  const donate = (+$("donate").value || 0) + acc.donate_gb, quota = Math.max(0, offered - donate);
+  const sizes = Object.fromEntries(last.folders.map(f => [f.path, f.size_gb]));
+  const need = form.sources.reduce((a, s) => a + (sizes[s.path] || 0) * s.copies, 0) + acc.used_gb;
+  const ok = need <= quota;
+  const devs = acc.devices.length ? ` <span class="muted">(this device ${here.toFixed(1)} GB + ${esc(acc.devices.join(", "))} ${acc.offered_gb.toFixed(1)} GB)</span>` : "";
+  $("quotaText").innerHTML = `${acc.devices.length ? "Your account provides" : "Provided"}: <strong>${offered.toFixed(1)} GB</strong>${devs}${donate ? ` (of which ${donate} GB donated)` : ""} ·
+    Quota: <strong>${quota.toFixed(1)} GB</strong> · ${acc.devices.length ? "All your devices use" : "Your folders use"} currently at others
+    <strong style="color:${ok ? "inherit" : "var(--bad)"}">${gb(need)}</strong> (size × copies)`;
+}
+$("donate").oninput = renderQuota;
+$("resetBtn").onclick = loadForm;
+let savedSnap = null;
+function settingsBody() {
+  const sched = document.querySelector("[name=sched]:checked");
+  return {
+    sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [], mode: s.mode || "realtime" })),
+    excludes: $("excludes").value.split("\n"),
+    schedule: sched ? sched.value : "manual",
+    daily_time: $("dailyTime").value, every_hours: +$("everyHours").value,
+    keep_days: +$("keepDays").value,
+    storages: form.storages, donate_gb: +$("donate").value || 0,
+    bandwidth: { up_mbit: +$("bwUp").value || 0, down_mbit: +$("bwDown").value || 0, limit_lan: $("bwLan").checked },
+    availability: availValue(),
+  };
+}
+const isDirty = () => !!form && savedSnap !== null && JSON.stringify(settingsBody()) !== savedSnap;
+function markDirty() {
+  const d = isDirty();
+  $("settingsBar").classList.toggle("dirty", d);
+  if (d) $("saveMsg").textContent = "Unsaved changes";
+  else if ($("saveMsg").textContent === tr("Unsaved changes")) $("saveMsg").textContent = "";
+}
+$("view-settings").addEventListener("input", markDirty);
+$("view-settings").addEventListener("change", markDirty);
+async function save() {
+  try { await api("/api/settings", settingsBody()); await refresh(); loadForm(); $("saveMsg").textContent = "Saved."; return true; }
+  catch (e) { $("saveMsg").textContent = e.message; return false; }
+}
+$("saveBtn").onclick = save;
+$("bwHint").textContent = "Tip: about half of your connection's upload, e.g. 20 Mbit/s for a 40 Mbit/s upload.";
+
+// --------------------------------------------------------- Setup wizard
+const ALL_STEPS = ["welcome", "key", "group", "sources", "schedule", "storage", "done"];
+const wz = { active: false, finished: false, i: 0, keyApplied: false };
+const wzMode = () => document.querySelector("[name=wzMode]:checked")?.value || "new";
+const withKey = () => wzMode() !== "new";   // enter the key instead of creating a new one
+// When replacing, the folders come from the old backups ("Continue here")
+const wzSteps = () => wzMode() === "restore" ? ALL_STEPS.filter(x => x !== "sources") : ALL_STEPS;
+function applyWizardLayout() {
+  const main = $("view-settings");
+  main.classList.toggle("wizard", wz.active);
+  document.querySelector(".nav").classList.toggle("hidden", wz.active);
+  main.querySelectorAll(":scope > section, :scope > .savebar").forEach(el => {
+    const only = el.classList.contains("wz-only");
+    const vis = !wz.active ? !only
+      : el.id === "wzHead" || el.id === "wzNav" || el.dataset.step === wzSteps()[wz.i];
+    el.classList.toggle("hidden", !vis);
+  });
+}
+function startWizard() {
+  wz.active = true; wz.i = 0;
+  show("settings"); loadForm(); gotoStep(0);
+}
+async function gotoStep(i) {
+  wz.i = i;
+  const STEPS = wzSteps(), step = STEPS[i];
+  $("wzCount").textContent = `Step ${i + 1} of ${STEPS.length}`;
+  $("wzSteps").innerHTML = STEPS.map((_, k) => `<div class="${k <= i ? "done" : ""}"></div>`).join("");
+  $("wzBack").classList.toggle("hidden", i === 0);
+  $("wzNext").textContent = step === "done" ? "Finish setup" : step === "welcome" ? "Let's go" : "Next";
+  $("wzMsg").textContent = "";
+  applyWizardLayout();
+  window.scrollTo(0, 0);
+  if (step === "welcome") {
+    // inside a container the host name is usually a random ID -> then suggest nothing
+    $("wzNameIn").value = last.me.name_source === "host" ? "" : last.me.name;
+    $("wzNameIn").placeholder = "e.g. your first name";
+    $("wzNameIn").disabled = !last.key_changeable;
+    $("wzNameFixed").textContent = last.key_changeable ? "" : "The name is already set.";
+    $("wzModeBox").classList.toggle("hidden", !last.key_changeable && !wz.keyApplied);
+  }
+  if (step === "key") {
+    const p = await api("/api/secret");
+    $("wzKey").textContent = p.recovery_key;
+    $("wzKeyOk").checked = !!last.recovery_confirmed;
+    const add = withKey();
+    $("wzKeyAddText").innerHTML = wzMode() === "restore"
+      ? "Enter the recovery key you used for the lost device – you'll find it in your password manager. Only with it can its backups be decrypted."
+      : "Enter your account's recovery key. You'll find it in your password manager or on your other device under <em>Settings → Recovery key</em>.";
+    $("wzKeyNew").classList.toggle("hidden", add);
+    $("wzKeyAdd").classList.toggle("hidden", !add);
+    $("wzKeyAddOk").classList.toggle("hidden", !wz.keyApplied);
+    $("wzKeyOwnBox").classList.toggle("hidden", add || !last.key_changeable);
+  }
+  if (step === "done") renderSummary();
+  renderWizardLive();
+}
+function renderWizardLive() {
+  if (!last || !last.ready) return;
+  $("wzMyId").textContent = last.me.id;
+  $("wzGroupName").textContent = `“${last.group.name}”`;
+  // choose founding or joining as long as this device is not connected to anyone
+  const alone = !last.nodes.some(n => !n.me) && !last.bootstrap.length;
+  const canChoose = !last.founder && alone && wzMode() === "new";
+  const found = canChoose && document.querySelector("[name=wzGroup]:checked")?.value === "found";
+  $("wzChoice").classList.toggle("hidden", !canChoose);
+  $("wzFoundForm").classList.toggle("hidden", !found);
+  $("wzFounder").classList.toggle("hidden", !last.founder);
+  $("wzJoin").classList.toggle("hidden", last.founder || found);
+  const others = last.nodes.filter(n => !n.me).map(n => n.name);
+  const restore = wzMode() === "restore";
+  $("wzAddHint").classList.toggle("hidden", wzMode() !== "add");
+  const lostRows = (last.recovery || []).filter(r => r.owner_state !== "active");
+  const lost = [...new Set(lostRows.map(r => r.owner_name))];
+  $("wzLostHint").innerHTML = !lost.length ? "" : `<br><strong>Does this device replace ${esc(lost.join(", "))}?</strong> After setup you fetch its backups under <em>Restore</em>.`;
+  $("wzRestoreState").classList.toggle("hidden", !restore);
+  if (restore) $("wzRestoreState").innerHTML = lostRows.length
+    ? `✓ Backups found: ${lost.map(n => `<strong>${esc(n)}</strong> (${lostRows.filter(r => r.owner_name === n).length} folders, ${gb(lostRows.filter(r => r.owner_name === n).reduce((a, r) => a + r.size_gb, 0))})`).join(", ")}.
+       After setup you download them under <em>Restore</em>.`
+    : "No backups of a lost device found yet. They appear once this device is connected to the group and your recovery key matches. "
+      + "The easiest way: get an invite code from another member (<em>Overview → Members → Invite someone</em>) and paste it above.";
+  const st = $("wzGroupState");
+  $("wzAlone").classList.toggle("hidden", others.length > 0);
+  const acc = last.account.devices;
+  if (others.length) st.innerHTML = `✓ Connected to the group “${esc(last.group.name)}”: ${esc(others.join(", "))}`
+    + (acc.length ? `<br>✓ Confirmed as a device of your account by: ${esc(acc.join(", "))}`
+       : wzMode() === "add" ? "<br>Waiting for confirmation from your other device …" : "");
+  else if (last.bootstrap.length) st.textContent = "Connection requested – wait until a member invites you with your device ID. You can already continue.";
+  else st.textContent = last.founder ? "No other members yet."
+    : found ? "“Next” founds the group."
+    : "Not connected yet. You can also skip this step and join later in the overview.";
+}
+function scheduleText() {
+  const sched = document.querySelector("[name=sched]:checked")?.value || "manual";
+  return sched === "daily" ? `daily at ${$("dailyTime").value}` : sched === "hourly" ? `every ${$("everyHours").value} hours` : "manually only";
+}
+function renderSummary() {
+  const offered = form.storages.reduce((a, s) => a + (+s.offered_gb || 0), 0);
+  const donate = +$("donate").value || 0;
+  const others = last.nodes.filter(n => !n.me).map(n => n.name);
+  const up = +$("bwUp").value || 0, down = +$("bwDown").value || 0;
+  $("wzSummary").innerHTML = `<table>
+    <tr><td class="muted">Device</td><td>${esc(last.me.name)}</td></tr>
+    <tr><td class="muted">Group</td><td>“${esc(last.group.name)}” · ${others.length ? "connected to " + esc(others.join(", ")) : last.founder ? "founded, still alone" : "not connected yet"}</td></tr>
+    <tr><td class="muted">Account</td><td>${last.account.devices.length ? "together with " + esc(last.account.devices.join(", ")) : wzMode() === "add" ? "another device – confirmation still pending" : wzMode() === "restore" ? "replacement for a lost device" : "own account"}</td></tr>
+    <tr><td class="muted">Runs</td><td>${availValue() === "always" ? "around the clock" : "occasionally"}</td></tr>
+    <tr><td class="muted">Recovery key</td><td>${last.recovery_confirmed ? "✓ saved" : "not confirmed"}</td></tr>
+    <tr><td class="muted">Back up</td><td>${form.sources.length ? form.sources.map(s => `<code>${esc(s.path)}</code> (${s.copies} copies)`).join("<br>") : wzMode() === "restore" ? "next: fetch the old backups under <em>Restore</em> and continue them" : "no folders yet"}</td></tr>
+    <tr><td class="muted">How often</td><td>${esc(scheduleText())} · trash ${esc($("keepDays").value)} days</td></tr>
+    <tr><td class="muted">Storage for others</td><td>${offered.toFixed(1)} GB on ${form.storages.length} storage location(s)${donate ? `, of which ${donate} GB donated` : ""}</td></tr>
+    <tr><td class="muted">Bandwidth</td><td>${up || down ? `up ${up || "∞"} / down ${down || "∞"} Mbit/s` : "unlimited"}</td></tr>
+  </table>`;
+  $("wzBackupNow").closest("label").classList.toggle("hidden", !form.sources.length);
+}
+function availValue() { return document.querySelector("[name=avail]:checked")?.value || "always"; }
+function formBody(step) {
+  const sched = document.querySelector("[name=sched]:checked");
+  if (step === "sources") return { sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [], mode: s.mode || "realtime" })),
+                                   excludes: $("excludes").value.split("\n") };
+  if (step === "schedule") return { schedule: sched ? sched.value : "manual", daily_time: $("dailyTime").value,
+                                    every_hours: +$("everyHours").value, keep_days: +$("keepDays").value };
+  if (step === "storage") return { storages: form.storages, donate_gb: +$("donate").value || 0,
+                                   availability: availValue(),
+                                   bandwidth: { up_mbit: +$("bwUp").value || 0, down_mbit: +$("bwDown").value || 0, limit_lan: $("bwLan").checked } };
+  return null;
+}
+$("wzNext").onclick = async () => {
+  const step = wzSteps()[wz.i];
+  $("wzNext").disabled = true;
+  try {
+    if (step === "welcome" && last.key_changeable) {
+      if (!$("wzNameIn").value.trim()) throw new Error("Please enter a name for this device.");
+      await api("/api/name", { name: $("wzNameIn").value });
+    }
+    if (step === "group" && !$("wzChoice").classList.contains("hidden")
+        && document.querySelector("[name=wzGroup]:checked")?.value === "found") {
+      await api("/api/group/found", { name: $("wzGroupNameIn").value });
+    }
+    if (step === "group" && !$("wzJoin").classList.contains("hidden")) {
+      // code pasted but “Connect” not clicked: redeem it here
+      const code = $("wzJoinId").value.trim();
+      if (code && code !== wz.joined) await wzJoinNow();
+      else if (!code && !wz.joined && !last.nodes.some(n => !n.me) && !last.bootstrap.length
+               && !confirm("No invite code entered yet – this device will then not be connected to anyone. Continue anyway?")) return;
+    }
+    if (step === "key" && withKey()) {
+      if (!wz.keyApplied) throw new Error("Please enter and apply your account's recovery key.");
+    } else if (step === "key") {
+      if (!$("wzKeyOk").checked) throw new Error("Please save the key first and tick the box.");
+      await api("/api/confirm-recovery", {});
+    }
+    if (step === "sources" && !form.sources.length && !confirm("No folder selected yet. Continue anyway?")) return;
+    const body = formBody(step);
+    if (body) await api("/api/settings", body);
+    if (step === "done") {
+      await api("/api/setup/finish", {});
+      if ($("wzBackupNow").checked && form.sources.length) await api("/api/backup-now", {}).catch(() => {});
+      wz.active = false; wz.finished = true; savedSnap = null;
+      await refresh(); show(wzMode() === "restore" ? "restore" : "overview");
+      return;
+    }
+    await refresh();
+    gotoStep(wz.i + 1);
+  } catch (e) { $("wzMsg").textContent = e.message; }
+  finally { $("wzNext").disabled = false; }
+};
+$("wzBack").onclick = () => gotoStep(Math.max(0, wz.i - 1));
+// the number of steps depends on the mode ("Replace" skips "What to back up")
+document.querySelectorAll("[name=wzGroup]").forEach(r => r.onchange = renderWizardLive);
+document.querySelectorAll("[name=wzMode]").forEach(r => r.onchange = () => {
+  const n = wzSteps().length;
+  $("wzCount").textContent = `Step ${wz.i + 1} of ${n}`;
+  $("wzSteps").innerHTML = wzSteps().map((_, k) => `<div class="${k <= wz.i ? "done" : ""}"></div>`).join("");
+});
+$("wzKeyCopy").onclick = e => copyText(e.currentTarget, "wzKey");
+$("wzCopyId").onclick = e => copyText(e.currentTarget, "wzMyId");
+$("wzKeyAddBtn").onclick = async () => {
+  try { await api("/api/recovery-key", { key: $("wzKeyAddIn").value });
+        wz.keyApplied = true; $("wzKeyAddIn").value = ""; await refresh(); await gotoStep(wz.i); }
+  catch (e) { $("wzMsg").textContent = e.message; }
+};
+$("wzKeyOwnBtn").onclick = async () => {
+  try { await api("/api/recovery-key", { key: $("wzKeyOwn").value }); await refresh(); await gotoStep(wz.i);
+        $("wzMsg").textContent = "Key applied."; }
+  catch (e) { $("wzMsg").textContent = e.message; }
+};
+async function wzJoinNow() {
+  const code = $("wzJoinId").value.trim();
+  await api("/api/join", { device_id: code, address: $("wzJoinAddr").value });
+  wz.joined = code;
+  $("wzMsg").textContent = joinDone(code);
+}
+$("wzJoinBtn").onclick = async () => {
+  try { await wzJoinNow(); refresh(); }
+  catch (e) { $("wzMsg").textContent = e.message; }
+};
+
+applyWizardLayout();
+loadI18n().then(() => { trAll(); refresh(); });
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

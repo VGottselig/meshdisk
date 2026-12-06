@@ -1,0 +1,60 @@
+# MeshDisk – one device of the group.
+#
+#   [required]     must stay like this or be adjusted
+#   [recommended]  should be set
+#   [optional]     can stay commented out
+#
+# Only what the container needs to run is here. Everything else – name, group, folders,
+# schedule, storage – is set in the web UI. It is stored in ./data/config and survives
+# restarts and updates.
+#
+# Start:   docker compose up -d --build
+# Update:  git pull && docker compose up -d --build --pull always
+
+services:
+  meshdisk:
+    build:
+      context: .
+      args:
+        SYNCTHING_VERSION: "2"          # [optional] "2" = latest 2.x at build time, or fixed, e.g. "2.1.7"
+    image: meshdisk
+    container_name: meshdisk
+    restart: unless-stopped
+
+    ports:
+      - "22080:22080"                   # [required] web UI: http://<host>:22080
+                                        #   port taken? change only the left number, e.g. "9999:22080"
+      - "22000:22000/tcp"               # [recommended] Syncthing: others can connect directly.
+      - "22000:22000/udp"               #   Works without, but often slower (via relay servers).
+    # network_mode: host                # [optional] instead of "ports": full discovery in the LAN
+
+    environment:
+      TZ: Europe/Berlin                 # [recommended] time zone for the schedule and display
+      # MESHDISK_GUI_PASSWORD: "..."   # [optional] login: user admin + this password.
+                                        #   Without = web UI without login (meant for a home network).
+                                        #   Set it if other devices in the network must not read along
+                                        #   (the web UI shows the recovery key) or when accessed via a
+                                        #   reverse proxy. ASCII only; write $ as $$.
+      # MESHDISK_ADDRESS: "tcp://my-address.example:22000"
+                                        # [optional] only if port 22000 is forwarded in the router
+      # MESHDISK_GUI_PORT: "22080"      # [optional] port inside the container, only needed with network_mode: host
+      # MESHDISK_ST_GUI_PASSWORD: "..." # [optional] Syncthing UI on port 8384 for troubleshooting
+                                        #   (then also add "8384:8384" under ports)
+
+    volumes:
+      # create the folders first: mkdir -p data/{config,repo,hold,restore}
+      #                           sudo chown -R 1000:1000 data
+      - ./data/config:/config           # [required] key, settings, device ID – never delete!
+      - ./data/repo:/data/repo          # [required] your encrypted backup
+      - ./data/hold:/data/hold          # [required] copies of the others (size: what you provide)
+      - ./data/restore:/restore         # [required] restores go here
+      # - /mnt/disk2/meshdisk:/data/hold2   # [optional] another storage location, e.g. a second disk
+
+      # Folders you CAN back up from – read-only (:ro). Mounting does not mean backing up: what is
+      # backed up is chosen in the web UI. So you may well mount a whole disk (e.g.
+      # D:/:/sources/D:ro) and pick individual folders from it.
+      # A device that only provides storage (e.g. a NAS) needs none.
+      - /home/me/Documents:/sources/Documents:ro   # [adjust]
+      - /home/me/Photos:/sources/Photos:ro         # [adjust]
+      # If a folder should also be synced in both directions with your own devices
+      # (share with …), mount it without :ro – otherwise only from the original to the devices.

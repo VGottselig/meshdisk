@@ -1,0 +1,89 @@
+package agent
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/vgottselig/meshdisk/internal/config"
+	"github.com/vgottselig/meshdisk/internal/jsonx"
+	"github.com/vgottselig/meshdisk/internal/prefs"
+)
+
+// fakeST: emulated Syncthing that records calls.
+type fakeST struct {
+	devices        map[string]jsonx.Map
+	pendingDevices map[string]jsonx.Map
+	pendingFolders map[string]jsonx.Map
+	logs           []jsonx.Map
+	pauseAll       int
+	resumeAll      int
+	patchedDevices []jsonx.Map
+	deletedDevices []string
+}
+
+func newFake() *fakeST {
+	return &fakeST{devices: map[string]jsonx.Map{}, pendingDevices: map[string]jsonx.Map{},
+		pendingFolders: map[string]jsonx.Map{}}
+}
+
+func (f *fakeST) MyID() (string, error)             { return "ME", nil }
+func (f *fakeST) Version() (string, error)          { return "v2", nil }
+func (f *fakeST) LogMessages() ([]jsonx.Map, error) { return f.logs, nil }
+func (f *fakeST) PendingDevices() (map[string]jsonx.Map, error) {
+	return f.pendingDevices, nil
+}
+func (f *fakeST) PendingFolders() (map[string]jsonx.Map, error) {
+	return f.pendingFolders, nil
+}
+func (f *fakeST) DeleteDevice(id string) error {
+	f.deletedDevices = append(f.deletedDevices, id)
+	return nil
+}
+func (f *fakeST) PatchDevice(id string, c jsonx.Map) error {
+	f.patchedDevices = append(f.patchedDevices, c)
+	return nil
+}
+func (f *fakeST) PauseAll() error                              { f.pauseAll++; return nil }
+func (f *fakeST) ResumeAll() error                             { f.resumeAll++; return nil }
+func (f *fakeST) Connections() (map[string]jsonx.Map, error)   { return map[string]jsonx.Map{}, nil }
+func (f *fakeST) Folders() (map[string]jsonx.Map, error)       { return map[string]jsonx.Map{}, nil }
+func (f *fakeST) Devices() (map[string]jsonx.Map, error)       { return f.devices, nil }
+func (f *fakeST) DefaultFolder() (jsonx.Map, error)            { return jsonx.Map{}, nil }
+func (f *fakeST) DefaultDevice() (jsonx.Map, error)            { return jsonx.Map{}, nil }
+func (f *fakeST) PutFolder(jsonx.Map) error                    { return nil }
+func (f *fakeST) DeleteFolder(string) error                    { return nil }
+func (f *fakeST) PatchFolder(string, jsonx.Map) error          { return nil }
+func (f *fakeST) PatchGUI(jsonx.Map) error                     { return nil }
+func (f *fakeST) Options() (jsonx.Map, error)                  { return jsonx.Map{}, nil }
+func (f *fakeST) PatchOptions(jsonx.Map) error                 { return nil }
+func (f *fakeST) PutDevice(jsonx.Map) error                    { return nil }
+func (f *fakeST) FolderStatus(string) (jsonx.Map, error)       { return jsonx.Map{}, nil }
+func (f *fakeST) FolderErrors(string) ([]jsonx.Map, error)     { return nil, nil }
+func (f *fakeST) Ping() bool                                   { return true }
+func (f *fakeST) Completion(string, string) (jsonx.Map, error) { return jsonx.Map{}, nil }
+
+// newAgent: agent with its own configuration folder and emulated Syncthing.
+func newAgent(t *testing.T, cfg, name, me string) (*Agent, *fakeST) {
+	t.Helper()
+	s := config.Defaults(name)
+	s.ConfigDir = cfg
+	s.RepoDir, s.HoldDir = filepath.Join(cfg, "repo"), filepath.Join(cfg, "hold")
+	s.RestoreDir = filepath.Join(cfg, "restore")
+	s.SourcesRoot, s.StorageRoot = filepath.Join(cfg, "sources"), cfg
+	if err := s.LoadSecrets(); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake()
+	a := NewWithAPI(s, f)
+	a.Me = me
+	return a, f
+}
+
+// withSources: agent whose sources are below src.
+func withSources(a *Agent, src string) {
+	_ = os.MkdirAll(src, 0o755)
+	a.S.SourcesRoot = src
+	a.Prefs = prefs.NewWithRoots(a.S, src, a.S.StorageRoot)
+	a.Backup.Prefs = a.Prefs
+}

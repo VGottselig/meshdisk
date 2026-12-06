@@ -1,0 +1,743 @@
+package agent
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vgottselig/meshdisk/internal/config"
+	"github.com/vgottselig/meshdisk/internal/jsonx"
+	"github.com/vgottselig/meshdisk/internal/mesh"
+	"github.com/vgottselig/meshdisk/internal/model"
+	"github.com/vgottselig/meshdisk/internal/placement"
+	"github.com/vgottselig/meshdisk/internal/prefs"
+	"github.com/vgottselig/meshdisk/internal/realtime"
+)
+
+// --- members: leaving, excluding, removing ---------------------------------------
+
+func TestRemoveSelfNeedsLeavingAndEmptyHolding(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	if a.RemoveSelf() == nil {
+		t.Fatal("removed without leaving")
+	}
+	st := LoadState(a.S)
+	st.Leaving = true
+	_ = SaveState(a.S, st)
+	a.lastHolding = map[string]model.Holding{"f": {}}
+	if a.RemoveSelf() == nil {
+		t.Fatal("removed with held copies")
+	}
+	a.lastHolding = map[string]model.Holding{}
+	if err := a.RemoveSelf(); err != nil || !LoadState(a.S).Removed {
+		t.Fatal(err)
+	}
+}
+
+func TestExcludeRules(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {}, "X": {ID: "X", Name: "x"}} }
+	a.SiblingsFn = func(model.Nodes) []string { return nil }
+	if a.SetExcluded("ME", true) == nil {
+		t.Fatal("excluded oneself")
+	}
+	_ = a.SetExcluded("X", true)
+	if !reflect.DeepEqual(LoadState(a.S).Excluded, map[string]string{"X": "x"}) {
+		t.Fatal(LoadState(a.S).Excluded)
+	}
+	_ = a.SetExcluded("X", false)
+	if len(LoadState(a.S).Excluded) != 0 {
+		t.Fatal(LoadState(a.S).Excluded)
+	}
+	a.SiblingsFn = func(model.Nodes) []string { return []string{"X"} }
+	if a.SetExcluded("X", true) == nil {
+		t.Fatal("own device excluded")
+	}
+}
+
+func TestRemoveDeviceOnlyOwnAndWithoutOpenRepos(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes {
+		return model.Nodes{"X": {ID: "X", Name: "x", Repos: map[string]model.Repo{"r1": {}}}}
+	}
+	a.SiblingsFn = func(model.Nodes) []string { return nil }
+	if a.RemoveDevice("X") == nil {
+		t.Fatal("foreign device removed")
+	}
+	a.SiblingsFn = func(model.Nodes) []string { return []string{"X"} }
+	if err := a.RemoveDevice("X"); err == nil || !strings.Contains(err.Error(), "no device continues") {
+		t.Fatal(err)
+	}
+	var calls [][3]string
+	a.WriteRemoval = func(id, by, name string) error {
+		calls = append(calls, [3]string{id, by, name})
+		return nil
+	}
+	old := AdoptedFn
+	AdoptedFn = func(model.Nodes) map[placement.Adoption]bool {
+		return map[placement.Adoption]bool{{Folder: "r1", OldOwner: "X"}: true}
+	}
+	defer func() { AdoptedFn = old }()
+	if err := a.RemoveDevice("X"); err != nil || !reflect.DeepEqual(calls, [][3]string{{"X", "ME", "x"}}) {
+		t.Fatal(err, calls)
+	}
+}
+
+// --- duplicate operation ---------------------------------------------------------
+
+func cloneAgent(t *testing.T, cfg string) (*Agent, *fakeST) {
+	a, f := newAgent(t, cfg, "a", "ME")
+	f.devices = map[string]jsonx.Map{"ME": {}, "PEER": {"paused": false}}
+	return a, f
+}
+
+func writeNode(t *testing.T, cfg, inst string, when time.Time, fn string, started *time.Time) {
+	d := filepath.Join(cfg, "mesh", "nodes")
+	_ = os.MkdirAll(d, 0o755)
+	n := jsonx.Map{"id": "ME", "instance": inst, "heartbeat": model.ISO(when)}
+	if started != nil {
+		n["started"] = model.ISO(*started)
+	}
+	b, _ := jsonx.Marshal(n)
+	if err := os.WriteFile(filepath.Join(d, fn), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func twoWrites(t *testing.T, cfg string, started time.Time) {
+	for _, sec := range []int{1, 11} {
+		writeNode(t, cfg, "other", model.Now().Add(time.Duration(sec)*time.Second),
+			fmt.Sprintf("ME%d.json", sec), &started)
+	}
+}
+
+func TestOwnAndOldWritesAreNoClone(t *testing.T) {
+	cfg := t.TempDir()
+	a, _ := cloneAgent(t, cfg)
+	writeNode(t, cfg, a.instance, model.Now(), "ME.json", nil)
+	a.CheckClone()
+	writeNode(t, cfg, "oldprocess", model.Now().Add(-5*time.Minute), "ME.json", nil) // before my start
+	a.CheckClone()
+	if a.Clone != nil {
+		t.Fatal(a.Clone)
+	}
+}
+
+func TestSecondLiveWriterIsDetectedAndHeld(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := cloneAgent(t, cfg)
+	writeNode(t, cfg, "other", model.Now().Add(time.Second), "ME.json", nil)
+	a.CheckClone()
+	if a.Clone != nil { // a single heartbeat is not enough
+		t.Fatal(a.Clone)
+	}
+	writeNode(t, cfg, "other", model.Now().Add(11*time.Second),
+		"ME.sync-conflict-20261202-120000-ABCDEFG.json", nil) // conflict copies too
+	a.CheckClone()
+	if a.Clone == nil || !reflect.DeepEqual(a.Clone.Other, []string{"other"}) || f.pauseAll != 1 {
+		t.Fatal(a.Clone, f.pauseAll)
+	}
+	if a.Backup.Blocked() == "" || a.Backup.RunNow() == nil {
+		t.Fatal("backup not blocked")
+	}
+	b, _ := cloneAgent(t, cfg) // survives a restart
+	if b.Clone == nil {
+		t.Fatal("forgotten after restart")
+	}
+}
+
+func TestKeepResolvesAndOldFilesDoNotRetrigger(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := cloneAgent(t, cfg)
+	writeNode(t, cfg, "other", model.Now().Add(time.Second), "ME1.json", nil)
+	writeNode(t, cfg, "other", model.Now().Add(11*time.Second), "ME2.json", nil)
+	a.CheckClone()
+	if a.Clone == nil {
+		t.Fatal("not detected")
+	}
+	real := model.Now
+	model.Now = func() time.Time { return real().Add(30 * time.Second) }
+	err := a.CloneKeep()
+	model.Now = real
+	if err != nil || f.resumeAll != 1 {
+		t.Fatal(err, f.resumeAll)
+	}
+	a.CheckClone()
+	if a.Clone != nil || LoadState(a.S).Clone != nil || a.Backup.Blocked() != "" {
+		t.Fatal(a.Clone)
+	}
+}
+
+func TestResetNeedsDetectedCloneAndOwnSyncthing(t *testing.T) {
+	a, _ := cloneAgent(t, t.TempDir())
+	if a.CloneReset() == nil {
+		t.Fatal("without duplicate")
+	}
+	a.Clone = &Clone{Since: model.ISO(model.Now()), Other: []string{"x"}}
+	if a.CloneReset() == nil { // Syncthing not started by MeshDisk
+		t.Fatal("without own Syncthing")
+	}
+}
+
+func TestPeerFlippingBetweenInstancesIsReported(t *testing.T) {
+	a, _ := cloneAgent(t, t.TempDir())
+	nodes := func(inst string) model.Nodes {
+		return model.Nodes{"P": {ID: "P", Name: "bernd", Instance: inst}}
+	}
+	if a.DoubledPeers(nodes("x")) != nil || a.DoubledPeers(nodes("y")) != nil { // restart: normal
+		t.Fatal("reported too early")
+	}
+	if got := a.DoubledPeers(nodes("x")); len(got) != 1 || !strings.Contains(got[0], "bernd") {
+		t.Fatal(got)
+	}
+}
+
+func TestRunningOneStaysNewcomerBecomesOwnDevice(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := cloneAgent(t, cfg)
+	a.StProcess = &Process{}
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	twoWrites(t, cfg, a.started.Add(5*time.Minute)) // started later
+	a.CheckClone()
+	if a.Clone != nil || called != 0 || f.pauseAll != 0 { // I ran first: original, carry on
+		t.Fatal(a.Clone, called)
+	}
+	b, _ := cloneAgent(t, cfg)
+	b.StProcess = &Process{}
+	b.BecomeAccountDevice = func() { called++ }
+	twoWrites(t, cfg, b.started.Add(-72*time.Hour)) // running for days
+	b.CheckClone()
+	if called != 1 || b.Clone == nil || !b.Clone.Auto || b.Backup.Blocked() == "" {
+		t.Fatal(called, b.Clone)
+	}
+}
+
+func TestStartedTogetherPausesAndAsks(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := cloneAgent(t, cfg)
+	a.StProcess = &Process{}
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	twoWrites(t, cfg, a.started.Add(3*time.Second))
+	a.CheckClone()
+	if called != 0 || f.pauseAll != 1 {
+		t.Fatal(called, f.pauseAll)
+	}
+}
+
+func TestPrepareAccountDeviceMovesNothingOutAndResetsContents(t *testing.T) {
+	cfg := t.TempDir()
+	a, _ := cloneAgent(t, cfg)
+	if _, err := a.Prefs.Update(jsonx.Map{"keep_days": 14}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.MkdirAll(filepath.Join(cfg, "syncthing"), 0o755)
+	_ = os.WriteFile(filepath.Join(cfg, "syncthing", "cert.pem"), nil, 0o644)
+	key := a.S.RecoveryKey
+	p := a.Prefs.Get()
+	p.Sources = []prefs.Source{{Path: "/x"}}
+	name, archive, err := PrepareAccountDevice(a.S, p, "OLDID", []string{"a-2", "bernd"})
+	if err != nil || name != "a-3" {
+		t.Fatal(name, err)
+	}
+	if _, err := os.Stat(filepath.Join(archive, "syncthing", "cert.pem")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cfg, "syncthing")); err == nil { // new ID
+		t.Fatal("old Syncthing folder still there")
+	}
+	st := LoadState(a.S)
+	if st.Name != "a-3" || !st.Setup() || st.Bootstrap[0].ID != "OLDID" || st.CopiedFrom.Name != "a" {
+		t.Fatal(st)
+	}
+	sec := a.S.ReadSecrets()
+	if sec.RecoveryKey != key || !sec.Confirmed() {
+		t.Fatal(sec)
+	}
+	var np prefs.Data
+	_ = jsonx.ReadFile(filepath.Join(cfg, "settings.json"), &np)
+	if len(np.Sources) != 0 || np.KeepDays != 14 || np.DonateGB != 0 {
+		t.Fatal(np)
+	}
+	for _, x := range np.Storages {
+		if x.OfferedGB != 0 {
+			t.Fatal(np.Storages)
+		}
+	}
+}
+
+func TestNextFreeName(t *testing.T) {
+	if n := NextFreeName("emil", []string{"emil"}); n != "emil-2" {
+		t.Fatal(n)
+	}
+	if n := NextFreeName("emil-2", []string{"emil", "emil-2"}); n != "emil-3" {
+		t.Fatal(n)
+	}
+	if n := NextFreeName(strings.Repeat("x", 24), nil); len(n) > 24 {
+		t.Fatal(n)
+	}
+}
+
+func TestAccountDeviceIsInvitedOnlyWithValidProof(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	_ = a.Mesh.EnsureLayout()
+	_ = a.Mesh.InitGroup(nil)
+	good, bad := strings.Repeat("N", 56), strings.Repeat("F", 56)
+	proof := config.AccountProof(a.S.RecoveryKey, good)
+	f.pendingDevices = map[string]jsonx.Map{
+		good:                    {"name": "a-2 [meshdisk-account:" + proof + "]"},
+		bad:                     {"name": "x [meshdisk-account:" + proof + "]"},
+		strings.Repeat("O", 56): {"name": "irgendwer"}}
+	a.AcceptPendingDevices(model.Nodes{}, nil)
+	inv := a.Mesh.ReadInvites()
+	if len(inv) != 1 || inv[good].Name != "a-2" {
+		t.Fatal(inv)
+	}
+}
+
+func TestNewDeviceAdvertisesProofUntilJoined(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	f.devices = map[string]jsonx.Map{"ME": {"name": "x"}}
+	state := State{AccountJoin: true}
+	_ = SaveState(a.S, state)
+	a.AdvertiseJoin(state, model.Nodes{}, nil)
+	if n := jsonx.Str(f.patchedDevices[len(f.patchedDevices)-1]["name"]); !strings.Contains(n, "[meshdisk-account:") {
+		t.Fatal(n)
+	}
+	f.devices["ME"]["name"] = jsonx.Str(f.patchedDevices[len(f.patchedDevices)-1]["name"])
+	a.AdvertiseJoin(state, model.Nodes{"ME": {}, "P": {}}, nil)
+	if n := jsonx.Str(f.patchedDevices[len(f.patchedDevices)-1]["name"]); n != "a" {
+		t.Fatal(n)
+	}
+	if LoadState(a.S).AccountJoin {
+		t.Fatal("flag not cleared")
+	}
+}
+
+func helloLogs(start time.Time, peers []string, n int, step time.Duration) []jsonx.Map {
+	var out []jsonx.Map
+	for i := 0; i < n; i++ {
+		for _, p := range peers {
+			when := start.Add(10*time.Second + time.Duration(i)*step)
+			out = append(out, jsonx.Map{"when": when.Format("2006-01-02T15:04:05.000000123Z07:00"),
+				"message": "Failed to exchange Hello messages (device=" + p + " address=x error=EOF)"})
+		}
+	}
+	return out
+}
+
+func TestRejectedByEveryoneMeansCopy(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	a.StProcess = &Process{}
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	f.devices = map[string]jsonx.Map{"ME": {}, "BBBBBBBX": {}, "CCCCCCCX": {}, "DDDDDDDX": {}}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB"}, 3, time.Minute)
+	a.CheckRejected()
+	if called != 0 { // only one rejects: not yet
+		t.Fatal(called)
+	}
+	a.rejected = map[string]map[int64]bool{}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB", "CCCCCCC"}, 2, time.Minute)
+	a.CheckRejected()
+	if called != 0 { // too short / too few attempts
+		t.Fatal(called)
+	}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB", "CCCCCCC"}, 3, time.Minute)
+	a.CheckRejected()
+	if called != 1 || a.Clone == nil || !a.Clone.Auto {
+		t.Fatal(called, a.Clone)
+	}
+}
+
+func TestConnectedOnceIsNeverACopy(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	a.everConnected = true
+	f.devices = map[string]jsonx.Map{"ME": {}, "BBBBBBBX": {}}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB"}, 5, time.Minute)
+	a.CheckRejected()
+	if called != 0 {
+		t.Fatal(called)
+	}
+}
+
+func TestOldRejectionsBeforeStartDoNotCount(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	f.devices = map[string]jsonx.Map{"ME": {}, "BBBBBBBX": {}}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB"}, 5, -time.Minute)[1:] // everything before the start
+	a.CheckRejected()
+	if called != 0 {
+		t.Fatal(called)
+	}
+}
+
+// --- invite code -----------------------------------------------------------------
+
+func TestCodeLetsNewDeviceInOnce(t *testing.T) {
+	root := t.TempDir()
+	member, mf := newAgent(t, filepath.Join(root, "anna"), "anna", strings.Repeat("A", 56))
+	nw, nf := newAgent(t, filepath.Join(root, "neu"), "neu", strings.Repeat("N", 56))
+	r, err := member.CreateInviteCode("bernd")
+	if err != nil || !strings.HasPrefix(jsonx.Str(r["code"]), "meshdisk:") || !member.Mesh.HasGroup() {
+		t.Fatal(r, err) // the first invitation founds
+	}
+	if err := nw.Join(jsonx.Str(r["code"]), ""); err != nil { // only the code goes from anna to the new device
+		t.Fatal(err)
+	}
+	st := LoadState(nw.S)
+	if st.Bootstrap[0].ID != strings.Repeat("A", 56) {
+		t.Fatal(st)
+	}
+	nf.devices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "neu"}}
+	nw.AdvertiseJoin(st, model.Nodes{}, nil)
+	advertised := jsonx.Str(nf.patchedDevices[len(nf.patchedDevices)-1]["name"])
+	if !strings.Contains(advertised, "[meshdisk-invite:") {
+		t.Fatal(advertised)
+	}
+	mf.pendingDevices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": advertised},
+		strings.Repeat("F", 56): {"name": advertised}} // foreign ID
+	member.AcceptPendingDevices(model.Nodes{}, nil)
+	inv := member.Mesh.ReadInvites()
+	if len(inv) != 1 || inv[strings.Repeat("N", 56)].Name != "bernd" { // name from the code
+		t.Fatal(inv)
+	}
+	if len(LoadState(member.S).InviteCodes) != 0 { // valid only once
+		t.Fatal(LoadState(member.S).InviteCodes)
+	}
+}
+
+func TestExpiredOrBadCode(t *testing.T) {
+	member, mf := newAgent(t, t.TempDir(), "anna", strings.Repeat("A", 56))
+	if _, err := member.CreateInviteCode(""); err != nil {
+		t.Fatal(err)
+	}
+	var secret string
+	for k := range LoadState(member.S).InviteCodes {
+		secret = k
+	}
+	real := model.Now
+	model.Now = func() time.Time { return real().Add(8 * 24 * time.Hour) }
+	mf.pendingDevices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "x [meshdisk-invite:" +
+		config.InviteProof(secret, strings.Repeat("N", 56)) + "]"}}
+	member.AcceptPendingDevices(model.Nodes{}, nil)
+	model.Now = real
+	if len(member.Mesh.ReadInvites()) != 0 {
+		t.Fatal("expired code accepted")
+	}
+	if member.Join("meshdisk:kaputt", "") == nil {
+		t.Fatal("broken code accepted")
+	}
+}
+
+// --- status, setup, founding -----------------------------------------------------
+
+func TestSnapshotShowsSavedPrefs(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	_ = os.MkdirAll(a.S.HoldDir, 0o755)
+	if _, err := a.Prefs.Update(jsonx.Map{"storages": []any{jsonx.Map{"path": a.S.HoldDir,
+		"offered_gb": 0.5}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	a.SetSnapshotForTest(jsonx.Map{"prefs": jsonx.Map{"storages": []any{jsonx.Map{"path": a.S.HoldDir,
+		"offered_gb": 0.1}}}, "storages": []any{jsonx.Map{"path": a.S.HoldDir, "offered_gb": 0.1,
+		"free_gb": 9}}})
+	snap := a.Snapshot()
+	sto := snap["storages"].([]any)[0].(jsonx.Map)
+	if sto["offered_gb"] != 0.5 || jsonx.Str(sto["free_gb"]) != "9" {
+		t.Fatal(sto)
+	}
+}
+
+func TestFreshContainerRunsWizard(t *testing.T) {
+	cfg := t.TempDir()
+	a, _ := newAgent(t, cfg, "a", "ME")
+	if LoadState(a.S).Setup() {
+		t.Fatal("new, but set up")
+	}
+	b, _ := newAgent(t, cfg, "a", "ME") // restart: key not confirmed yet
+	if LoadState(b.S).Setup() {
+		t.Fatal("restart skips the wizard")
+	}
+}
+
+func TestRestartAfterKeyStoredSkipsWizard(t *testing.T) {
+	cfg := t.TempDir()
+	a, _ := newAgent(t, cfg, "a", "ME")
+	_ = a.ConfirmRecovery()
+	b, _ := newAgent(t, cfg, "a", "ME")
+	if !LoadState(b.S).Setup() {
+		t.Fatal("wizard despite the key")
+	}
+}
+
+func TestFounderOnlyFromEnvFlag(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.S.Founder = true
+	b, _ := newAgent(t, t.TempDir(), "b", "ME")
+	if !a.Founder() || b.Founder() {
+		t.Fatal(a.Founder(), b.Founder())
+	}
+}
+
+func TestFoundInWizard(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	if err := a.FoundGroup("  The   Millers "); err != nil {
+		t.Fatal(err)
+	}
+	if !a.Founder() || a.Mesh.ReadGroup().Name != "The Millers" {
+		t.Fatal(a.Mesh.ReadGroup())
+	}
+	if a.FoundGroup("") == nil {
+		t.Fatal("empty name")
+	}
+}
+
+func TestFirstInviteFounds(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	if a.Mesh.HasGroup() {
+		t.Fatal("group already exists")
+	}
+	_ = a.Invite(strings.Repeat("B", 56), "bernd", "")
+	if !a.Founder() || !a.Mesh.HasGroup() {
+		t.Fatal("not founded")
+	}
+}
+
+func TestJoinerDoesNotFoundByInviting(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	_ = a.Join(strings.Repeat("C", 56), "")
+	_ = a.Invite(strings.Repeat("B", 56), "bernd", "") // e.g. a second own device
+	if a.Founder() {
+		t.Fatal("joining device founds")
+	}
+}
+
+// --- shares ----------------------------------------------------------------------
+
+const shareFID = prefs.SharePrefix + "0123456789abcdef"
+const phone = "TABLETD-EVICEX2-YZ23456-7ABCDEC-FGHIJKL-MNOPQRO-STUVWXY-Z23456S"
+
+type shareRig struct {
+	a      *Agent
+	f      *fakeST
+	src    string
+	photos string
+	nodes  model.Nodes
+}
+
+func newShareRig(t *testing.T) *shareRig {
+	cfg := t.TempDir()
+	a, f := newAgent(t, cfg, "nas", "NAS")
+	r := &shareRig{a: a, f: f, src: filepath.Join(cfg, "sources")}
+	r.photos = filepath.Join(r.src, "Photos")
+	_ = os.MkdirAll(r.photos, 0o755)
+	withSources(a, r.src)
+	f.pendingFolders = map[string]jsonx.Map{shareFID: {"offeredBy": jsonx.Map{"PC": jsonx.Map{"label": "Photos"}}}}
+	r.nodes = model.Nodes{"NAS": {ID: "NAS", Name: "nas"},
+		"PC":       {ID: "PC", Name: "pc", Shares: map[string]model.ShareEntry{shareFID: {Devices: []string{"NAS"}}}},
+		"STRANGER": {ID: "STRANGER", Name: "stranger", Shares: map[string]model.ShareEntry{prefs.SharePrefix + strings.Repeat("f", 16): {Devices: []string{"NAS"}}}}}
+	a.SiblingsFn = func(model.Nodes) []string { return []string{"PC"} }
+	a.ReadNodes = func() model.Nodes { return r.nodes }
+	a.ReadInvites = func() map[string]model.Invite { return nil }
+	return r
+}
+
+func TestShareOnlyWithOwnDevices(t *testing.T) {
+	r := newShareRig(t)
+	a := r.a
+	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos,
+		"share": []any{"STRANGER"}}}}); err == nil {
+		t.Fatal("foreign device accepted")
+	}
+	if err := a.ShareDeviceAdd(phone, "Tablet"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos,
+		"share": []any{"PC", phone}, "mode": "archive"}}}); err != nil {
+		t.Fatal(err)
+	}
+	specs := a.ShareSpecs(r.nodes)
+	if len(specs) != 1 {
+		t.Fatal(specs)
+	}
+	var fid string
+	for k, s := range specs {
+		fid = k
+		if s.Path != r.photos || s.Label != "Photos" || s.Type != "sendreceive" ||
+			!reflect.DeepEqual(s.Devices, []string{"PC", phone}) {
+			t.Fatal(s)
+		}
+	}
+	// the group only learns about account devices, not about the device with Syncthing only
+	pub := a.PublishedShares()
+	if !reflect.DeepEqual(pub[fid].Devices, []string{"PC"}) {
+		t.Fatal(pub)
+	}
+	// name readable only for devices of the account, bound to the folder ID
+	key := realtime.AccountNameKey(a.S.RecoveryKey)
+	if strings.Contains(pub[fid].Name, "Photos") || realtime.OpenName(pub[fid].Name, fid, key) != "Photos" ||
+		realtime.OpenName(pub[fid].Name, "other-id", key) != "" ||
+		realtime.OpenName(pub[fid].Name, fid, realtime.AccountNameKey("x")) != "" {
+		t.Fatal(pub[fid])
+	}
+}
+
+func TestDeviceIDChecks(t *testing.T) {
+	r := newShareRig(t)
+	for _, bad := range []string{"", "kurz", strings.Repeat("ABCDEF1-", 7) + "ABCDEF1",
+		strings.Repeat("ABCDEFG-", 7) + "ABCDEFG"} {
+		if r.a.ShareDeviceAdd(bad, "x") == nil {
+			t.Fatal(bad)
+		}
+	}
+	if r.a.ShareDeviceAdd(phone, "") == nil {
+		t.Fatal("without name")
+	}
+	r.nodes[phone] = model.Node{ID: phone, Name: "someone"} // member of another account
+	if r.a.ShareDeviceAdd(phone, "Tablet") == nil {
+		t.Fatal("foreign member accepted")
+	}
+}
+
+func TestDeviceThatJoinsOtherAccountIsBlocked(t *testing.T) {
+	r := newShareRig(t)
+	_ = r.a.ShareDeviceAdd(phone, "Tablet")
+	if _, err := r.a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos,
+		"share": []any{phone}, "mode": "archive"}}}); err != nil {
+		t.Fatal(err)
+	}
+	r.nodes[phone] = model.Node{ID: phone, Name: "someone"}
+	for _, s := range r.a.ShareSpecs(r.nodes) {
+		if len(s.Devices) != 0 {
+			t.Fatal(s)
+		}
+	}
+}
+
+func TestOfferAcceptAndLeave(t *testing.T) {
+	r := newShareRig(t)
+	offers := r.a.ShareOffers(r.nodes)
+	if len(offers) != 1 || offers[0].ID != shareFID || offers[0].Label != "Photos" ||
+		!reflect.DeepEqual(offers[0].From, []string{"pc"}) { // nothing from the foreign account
+		t.Fatal(offers)
+	}
+	target := filepath.Join(r.src, "Photos-from-PC")
+	if err := r.a.ShareAccept(shareFID, target); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.a.ShareOffers(r.nodes)) != 0 {
+		t.Fatal("still offered")
+	}
+	s := r.a.ShareSpecs(r.nodes)[shareFID]
+	if s.Path != target || s.Label != "Photos" || s.Type != "sendreceive" ||
+		!reflect.DeepEqual(s.Devices, []string{"PC"}) {
+		t.Fatal(s)
+	}
+	f := filepath.Join(target, "image.jpg")
+	_ = os.WriteFile(f, nil, 0o644)
+	if err := r.a.ShareLeave(shareFID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f); err != nil || len(r.a.ShareSpecs(r.nodes)) != 0 {
+		t.Fatal("file gone or share still there")
+	}
+}
+
+func TestConflictsFound(t *testing.T) {
+	r := newShareRig(t)
+	for _, fn := range []string{"letter.txt", "letter.sync-conflict-20261204-101010-ABCDEFG.txt"} {
+		_ = os.WriteFile(filepath.Join(r.photos, fn), nil, 0o644)
+	}
+	got := r.a.ShareConflicts(shareFID, r.photos, "")
+	if !reflect.DeepEqual(got, []string{"letter.sync-conflict-20261204-101010-ABCDEFG.txt"}) {
+		t.Fatal(got)
+	}
+}
+
+// --- real-time -------------------------------------------------------------------
+
+func rtRig(t *testing.T) (*Agent, string) {
+	cfg := t.TempDir()
+	a, _ := newAgent(t, cfg, "anna", "ANNA")
+	src := filepath.Join(cfg, "sources")
+	photos := filepath.Join(src, "Photos")
+	_ = os.MkdirAll(photos, 0o755)
+	withSources(a, src)
+	a.SiblingsFn = func(model.Nodes) []string { return nil }
+	a.ReadNodes = func() model.Nodes {
+		return model.Nodes{"ANNA": {ID: "ANNA", Name: "anna"}, "CARLA": {ID: "CARLA", Name: "carla"}}
+	}
+	a.ReadInvites = func() map[string]model.Invite { return nil }
+	return a, photos
+}
+
+func TestNewFolderIsRealtimeAndNotAResticSource(t *testing.T) {
+	a, photos := rtRig(t)
+	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "copies": 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	own := a.OwnRepos()
+	if len(own) != 1 {
+		t.Fatal(own)
+	}
+	var fid string
+	for k, src := range own {
+		fid = k
+		if src.Mode != prefs.Realtime || !strings.HasPrefix(fid, "md-repo-anna-") {
+			t.Fatal(fid, src)
+		}
+	}
+	if a.Backup.RunNow() == nil { // no restic
+		t.Fatal("real-time folder in the archive")
+	}
+	info := a.PlanOwnRepos()[fid]
+	if info.Path != photos || info.Type != "sendonly" {
+		t.Fatal(info)
+	}
+	// switching the mode yields a different folder
+	_, _ = a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "copies": 1, "mode": "archive"}}})
+	if _, ok := a.OwnRepos()[fid]; ok {
+		t.Fatal("same ID after switching")
+	}
+}
+
+func TestVersionsListingDecryptedAndForgedEntriesDropped(t *testing.T) {
+	a, photos := rtRig(t)
+	_, _ = a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "copies": 1}}})
+	var fid string
+	for k := range a.OwnRepos() {
+		fid = k
+	}
+	enc := realtime.EncryptName("2026/holiday.jpg", realtime.FolderKey(fid, a.S.StPassword))
+	a.ReadVersions = func(string) map[string]mesh.VersionsDoc {
+		return map[string]mesh.VersionsDoc{"CARLA": {Items: [][]any{
+			{enc, "20261205-195346", 400}, {"A.syncthing-enc/XX/GEFAELSCHT", "20261205-195346", 1}}}}
+	}
+	r, err := a.RTVersions(fid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []struct {
+		Path     string `json:"path"`
+		Deleted  bool   `json:"deleted"`
+		Versions []struct {
+			Tag  string `json:"tag"`
+			Time string `json:"time"`
+		} `json:"versions"`
+	}
+	_ = jsonx.Convert(r["files"], &files)
+	if len(files) != 1 || files[0].Path != "2026/holiday.jpg" || !files[0].Deleted ||
+		len(files[0].Versions) != 1 || files[0].Versions[0].Tag != "20261205-195346" ||
+		files[0].Versions[0].Time != "2026-12-05T19:53:46" {
+		t.Fatal(files)
+	}
+}
