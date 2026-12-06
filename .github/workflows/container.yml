@@ -102,12 +102,21 @@ jobs:
       - name: Cloudflare account and Pages project
         run: |
           api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
-          acc=$(api https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
-          [ -n "$acc" ] && [ "$acc" != null ] || { echo "::error::no Cloudflare account visible with this token"; exit 1; }
+          api https://api.cloudflare.com/client/v4/user/tokens/verify | jq -c '{token:.result.status,errors}'
+          # account ID: secret CLOUDFLARE_ACCOUNT_ID, else from the zone meshdisk.com, else the account list
+          acc="${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
+          [ -n "$acc" ] || acc=$(api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -r '.result[0].account.id // empty')
+          [ -n "$acc" ] || acc=$(api https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id // empty')
+          if [ -z "$acc" ]; then
+            api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -c '{zones:.success,errors}'
+            echo "::error::no Cloudflare account ID: give the token Zone:Read for meshdisk.com or add the secret CLOUDFLARE_ACCOUNT_ID"; exit 1
+          fi
           echo "CLOUDFLARE_ACCOUNT_ID=$acc" >> "$GITHUB_ENV"
           base=https://api.cloudflare.com/client/v4/accounts/$acc/pages/projects
           if [ "$(api "$base/$PROJECT" | jq -r .success)" != true ]; then
-            api -X POST "$base" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" | jq -c '{success,errors}'
+            r=$(api -X POST "$base" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
+            echo "$r" | jq -c '{success,errors}'
+            [ "$(echo "$r" | jq -r .success)" = true ] || exit 1
           fi
       - name: Deploy
         run: npx --yes wrangler@4 pages deploy _site --project-name "$PROJECT" --branch main --commit-dirty=true
