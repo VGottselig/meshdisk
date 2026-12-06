@@ -42,7 +42,7 @@ docker compose up -d --build
 ```
 
 Without building yourself: every release (Git tag `vX.Y.Z`) is published as a ready image for
-amd64 and arm64 (`ghcr.io/vgottselig/meshdisk:latest` or `:X.Y.Z`). Remove the `build:` block
+amd64 and arm64 on GitHub (`ghcr.io/vgottselig/meshdisk:latest` or `:X.Y.Z`) and on Docker Hub. Remove the `build:` block
 from `docker-compose.yml`, enter `image: ghcr.io/vgottselig/meshdisk:latest`, then run
 `docker compose pull && docker compose up -d`. As long as the repository is private, run
 `docker login ghcr.io` first (GitHub user + token with `read:packages`).

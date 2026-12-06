@@ -3,6 +3,10 @@
 #   push to main         -> tests + trial builds for Windows/macOS, nothing is published
 #   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
 #                           ghcr.io/vgottselig/meshdisk:X.Y.Z and :latest
+#                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest
+#
+# Docker Hub credentials: repository secrets DOCKER_USER and DOCKER_PAT (access token with
+# read & write permission).
 #
 # The version number comes from the tag (e.g. v0.3.0 -> 0.3.0).
 name: Container
@@ -47,10 +51,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PAT }}
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/meshdisk
+          images: |
+            ghcr.io/${{ github.repository_owner }}/meshdisk
+            docker.io/${{ secrets.DOCKER_USER }}/meshdisk
           tags: |
             type=raw,value=${{ steps.v.outputs.version }}
             type=raw,value=latest
