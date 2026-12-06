@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshDisk – verschlüsselte Datensicherung unter Freunden</title>
+<meta name="description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://meshdisk.com/">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="/favicon.svg" alt=""><span class="brand">MeshDisk</span>
+    <nav>
+      <a href="#how">So funktioniert's</a>
+      <a href="#modes">Echtzeit oder Archiv</a>
+      <a href="#install">Installation</a>
+      <a href="#faq">Fragen</a>
+      <a class="lang" href="/">English</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <span class="badge">Kostenlos &amp; Open Source · Version {{VERSION}}</span>
+      <h1>Deine Sicherung – bei Menschen, denen du vertraust.</h1>
+      <p class="lead">MeshDisk ist eine kostenlose Alternative zu OneDrive und anderen bezahlten
+        Cloud-Speichern. Familie und Freunde stellen sich gegenseitig etwas Speicher bereit und halten
+        verschlüsselte Kopien der Ordner der anderen – ohne Cloud, ohne Abo, ohne zentralen Server.</p>
+      <a class="btn" href="#install">Loslegen</a>
+      <a class="btn ghost" href="#how">So funktioniert's</a>
+    </div>
+    <img class="shot" src="/img/overview-de.png" alt="MeshDisk-Oberfläche: Übersicht mit Sicherungen und Gruppenmitgliedern">
+  </div>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="grid">
+      <div class="card"><h3>🔒 Verschlüsselt bei den anderen</h3>
+        <p>Wer deine Kopien hält, sieht nur verschlüsselte Blöcke – keine Dateinamen, keine Ordnernamen.</p></div>
+      <div class="card"><h3>🕸️ Kein zentraler Server</h3>
+        <p>Die Geräte organisieren sich selbst. Fällt eines dauerhaft aus, werden seine Kopien automatisch neu verteilt.</p></div>
+      <div class="card"><h3>🔑 Ein einziges Geheimnis</h3>
+        <p>Ein Notfall-Schlüssel im Passwortmanager genügt, um nach einem Totalverlust alles zurückzuholen.</p></div>
+      <div class="card"><h3>🗑️ Papierkorb statt Sofortlöschen</h3>
+        <p>Gelöschte und geänderte Dateien bleiben 30 Tage (einstellbar) wiederherstellbar – Schutz vor Versehen und Ransomware.</p></div>
+      <div class="card"><h3>🔁 Sync mit eigenen Geräten</h3>
+        <p>Gesicherte Ordner zusätzlich als normale Dateien auf Laptop oder Tablet, in beide Richtungen abgeglichen.</p></div>
+      <div class="card"><h3>🏠 Mehrere Geräte pro Konto</h3>
+        <p>Den PC sichern, Speicher auf dem NAS bereitstellen – deine Sicherungen landen nie auf deinen eigenen Geräten.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>So funktioniert's</h2>
+    <div class="two">
+      <ol class="steps">
+        <li><strong>Jeder betreibt MeshDisk</strong> auf einem Gerät, das möglichst oft läuft – NAS, Heimserver, Raspberry Pi oder der eigene PC.</li>
+        <li><strong>Eine Person gründet eine Gruppe</strong> und lädt die anderen mit einem Einladungscode ein.</li>
+        <li><strong>Jeder wählt die Ordner</strong>, die gesichert werden, und wie viele Kopien es geben soll, und stellt Speicher für die anderen bereit.</li>
+        <li><strong>MeshDisk verteilt die Kopien</strong> in der Gruppe – nie zweimal im selben Haus, bevorzugt auf Geräte, die rund um die Uhr laufen.</li>
+        <li><strong>Wiederherstellen</strong> einzelner Dateien oder ganzer Ordner in der Oberfläche – oder alles nach dem Verlust eines Geräts, mit dem Notfall-Schlüssel.</li>
+      </ol>
+      <img src="/img/wizard-de.png" alt="Einrichtungsassistent">
+    </div>
+    <p class="note">Unter der Haube: <a href="https://syncthing.net">Syncthing</a> überträgt die Daten und verschlüsselt sie für die anderen Mitglieder,
+      <a href="https://restic.net">restic</a> hält kompakte, deduplizierte Stände. MeshDisk ist ein einzelnes Go-Programm, das die Gruppe organisiert.</p>
+  </section>
+
+  <section id="modes">
+    <h2>Echtzeit oder Archiv – pro Ordner</h2>
+    <table>
+      <tr><th></th><th>Echtzeit (Standard)</th><th>Archiv</th></tr>
+      <tr><td>So funktioniert es</td><td>Jede Änderung geht sofort verschlüsselt zu den anderen; gelöschte und überschriebene Fassungen behalten sie</td><td>Feste Stände nach Zeitplan als verschlüsseltes Archiv</td></tr>
+      <tr><td>Zusätzlicher Platz bei dir</td><td>keiner</td><td>etwa die Ordnergröße</td></tr>
+      <tr><td>Platz bei den anderen</td><td>volle Größe, dazu jede alte Fassung</td><td>komprimiert, Doppeltes nur einmal</td></tr>
+      <tr><td>Einzelne Datei zurückholen</td><td>ja, solange ein Mitglied mit deiner Kopie erreichbar ist</td><td>ja, auch ohne Verbindung</td></tr>
+      <tr><td>Gut für</td><td>Fotos, Videos, Musik</td><td>Dokumente und alles, was sich oft ändert</td></tr>
+    </table>
+  </section>
+
+  <section id="install">
+    <h2>Installation</h2>
+    <p>Voraussetzung: Docker mit Compose. Einen Ordner anlegen, das hier als <code>docker-compose.yml</code> speichern und die zu sichernden Ordner anpassen:</p>
+<pre><code>services:
+  meshdisk:
+    image: {{DOCKER_IMAGE}}:latest
+    container_name: meshdisk
+    restart: unless-stopped
+    ports:
+      - "22080:22080"          # Web-Oberfläche
+      - "22000:22000/tcp"      # Syncthing
+      - "22000:22000/udp"
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ./data/config:/config        # Schlüssel, Einstellungen – nie löschen!
+      - ./data/repo:/data/repo       # deine verschlüsselte Sicherung
+      - ./data/hold:/data/hold       # Kopien der anderen
+      - ./data/restore:/restore      # hierhin wird wiederhergestellt
+      - /home/ich/Dokumente:/sources/Dokumente:ro
+      - /home/ich/Fotos:/sources/Fotos:ro</code></pre>
+<pre><code>mkdir -p data/{config,repo,hold,restore} &amp;&amp; sudo chown -R 1000:1000 data
+docker compose up -d</code></pre>
+    <p>Dann <code>http://&lt;dein-gerät&gt;:22080</code> öffnen – der Einrichtungsassistent fragt alles Weitere ab
+      (oben rechts auf <strong>DE</strong> umschalten). Später aktualisieren mit <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+  </section>
+
+  <section id="faq">
+    <h2>Fragen</h2>
+    <div class="grid">
+      <div class="card"><h3>Können die anderen meine Dateien lesen?</h3>
+        <p>Nein. Deine Dateien werden verschlüsselt, bevor sie dein Gerät verlassen; die anderen sehen nur verschlüsselte Blöcke mit verschlüsselten Namen.</p></div>
+      <div class="card"><h3>Was kostet das?</h3>
+        <p>Nichts. MeshDisk ist freie Software (AGPL-3.0). Du brauchst nur etwas Speicher, den du mit der Gruppe teilst.</p></div>
+      <div class="card"><h3>Wie viel Speicher brauche ich?</h3>
+        <p>Was du bereitstellst, bestimmt dein Kontingent: deine Ordner × Anzahl der Kopien müssen hineinpassen.</p></div>
+      <div class="card"><h3>Was, wenn ein Mitglied verschwindet?</h3>
+        <p>Nach einer Frist (7 Tage bei Geräten rund um die Uhr, 30 Tage bei anderen) werden seine Kopien automatisch neu verteilt.</p></div>
+      <div class="card"><h3>Was, wenn mein Gerät kaputtgeht?</h3>
+        <p>MeshDisk neu installieren, Notfall-Schlüssel eingeben und die Sicherungen von der Gruppe zurückholen.</p></div>
+      <div class="card"><h3>Ist das schon ausgereift?</h3>
+        <p>MeshDisk ist ein junges Projekt. Es ist gut getestet, sollte aber noch nicht die einzige Sicherung wichtiger Daten sein.</p></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    MeshDisk {{VERSION}} · freie Software unter der GNU AGPL-3.0 · basiert auf Syncthing und restic ·
+    <a href="/">English</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -21,6 +21,7 @@ others.
 Technology: a Docker image with [Syncthing](https://syncthing.net) (transfer, "untrusted
 devices" encryption), [restic](https://restic.net) (versioning, deduplication) and MeshDisk
 itself: a single Go program (agent and web UI) that can also be built for Windows and macOS.
+Website: [meshdisk.com](https://meshdisk.com) (source in `website/`, deployed with every release).
 Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 
 > **Status: prototype.** Good enough for trying out and testing, not yet meant as the only

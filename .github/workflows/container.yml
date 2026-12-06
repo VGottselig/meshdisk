@@ -9,6 +9,8 @@
 # read & write permission).
 #
 # The version number comes from the tag (e.g. v0.3.0 -> 0.3.0).
+# The website (website/) is deployed to Cloudflare Pages (meshdisk.com) with every release
+# and can also be deployed by hand via "Run workflow" (workflow_dispatch).
 name: Container
 
 on:
@@ -76,3 +78,51 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  website:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PROJECT: meshdisk
+      DOMAINS: meshdisk.com www.meshdisk.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Render the site (version, image name)
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}"
+          else v=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); fi
+          img="${{ secrets.DOCKER_USER }}/meshdisk"
+          cp -r website _site
+          find _site -name '*.html' -exec sed -i "s|{{VERSION}}|${v:-dev}|g; s|{{DOCKER_IMAGE}}|${img}|g" {} +
+          echo "version ${v:-dev}, image ${img}"
+      - name: Cloudflare account and Pages project
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          acc=$(api https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
+          [ -n "$acc" ] && [ "$acc" != null ] || { echo "::error::no Cloudflare account visible with this token"; exit 1; }
+          echo "CLOUDFLARE_ACCOUNT_ID=$acc" >> "$GITHUB_ENV"
+          base=https://api.cloudflare.com/client/v4/accounts/$acc/pages/projects
+          if [ "$(api "$base/$PROJECT" | jq -r .success)" != true ]; then
+            api -X POST "$base" -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" | jq -c '{success,errors}'
+          fi
+      - name: Deploy
+        run: npx --yes wrangler@4 pages deploy _site --project-name "$PROJECT" --branch main --commit-dirty=true
+      - name: Custom domains and DNS
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          base=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/domains
+          zone=$(api "https://api.cloudflare.com/client/v4/zones?name=meshdisk.com" | jq -r '.result[0].id')
+          for d in $DOMAINS; do
+            api -X POST "$base" -d "{\"name\":\"$d\"}" | jq -c '{domain:"'"$d"'",success,errors}'
+            if [ -n "$zone" ] && [ "$zone" != null ] &&
+               [ "$(api "https://api.cloudflare.com/client/v4/zones/$zone/dns_records?name=$d" | jq '.result | length')" = 0 ]; then
+              api -X POST "https://api.cloudflare.com/client/v4/zones/$zone/dns_records" \
+                -d "{\"type\":\"CNAME\",\"name\":\"$d\",\"content\":\"$PROJECT.pages.dev\",\"proxied\":true}" |
+                jq -c '{dns:"'"$d"'",success,errors}'
+            fi
+          done
+          api "$base" | jq -c '.result[] | {name,status}'
