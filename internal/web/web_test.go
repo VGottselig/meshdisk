@@ -135,3 +135,15 @@ func TestLiveDemoOnlyInviteCodes(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 }
+
+func TestNeverIndexed(t *testing.T) {
+	s := server(t, "pw")
+	w := do(s, "GET", "/robots.txt", "", "", false) // without login
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Disallow: /") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := do(s, "GET", "/", "", "", true); w.Header().Get("X-Robots-Tag") == "" ||
+		!strings.Contains(w.Body.String(), `name="robots" content="noindex`) {
+		t.Fatal("index not marked noindex")
+	}
+}

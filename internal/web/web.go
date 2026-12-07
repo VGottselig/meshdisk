@@ -39,6 +39,7 @@ func send(w http.ResponseWriter, code int, body []byte, ctype string) {
 	h.Set("Content-Type", ctype)
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Robots-Tag", "noindex, nofollow") // a MeshDisk web UI never belongs in search results
 	w.WriteHeader(code)
 	_, _ = w.Write(body)
 }
@@ -58,6 +59,10 @@ func errJSON(w http.ResponseWriter, code int, msg string) {
 // ServeHTTP dispatches the requests.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
+	if p == "/robots.txt" { // before the login: crawlers have no password
+		send(w, 200, []byte("User-agent: *\nDisallow: /\n"), "text/plain; charset=utf-8")
+		return
+	}
 	if p == "/healthz" {
 		ok := jsonx.Truthy(s.A.Snapshot()["ready"])
 		code := 200

@@ -6,7 +6,26 @@
 <title>MeshDisk – encrypted backup among friends</title>
 <meta name="description" content="MeshDisk: free, self-hosted backup and sync for family and friends. Everyone provides some storage and stores encrypted copies with the others – no cloud, no central server.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://meshdisk.com/">
+<link rel="alternate" hreflang="en" href="https://meshdisk.com/">
 <link rel="alternate" hreflang="de" href="https://meshdisk.com/de/">
+<link rel="alternate" hreflang="x-default" href="https://meshdisk.com/">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MeshDisk">
+<meta property="og:title" content="MeshDisk – encrypted backup among friends">
+<meta property="og:description" content="MeshDisk: free, self-hosted backup and sync for family and friends. Everyone provides some storage and stores encrypted copies with the others – no cloud, no central server.">
+<meta property="og:url" content="https://meshdisk.com/">
+<meta property="og:image" content="https://meshdisk.com/img/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MeshDisk – encrypted backup among friends">
+<meta name="twitter:description" content="MeshDisk: free, self-hosted backup and sync for family and friends. Everyone provides some storage and stores encrypted copies with the others – no cloud, no central server.">
+<meta name="twitter:image" content="https://meshdisk.com/img/og-image.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MeshDisk", "description": "MeshDisk: free, self-hosted backup and sync for family and friends. Everyone provides some storage and stores encrypted copies with the others – no cloud, no central server.", "url": "https://meshdisk.com/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Linux, Docker (amd64, arm64)", "softwareVersion": "{{VERSION}}", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "downloadUrl": "https://hub.docker.com/r/{{DOCKER_IMAGE}}", "codeRepository": "https://github.com/VGottselig/meshdisk", "image": "https://meshdisk.com/img/og-image.png", "inLanguage": "en"}</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -34,7 +53,7 @@
       <a class="btn ghost" href="#how">How it works</a>
       <a class="btn ghost" href="https://livedemo.meshdisk.com/?lang=en">Try the live demo</a>
     </div>
-    <img class="shot" src="/img/overview-en.png" alt="MeshDisk web interface: overview with backups and group members">
+    <img class="shot" src="/img/overview-en.png" width="1200" height="950" fetchpriority="high" alt="MeshDisk web interface: overview with backups and group members">
   </div>
 </div>
 
@@ -66,7 +85,7 @@
         <li><strong>MeshDisk distributes the copies</strong> across the group – never twice in the same house, preferably on devices that run around the clock.</li>
         <li><strong>Restore</strong> single files and older versions in the web interface – or everything after losing a device, with the recovery key.</li>
       </ol>
-      <img src="/img/wizard-en.png" alt="Setup wizard">
+      <img src="/img/wizard-en.png" width="1280" height="1408" loading="lazy" alt="Setup wizard">
     </div>
     <p class="note">Under the hood: <a href="https://syncthing.net">Syncthing</a> transfers every change right away, encrypts it for the
       other members and keeps deleted and overwritten versions there. MeshDisk is a single Go program that organises the group.</p>

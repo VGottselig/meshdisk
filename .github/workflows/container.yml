@@ -97,7 +97,8 @@ jobs:
           else v=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); fi
           img="${{ secrets.DOCKER_USER }}/meshdisk"
           cp -r website _site
-          find _site -name '*.html' -exec sed -i "s|{{VERSION}}|${v:-dev}|g; s|{{DOCKER_IMAGE}}|${img}|g" {} +
+          find _site \( -name '*.html' -o -name '*.xml' \) -exec sed -i \
+            "s|{{VERSION}}|${v:-dev}|g; s|{{DOCKER_IMAGE}}|${img}|g; s|{{DATE}}|$(date -u +%F)|g" {} +
           echo "version ${v:-dev}"
       - name: Cloudflare account
         run: |
@@ -111,8 +112,10 @@ jobs:
           echo "CLOUDFLARE_ACCOUNT_ID=$acc" >> "$GITHUB_ENV"
       - name: Deploy (Cloudflare Workers with static assets, meshdisk.com + www)
         run: |
+          # website-worker/worker.js runs first: www and http -> https://meshdisk.com (301)
           cat > wrangler.toml <<'TOML'
           name = "meshdisk-website"
+          main = "website-worker/worker.js"
           compatibility_date = "2026-12-01"
           workers_dev = false
           routes = [
@@ -121,6 +124,8 @@ jobs:
           ]
           [assets]
           directory = "./_site"
+          binding = "ASSETS"
           not_found_handling = "404-page"
+          run_worker_first = true
           TOML
           npx --yes wrangler@4 deploy
