@@ -18,6 +18,7 @@
       <a href="#modes">Echtzeit oder Archiv</a>
       <a href="#install">Installation</a>
       <a href="#faq">Fragen</a>
+      <a href="https://github.com/VGottselig/meshdisk">GitHub</a>
       <a class="lang" href="/">English</a>
     </nav>
   </header>
@@ -107,6 +108,9 @@
 docker compose up -d</code></pre>
     <p>Dann <code>http://&lt;dein-gerät&gt;:22080</code> öffnen – der Einrichtungsassistent fragt alles Weitere ab
       (oben rechts auf <strong>DE</strong> umschalten). Später aktualisieren mit <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+    <p class="note">Alle Optionen erklärt die kommentierte
+      <a href="https://github.com/VGottselig/meshdisk/blob/main/docker-compose.yml">docker-compose.yml</a> (englisch). Das Image
+      <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}"><code>{{DOCKER_IMAGE}}</code></a> auf Docker Hub läuft auf amd64 und arm64.</p>
   </section>
 
   <section id="faq">
@@ -131,6 +135,7 @@ docker compose up -d</code></pre>
 <footer>
   <div class="wrap">
     MeshDisk {{VERSION}} · freie Software unter der GNU AGPL-3.0 · basiert auf Syncthing und restic ·
+    <a href="https://github.com/VGottselig/meshdisk">Quellcode</a> · <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a> ·
     <a href="/">English</a>
   </div>
 </footer>

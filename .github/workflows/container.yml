@@ -2,16 +2,17 @@
 #
 #   push to main         -> tests + trial builds for Windows/macOS, nothing is published
 #   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
-#                           ghcr.io/vgottselig/meshdisk:X.Y.Z and :latest
-#                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest
+#                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest,
+#                           the Docker Hub description comes from docs/DOCKERHUB.md
 #
-# Docker Hub credentials: repository secrets DOCKER_USER and DOCKER_PAT (access token with
-# read & write permission).
+# Docker Hub credentials: repository secrets DOCKER_USER and DOCKER_PAT (access token; updating
+# the description needs the permission "Read, Write, Delete").
 #
 # The version number comes from the tag (e.g. v0.3.0 -> 0.3.0).
 # The website (website/) is deployed to Cloudflare (Worker with static assets, meshdisk.com and
 # www.meshdisk.com) with every release and can also be deployed by hand via "Run workflow".
-# Cloudflare token: template "Edit Cloudflare Workers", zone meshdisk.com.
+# Cloudflare token: account Workers Scripts:Edit; zone meshdisk.com Zone:Read,
+# Workers Routes:Edit, DNS:Edit.
 name: Container
 
 on:
@@ -22,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test:
@@ -51,20 +51,13 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/login-action@v3
-        with:
           registry: docker.io
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_PAT }}
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: |
-            ghcr.io/${{ github.repository_owner }}/meshdisk
-            docker.io/${{ secrets.DOCKER_USER }}/meshdisk
+          images: docker.io/${{ secrets.DOCKER_USER }}/meshdisk
           tags: |
             type=raw,value=${{ steps.v.outputs.version }}
             type=raw,value=latest
@@ -79,6 +72,14 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Docker Hub description
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PAT }}
+          repository: ${{ secrets.DOCKER_USER }}/meshdisk
+          short-description: Encrypted backup and sync among family and friends – no cloud, no central server
+          readme-filepath: docs/DOCKERHUB.md
 
   website:
     needs: test

@@ -8,16 +8,13 @@
 # schedule, storage – is set in the web UI. It is stored in ./data/config and survives
 # restarts and updates.
 #
-# Start:   docker compose up -d --build
-# Update:  git pull && docker compose up -d --build --pull always
+# Start:   docker compose up -d
+# Update:  docker compose pull && docker compose up -d
 
 services:
   meshdisk:
-    build:
-      context: .
-      args:
-        SYNCTHING_VERSION: "2"          # [optional] "2" = latest 2.x at build time, or fixed, e.g. "2.1.7"
-    image: meshdisk
+    image: gottselig/meshdisk:latest    # or a fixed version, e.g. gottselig/meshdisk:0.3.0
+    # build: .                          # [optional] build the image yourself from a clone of the repository
     container_name: meshdisk
     restart: unless-stopped
 

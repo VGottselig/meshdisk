@@ -22,6 +22,7 @@ Technology: a Docker image with [Syncthing](https://syncthing.net) (transfer, "u
 devices" encryption), [restic](https://restic.net) (versioning, deduplication) and MeshDisk
 itself: a single Go program (agent and web UI) that can also be built for Windows and macOS.
 Website: [meshdisk.com](https://meshdisk.com) (source in `website/`, deployed with every release).
+Image: [`gottselig/meshdisk`](https://hub.docker.com/r/gottselig/meshdisk) on Docker Hub.
 Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 
 > **Status: prototype.** Good enough for trying out and testing, not yet meant as the only
@@ -35,18 +36,17 @@ Every member runs **one container** on a machine that is on as often as possible
 server, Raspberry Pi or your own PC). Requirement: Docker with Compose.
 
 ```bash
-git clone https://github.com/VGottselig/meshdisk.git
-cd meshdisk
+mkdir meshdisk && cd meshdisk
+curl -fsSLO https://raw.githubusercontent.com/VGottselig/meshdisk/main/docker-compose.yml
 nano docker-compose.yml                       # adjust folders and password (see below)
 mkdir -p data/{config,repo,hold,restore} && sudo chown -R 1000:1000 data
-docker compose up -d --build
+docker compose up -d
 ```
 
-Without building yourself: every release (Git tag `vX.Y.Z`) is published as a ready image for
-amd64 and arm64 on GitHub (`ghcr.io/vgottselig/meshdisk:latest` or `:X.Y.Z`) and on Docker Hub. Remove the `build:` block
-from `docker-compose.yml`, enter `image: ghcr.io/vgottselig/meshdisk:latest`, then run
-`docker compose pull && docker compose up -d`. As long as the repository is private, run
-`docker login ghcr.io` first (GitHub user + token with `read:packages`).
+The image [`gottselig/meshdisk`](https://hub.docker.com/r/gottselig/meshdisk) on Docker Hub
+(amd64 and arm64) is published with every release: `:latest` or a fixed version `:X.Y.Z`. Update
+with `docker compose pull && docker compose up -d`. To build it yourself instead, clone the
+repository and replace `image:` with `build: .` in `docker-compose.yml`.
 
 Then open `http://<host>:22080`. The setup wizard asks for everything needed: name, recovery
 key, group (found a new one or join), folders, schedule, storage.
@@ -65,16 +65,13 @@ can stay commented out:
 # schedule, storage – is set in the web UI. It is stored in ./data/config and survives
 # restarts and updates.
 #
-# Start:   docker compose up -d --build
-# Update:  git pull && docker compose up -d --build --pull always
+# Start:   docker compose up -d
+# Update:  docker compose pull && docker compose up -d
 
 services:
   meshdisk:
-    build:
-      context: .
-      args:
-        SYNCTHING_VERSION: "2"          # [optional] "2" = latest 2.x at build time, or fixed, e.g. "2.1.7"
-    image: meshdisk
+    image: gottselig/meshdisk:latest    # or a fixed version, e.g. gottselig/meshdisk:0.3.0
+    # build: .                          # [optional] build the image yourself from a clone of the repository
     container_name: meshdisk
     restart: unless-stopped
 
