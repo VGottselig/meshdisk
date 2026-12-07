@@ -103,22 +103,6 @@ func NodeStates(nodes model.Nodes, now time.Time, g config.Group) map[string]str
 	return out
 }
 
-// Adoption: a repository taken over by a replacement device.
-type Adoption struct{ Folder, OldOwner string }
-
-// Adopted: {(folder_id, old_owner)} of adopted repositories.
-func Adopted(nodes model.Nodes) map[Adoption]bool {
-	out := map[Adoption]bool{}
-	for m, n := range nodes {
-		for fid, repo := range n.Repos {
-			if old := repo.AdoptedFrom; old != "" && TokenValid(nodes, m, old) {
-				out[Adoption{fid, old}] = true
-			}
-		}
-	}
-	return out
-}
-
 // Recoverers: devices allowed to fetch the repository fid of the (lost) owner.
 func Recoverers(nodes model.Nodes, fid, owner string) []string {
 	var out []string
@@ -252,7 +236,6 @@ type Placement struct {
 func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
 	acct := AccountGroups(nodes)
 	states := NodeStates(nodes, now, g)
-	takenOver := Adopted(nodes)
 	// "excluded for me only": whoever excludes X holds nothing for X and stores nothing at X
 	excl := map[string]map[string]bool{}
 	for id, n := range nodes {
@@ -278,9 +261,7 @@ func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
 			continue
 		}
 		for fid := range n.Repos {
-			if !takenOver[Adoption{fid, id}] { // adopted: the new owner counts
-				folders = append(folders, folder{fid, id})
-			}
+			folders = append(folders, folder{fid, id})
 		}
 	}
 	sort.Slice(folders, func(i, j int) bool {

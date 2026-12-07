@@ -5,8 +5,6 @@
 package prefs
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/fsx"
@@ -23,29 +22,21 @@ import (
 )
 
 const (
-	SharePrefix = "md-share-" // Syncthing folder ID of a share (plain text, own devices)
-	Realtime    = "realtime"  // backup mode per folder: real-time
-	Archive     = "archive"   // … or archive (restic)
+	// SharePrefix: separate share folders of the former archive mode – only still removed.
+	SharePrefix = "md-share-"
 	MaxCopies   = 9
 )
 
-var schedules = []string{"manual", "hourly", "daily"}
-
-// Source: a backed-up folder.
+// Source: a backed-up folder. Settings of older versions may still contain mode, folder_id,
+// adopted_from and share_id (archive mode): they are ignored, such folders are backed up like
+// all others from now on.
 type Source struct {
 	Path         string   `json:"path"`
 	Slug         string   `json:"slug"`
 	Copies       int      `json:"copies"`
-	Mode         string   `json:"mode"`
-	FolderID     string   `json:"folder_id,omitempty"`
-	AdoptedFrom  string   `json:"adopted_from,omitempty"`
 	Share        []string `json:"share,omitempty"`
-	ShareID      string   `json:"share_id,omitempty"`
 	SharedBefore []string `json:"shared_before,omitempty"`
 }
-
-// IsRealtime: folder in real-time mode (otherwise archive).
-func (s Source) IsRealtime() bool { return s.Mode == Realtime }
 
 // Bandwidth in Mbit/s (0 = unlimited) – applies to Syncthing.
 type Bandwidth struct {
@@ -70,12 +61,8 @@ type Received struct {
 // Data: settings.json.
 type Data struct {
 	Sources      []Source            `json:"sources"`
-	Excludes     []string            `json:"excludes"`
-	Schedule     string              `json:"schedule"`    // manual | hourly | daily
-	EveryHours   int                 `json:"every_hours"` // for hourly
-	DailyTime    string              `json:"daily_time"`  // for daily (local time)
-	KeepDays     int                 `json:"keep_days"`   // trash period / retention
-	Storages     []placement.Storage `json:"storages"`    // storage locations for copies of others
+	KeepDays     int                 `json:"keep_days"` // trash period
+	Storages     []placement.Storage `json:"storages"`  // storage locations for copies of others
 	DonateGB     float64             `json:"donate_gb"`
 	Availability string              `json:"availability"` // always | irregular
 	Bandwidth    Bandwidth           `json:"bandwidth"`
@@ -86,10 +73,6 @@ type Data struct {
 func defaults(s *config.Settings) Data {
 	return Data{
 		Sources:      []Source{},
-		Excludes:     []string{"*.tmp", "Thumbs.db", ".DS_Store"},
-		Schedule:     "daily",
-		EveryHours:   6,
-		DailyTime:    "02:00",
 		KeepDays:     30,
 		Storages:     []placement.Storage{{Path: s.HoldDir, OfferedGB: 0}},
 		Availability: "always",
@@ -117,7 +100,7 @@ func MakeSlug(p string, taken map[string]bool) string {
 	base := filepath.Base(strings.TrimRight(p, `/\`))
 	base = strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(base), "-"), "-")
 	if base == "" {
-		base = "ordner"
+		base = "folder"
 	}
 	if len(base) > 24 {
 		base = base[:24]
@@ -154,9 +137,6 @@ func migrate(raw jsonx.Map, s *config.Settings) jsonx.Map {
 				c = 2
 			}
 			m["copies"] = c
-			if jsonx.Str(m["mode"]) == "" {
-				m["mode"] = Archive // before real-time there was only the archive
-			}
 		}
 		out := make([]any, len(srcs))
 		for i, m := range srcs {
@@ -211,9 +191,7 @@ func (p *Prefs) fixNil() {
 	if p.data.Sources == nil {
 		p.data.Sources = []Source{}
 	}
-	if p.data.Excludes == nil {
-		p.data.Excludes = []string{}
-	}
+
 	if p.data.Storages == nil {
 		p.data.Storages = []placement.Storage{}
 	}
@@ -250,12 +228,6 @@ func (p *Prefs) OfferedGB() float64 {
 		total += x.OfferedGB
 	}
 	return jsonx.Round(total, 2)
-}
-
-func randHex(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func uniqSorted(list []string) []string {
@@ -317,33 +289,11 @@ func (p *Prefs) sources(items []any) ([]Source, error) {
 		if copies < 1 || copies > MaxCopies {
 			return nil, fmt.Errorf("%s: copies must be between 1 and %d", pth, MaxCopies)
 		}
-		// mode: newly selected folders in real-time, existing ones keep their mode
 		prev, had := old[pth]
-		mode := jsonx.Str(it["mode"])
-		if mode == "" && had {
-			mode = prev.Mode
-		}
-		if mode == "" {
-			if jsonx.Str(it["folder_id"]) != "" {
-				mode = Archive
-			} else {
-				mode = Realtime
-			}
-		}
-		if mode != Realtime && mode != Archive {
-			return nil, fmt.Errorf("%s: unknown mode %q", pth, mode)
-		}
-		e := Source{Path: pth, Copies: copies, Mode: mode}
-		switch {
-		case had: // keep adopted backup / share
-			e.Slug = prev.Slug
-			e.FolderID, e.AdoptedFrom = prev.FolderID, prev.AdoptedFrom
-			e.ShareID, e.SharedBefore = prev.ShareID, prev.SharedBefore
-		case jsonx.Str(it["folder_id"]) != "": // adoption: continue an existing repository
-			e.Slug = jsonx.Str(it["slug"])
-			e.FolderID = jsonx.Str(it["folder_id"])
-			e.AdoptedFrom = jsonx.Str(it["adopted_from"])
-		default:
+		e := Source{Path: pth, Copies: copies}
+		if had { // the slug is part of the folder ID: keep it
+			e.Slug, e.SharedBefore = prev.Slug, prev.SharedBefore
+		} else {
 			e.Slug = MakeSlug(pth, taken)
 		}
 		// share with own devices (plain text, both directions). Which devices are allowed is
@@ -351,9 +301,6 @@ func (p *Prefs) sources(items []any) ([]Source, error) {
 		share := uniqSorted(strList(it["share"]))
 		if len(share) > 0 {
 			e.Share = share
-			if e.ShareID == "" {
-				e.ShareID = SharePrefix + randHex(8)
-			}
 		}
 		gone := map[string]bool{}
 		for _, d := range prev.Share {
@@ -397,10 +344,8 @@ func (p *Prefs) storages(items []any, heldByPath map[string]float64) ([]placemen
 		if seen[pth] {
 			continue
 		}
-		if !fsx.Inside(pth, p.StorageRoot) || fsx.Inside(pth, p.S.RepoDir) ||
-			fsx.Inside(p.S.RepoDir, pth) {
-			return nil, fmt.Errorf("%s: storage location must be under %s and must not "+
-				"contain your own repository", pth, p.StorageRoot)
+		if !fsx.Inside(pth, p.StorageRoot) {
+			return nil, fmt.Errorf("%s: storage location must be under %s", pth, p.StorageRoot)
 		}
 		if fi, err := os.Stat(pth); err != nil || !fi.IsDir() {
 			return nil, fmt.Errorf("%s: folder not found (volume mounted?)", pth)
@@ -425,8 +370,6 @@ func (p *Prefs) storages(items []any, heldByPath map[string]float64) ([]placemen
 	return out, nil
 }
 
-var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
-
 // Validate checks changes and returns the cleaned values (changed fields only).
 func (p *Prefs) Validate(nw jsonx.Map, heldByPath map[string]float64) (jsonx.Map, error) {
 	cur := p.Get()
@@ -439,37 +382,10 @@ func (p *Prefs) Validate(nw jsonx.Map, heldByPath map[string]float64) (jsonx.Map
 		}
 		out["sources"] = srcs
 	}
-	if v, ok := nw["excludes"]; ok {
-		out["excludes"] = append([]string{}, strList(v)...)
-	}
-	if v, ok := nw["schedule"]; ok {
-		s := jsonx.Str(v)
-		valid := false
-		for _, x := range schedules {
-			valid = valid || x == s
-		}
-		if !valid {
-			return nil, errors.New("Unknown schedule")
-		}
-		out["schedule"] = s
-	}
-	if v, ok := nw["every_hours"]; ok {
-		h, err := jsonx.Int(v)
-		if err != nil || h < 1 || h > 24 {
-			return nil, errors.New("Interval must be between 1 and 24 hours")
-		}
-		out["every_hours"] = h
-	}
-	if v, ok := nw["daily_time"]; ok {
-		if !hhmm.MatchString(jsonx.Str(v)) {
-			return nil, errors.New("Time in HH:MM format")
-		}
-		out["daily_time"] = jsonx.Str(v)
-	}
 	if v, ok := nw["keep_days"]; ok {
 		d, err := jsonx.Int(v)
 		if err != nil || d < 1 || d > 3650 {
-			return nil, errors.New("Retention must be between 1 and 3650 days")
+			return nil, errors.New("Trash period must be between 1 and 3650 days")
 		}
 		out["keep_days"] = d
 	}
@@ -674,6 +590,70 @@ func (p *Prefs) ReceivedPath(path string) (string, error) {
 	return pth, nil
 }
 
+// ForgetGroup: the device left its group – drop everything that pointed into it: accepted
+// shares from other devices of the account and shares with them. Shares with devices running
+// Syncthing only stay (they do not belong to the group). The files themselves stay.
+func (p *Prefs) ForgetGroup() error {
+	p.mu.Lock()
+	ext := map[string]bool{}
+	for _, d := range p.data.ShareDevices {
+		ext[d.ID] = true
+	}
+	p.data.Received = []Received{}
+	for i := range p.data.Sources {
+		src := &p.data.Sources[i]
+		var keep []string
+		for _, d := range src.Share {
+			if ext[d] {
+				keep = append(keep, d)
+			}
+		}
+		src.Share, src.SharedBefore = keep, nil
+	}
+	p.mu.Unlock()
+	return p.save()
+}
+
+// RestoreTarget: folder chosen for a restore – an existing, writable folder under the sources
+// root.
+func (p *Prefs) RestoreTarget(dir string) (string, error) {
+	pth := filepath.Clean(dir)
+	if dir == "" || !fsx.Inside(pth, p.SourcesRoot) {
+		return "", fmt.Errorf("Please choose a folder under %s", p.SourcesRoot)
+	}
+	if fi, err := os.Stat(pth); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("%s: folder not found", pth)
+	}
+	if !fsx.Writable(pth) {
+		return "", fmt.Errorf("%s is not writable – mount the volume without :ro, and the "+
+			"folder must belong to user 1000 (or set user: in docker-compose.yml)", pth)
+	}
+	return pth, nil
+}
+
+// NewRestoreDir: new, empty folder restored-<date>-<time> in the chosen target – nothing
+// existing is ever overwritten.
+func (p *Prefs) NewRestoreDir(dir string, now time.Time) (string, error) {
+	target, err := p.RestoreTarget(dir)
+	if err != nil {
+		return "", err
+	}
+	base := filepath.Join(target, "restored-"+now.Format("2006-01-02-1504"))
+	for i := 1; ; i++ {
+		pth := base
+		if i > 1 {
+			pth = fmt.Sprintf("%s-%d", base, i)
+		}
+		err := os.Mkdir(pth, 0o755)
+		if err == nil {
+			return pth, nil
+		}
+		if !os.IsExist(err) {
+			return "", fmt.Errorf("%s: %v", pth, unwrapPathErr(err))
+		}
+	}
+}
+
 func (p *Prefs) AddReceived(e Received) error {
 	p.mu.Lock()
 	p.data.Received = append(p.data.Received, e)
@@ -711,7 +691,7 @@ type Candidate struct {
 	fsx.DiskInfo
 }
 
-// StorageCandidates: mounted volumes directly below the storage root except the repository.
+// StorageCandidates: mounted volumes directly below the storage root.
 func (p *Prefs) StorageCandidates(mountsOnly bool) []Candidate {
 	out := []Candidate{}
 	entries, err := os.ReadDir(p.StorageRoot)
@@ -723,7 +703,7 @@ func (p *Prefs) StorageCandidates(mountsOnly bool) []Candidate {
 		full := filepath.Join(p.StorageRoot, e.Name())
 		fi, err := os.Stat(full)
 		if err != nil || !fi.IsDir() || strings.HasPrefix(e.Name(), ".") ||
-			fsx.Inside(full, p.S.RepoDir) || (mountsOnly && !fsx.IsMount(full)) {
+			(mountsOnly && !fsx.IsMount(full)) {
 			continue
 		}
 		out = append(out, Candidate{full, fsx.Disk(full)})

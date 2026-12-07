@@ -14,7 +14,7 @@ import (
 func server(t *testing.T, pw string) *Server {
 	s := config.Defaults("a")
 	s.ConfigDir = t.TempDir()
-	s.RepoDir, s.HoldDir = filepath.Join(s.ConfigDir, "repo"), filepath.Join(s.ConfigDir, "hold")
+	s.HoldDir = filepath.Join(s.ConfigDir, "hold")
 	s.StURL = "http://127.0.0.1:1" // no Syncthing
 	if err := s.LoadSecrets(); err != nil {
 		t.Fatal(err)
@@ -88,4 +88,50 @@ func TestPostNeedsJSONAndReportsErrors(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	_ = http.StatusOK
+}
+
+func TestFontsServed(t *testing.T) {
+	s := server(t, "")
+	if w := do(s, "GET", "/fonts/inter-latin.woff2", "", "", false); w.Code != 200 ||
+		w.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatal(w.Code, w.Header())
+	}
+	if w := do(s, "GET", "/fonts/../web.go", "", "", false); w.Code != 404 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestReadOnlyChangesNothing(t *testing.T) {
+	s := server(t, "")
+	s.A.S.ReadOnly = true
+	if w := do(s, "POST", "/api/name", "application/json", `{"name":"x"}`, false); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "POST", "/api/invite-code", "application/json", `{}`, false); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "GET", "/api/secret", "", "", false); w.Code != 403 ||
+		strings.Contains(w.Body.String(), s.A.S.RecoveryKey) {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "GET", "/api/status", "", "", false); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestLiveDemoOnlyInviteCodes(t *testing.T) {
+	s := server(t, "")
+	s.A.S.LiveDemo = true
+	for _, path := range []string{"/api/name", "/api/join", "/api/leave", "/api/settings", "/api/exclude"} {
+		if w := do(s, "POST", path, "application/json", `{}`, false); w.Code != 403 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	if w := do(s, "GET", "/api/secret", "", "", false); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	// invite codes pass the filter (here they fail later: no Syncthing in the test)
+	if w := do(s, "POST", "/api/invite-code", "application/json", `{}`, false); w.Code == 403 {
+		t.Fatal(w.Body.String())
+	}
 }

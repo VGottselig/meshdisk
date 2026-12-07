@@ -259,6 +259,14 @@ func (t *Trust) Save() error {
 	return jsonx.WriteAtomic(t.path, t.Data, 0o644)
 }
 
+// Reset: forget everything (the device switched to another group).
+func (t *Trust) Reset() error {
+	t.mu.Lock()
+	t.Data = TrustData{Nodes: map[string]jsonx.Map{}, Removed: map[string]jsonx.Map{}}
+	t.mu.Unlock()
+	return t.Save()
+}
+
 // HasSigned: has this device ever signed?
 func (t *Trust) HasSigned(id string) bool {
 	for _, x := range t.Data.Signed {

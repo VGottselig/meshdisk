@@ -46,6 +46,8 @@ type API interface {
 	FolderErrors(id string) ([]jsonx.Map, error)
 	Ping() bool
 	Completion(folder, device string) (jsonx.Map, error)
+	File(folder, file string) (jsonx.Map, error)
+	Scan(folder, sub string) error
 }
 
 // Client talks to the REST interface.
@@ -246,6 +248,18 @@ func (c *Client) Completion(folder, device string) (jsonx.Map, error) {
 	var m jsonx.Map
 	return m, c.req("GET", "/rest/db/completion", nil,
 		url.Values{"folder": {folder}, "device": {device}}, &m)
+}
+
+// File: a file of a folder as Syncthing knows it; "availability" lists the devices that have
+// the current version.
+func (c *Client) File(folder, file string) (jsonx.Map, error) {
+	var m jsonx.Map
+	return m, c.req("GET", "/rest/db/file", nil, url.Values{"folder": {folder}, "file": {file}}, &m)
+}
+
+// Scan: scan a subfolder right away instead of waiting for the file system watcher.
+func (c *Client) Scan(folder, sub string) error {
+	return c.req("POST", "/rest/db/scan", nil, url.Values{"folder": {folder}, "sub": {sub}}, nil)
 }
 
 // --- helpers for generic Syncthing objects -------------------------------------

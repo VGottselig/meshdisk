@@ -1,0 +1,15 @@
+# Example: publish bernd's read-only web UI through an existing Traefik (network "web").
+# Copy to docker-compose.override.yml and adjust the host name and network.
+services:
+  bernd:
+    networks: [default, web]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.meshdisk-demo.rule=Host(`demo.example.com`)
+      - traefik.http.routers.meshdisk-demo.entrypoints=websecure
+      - traefik.http.routers.meshdisk-demo.tls.certresolver=le
+      - traefik.http.services.meshdisk-demo.loadbalancer.server.port=22080
+networks:
+  web:
+    external: true

@@ -15,9 +15,10 @@
     <img src="/favicon.svg" alt=""><span class="brand">MeshDisk</span>
     <nav>
       <a href="#how">How it works</a>
-      <a href="#modes">Real-time or archive</a>
       <a href="#install">Install</a>
+      <a href="https://livedemo.meshdisk.com/?lang=en">Live demo</a>
       <a href="#faq">FAQ</a>
+      <a href="https://github.com/VGottselig/meshdisk">GitHub</a>
       <a class="lang" href="/de/">Deutsch</a>
     </nav>
   </header>
@@ -31,6 +32,7 @@
         no cloud, no subscription, no central server.</p>
       <a class="btn" href="#install">Get started</a>
       <a class="btn ghost" href="#how">How it works</a>
+      <a class="btn ghost" href="https://livedemo.meshdisk.com/?lang=en">Try the live demo</a>
     </div>
     <img class="shot" src="/img/overview-en.png" alt="MeshDisk web interface: overview with backups and group members">
   </div>
@@ -46,7 +48,7 @@
       <div class="card"><h3>🔑 One single secret</h3>
         <p>A recovery key in your password manager is all you need to get everything back after a total loss.</p></div>
       <div class="card"><h3>🗑️ Trash, not instant deletion</h3>
-        <p>Deleted and changed files stay restorable for 30 days (configurable) – protection against mistakes and ransomware.</p></div>
+        <p>Deleted and changed files stay restorable for 30 days (configurable) at the members holding your copy – protection against mistakes and ransomware.</p></div>
       <div class="card"><h3>🔁 Sync with your own devices</h3>
         <p>Keep backed-up folders as normal files on your laptop or tablet, synced in both directions.</p></div>
       <div class="card"><h3>🏠 Several devices per account</h3>
@@ -62,29 +64,17 @@
         <li><strong>One person founds a group</strong> and invites the others with an invite code.</li>
         <li><strong>Everyone chooses folders to back up</strong> and how many copies should exist, and provides storage for the others.</li>
         <li><strong>MeshDisk distributes the copies</strong> across the group – never twice in the same house, preferably on devices that run around the clock.</li>
-        <li><strong>Restore</strong> single files or whole folders in the web interface – or everything after losing a device, with the recovery key.</li>
+        <li><strong>Restore</strong> single files and older versions in the web interface – or everything after losing a device, with the recovery key.</li>
       </ol>
       <img src="/img/wizard-en.png" alt="Setup wizard">
     </div>
-    <p class="note">Under the hood: <a href="https://syncthing.net">Syncthing</a> transfers the data and encrypts it for the other members,
-      <a href="https://restic.net">restic</a> keeps compact, deduplicated snapshots. MeshDisk is a single Go program that organises the group.</p>
-  </section>
-
-  <section id="modes">
-    <h2>Real-time or archive – per folder</h2>
-    <table>
-      <tr><th></th><th>Real-time (default)</th><th>Archive</th></tr>
-      <tr><td>How it works</td><td>Every change goes to the others encrypted right away; they keep deleted and overwritten versions</td><td>Fixed snapshots on a schedule as an encrypted archive</td></tr>
-      <tr><td>Extra space on your side</td><td>none</td><td>about the folder size</td></tr>
-      <tr><td>Space at the others</td><td>full size, plus every old version</td><td>compressed, duplicates stored once</td></tr>
-      <tr><td>Restore a single file</td><td>yes, while a member holding your copy is reachable</td><td>yes, even without a connection</td></tr>
-      <tr><td>Good for</td><td>photos, videos, music</td><td>documents and anything that changes often</td></tr>
-    </table>
+    <p class="note">Under the hood: <a href="https://syncthing.net">Syncthing</a> transfers every change right away, encrypts it for the
+      other members and keeps deleted and overwritten versions there. MeshDisk is a single Go program that organises the group.</p>
   </section>
 
   <section id="install">
     <h2>Install</h2>
-    <p>Requirement: Docker with Compose. Create a folder, save this as <code>docker-compose.yml</code> and adjust the folders you want to back up:</p>
+    <p>Requirement: Docker with Compose. Create a folder, save this as <code>docker-compose.yml</code> and adjust the path mounted under <code>/sources</code> (e.g. your home folder):</p>
 <pre><code>services:
   meshdisk:
     image: {{DOCKER_IMAGE}}:latest
@@ -98,15 +88,15 @@
       TZ: Europe/Berlin
     volumes:
       - ./data/config:/config        # key, settings – never delete!
-      - ./data/repo:/data/repo       # your encrypted backup
       - ./data/hold:/data/hold       # copies of the others
-      - ./data/restore:/restore      # restores go here
-      - /home/me/Documents:/sources/Documents:ro
-      - /home/me/Photos:/sources/Photos:ro</code></pre>
-<pre><code>mkdir -p data/{config,repo,hold,restore} &amp;&amp; sudo chown -R 1000:1000 data
+      - /home/me:/sources/home       # you pick the folders in the web UI</code></pre>
+<pre><code>mkdir -p data/{config,hold} &amp;&amp; sudo chown -R 1000:1000 data
 docker compose up -d</code></pre>
     <p>Then open <code>http://&lt;your-device&gt;:22080</code> – the setup wizard asks for everything else.
       Update later with <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+    <p class="note">All options are explained in the commented
+      <a href="https://github.com/VGottselig/meshdisk/blob/main/docker-compose.yml">docker-compose.yml</a>. The image
+      <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}"><code>{{DOCKER_IMAGE}}</code></a> on Docker Hub runs on amd64 and arm64.</p>
   </section>
 
   <section id="faq">
@@ -130,7 +120,8 @@ docker compose up -d</code></pre>
 
 <footer>
   <div class="wrap">
-    MeshDisk {{VERSION}} · free software under the GNU AGPL-3.0 · built on Syncthing and restic ·
+    MeshDisk {{VERSION}} · free software under the GNU AGPL-3.0 · built on Syncthing ·
+    <a href="https://github.com/VGottselig/meshdisk">Source code</a> · <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a> ·
     <a href="/de/">Deutsch</a>
   </div>
 </footer>

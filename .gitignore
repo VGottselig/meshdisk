@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 testbed/demo/
 /data/
+demo/data/
+demo/docker-compose.override.yml
+livedemo/data/
+livedemo/docker-compose.override.yml

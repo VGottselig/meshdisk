@@ -1,9 +1,9 @@
 # MeshDisk – Concept
 
 Distributed, encrypted backup for small groups who know each other.
-Basis: **Syncthing** (transport) + **restic** (backup) + a small **agent** (organisation).
+Basis: **Syncthing** (transport, encryption, versions) + a small **agent** (organisation).
 
-As of: 2026-12-06 · Status: draft
+As of: 2026-12-07 · Status: draft
 
 ---
 
@@ -42,10 +42,10 @@ One container per participant:
 
 ```
 ┌──────────────────────── Participant A ───────────────────────┐
-│  source data ──► restic ──► local repository                 │
-│                                     │ (sendonly)             │
-│  agent ──REST──► syncthing ─────────┼──► host B (receiveencrypted)
-│    │                                └──► host C (receiveencrypted)
+│  source folder (sendonly) ──► syncthing ──┬──► host B (receiveencrypted)
+│                                 ▲         └──► host C (receiveencrypted)
+│  agent ──────────── REST ───────┘                            │
+│    │                                                         │
 │    └── reads/writes _mesh/ (sendreceive, all members)        │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -53,7 +53,7 @@ One container per participant:
 | Component | Task |
 |---|---|
 | **syncthing** | transport, NAT traversal, encryption for untrusted devices |
-| **restic** | snapshots, deduplication, retention, trash |
+| **syncthing versioning** (at the holders) | trash: deleted and overwritten versions |
 | **agent** (Go) | heartbeat, placement, aligning the Syncthing config, quota, status, notifications |
 
 ### Folders per participant
@@ -61,10 +61,9 @@ One container per participant:
 | Folder | Type locally | Type on other hosts | Content |
 |---|---|---|---|
 | `_mesh` | sendreceive | sendreceive (everyone) | group state (small, unencrypted) |
-| `md-repo-…` | sendonly | receiveencrypted | the owner's backup repository |
+| `md-repo-…` | sendonly | receiveencrypted | a backed-up folder of the owner |
 
-The repository is already encrypted by restic; Syncthing's encryption is a second layer and
-additionally hides file names and structure.
+The holders only get files encrypted individually by Syncthing, including their names.
 
 ---
 
@@ -259,18 +258,18 @@ What counts is the **actual repository size** (after deduplication/compression, 
 
 ---
 
-## 7a. Real-time (default) and archive
+## 7. Backup, versions & trash
 
-Selectable per folder (`mode` in the settings: `realtime` | `archive`; older entries without a
-value count as archive).
-
-**Real-time**: the folder itself is the Syncthing folder (folder ID as for the archive, but
-derived from `<slug>#realtime` – switching the mode yields a new folder). The holders get it as
+The folder itself is the Syncthing folder (folder ID derived from `<slug>#realtime` – the
+suffix stems from the former archive mode and keeps existing IDs). The holders get it as
 "untrusted" (`receiveencrypted`, every file including its name encrypted individually) and keep
-it with **staggered file versioning**, `maxAge` = the owner's trash period (`keep_days` in the
-repository entry of the node file). No restic, no local repository. Shares with own devices run
-in the same Syncthing folder (two folders on one path do not work): holders with a password,
-own devices without.
+it with **staggered file versioning**, `maxAge` = the owner's trash period (`keep_days`, `mode:
+realtime` in the repository entry of the node file). Shares with own devices run in the same
+Syncthing folder (two folders on one path do not work): holders with a password, own devices
+without.
+
+Syncthing alone would distribute deletions and files encrypted by ransomware immediately – the
+versions at the holders are the protection against that, as long as the trash period lasts.
 
 Restoring individual versions:
 1. The holder publishes `_mesh/versions/<holder>/<folder>.json`: encrypted names, timestamps,
@@ -280,44 +279,24 @@ Restoring individual versions:
 3. Request in `_mesh/requests/<owner>/<id>.json`; only the holder of the folder, and only for its
    owner, puts the encrypted files into its outbox (`<storage>/.outbox/<owner>/<id>/`), plus
    `status.json` (missing versions).
-4. Outbox → inbox (`/restore/.inbox/<holder>/`) via a separate Syncthing folder (`md-out-…`,
+4. Outbox → inbox (`/config/inbox/<holder>/`) via a separate Syncthing folder (`md-out-…`,
    without a password – the content is already encrypted).
-5. The owner decrypts with `syncthing decrypt` into `/restore/<folder>/<id>/<time>/` and deletes
-   the request; the holder then empties its outbox.
+5. The owner decrypts with `syncthing decrypt` into a new folder `restored-<date>-<time>` in the
+   target the user chose when requesting (a writable folder under `/sources`, suggested: where
+   the file comes from) and deletes the request; the holder then empties its outbox. Nothing
+   existing is ever overwritten.
 
-Limits: restoring needs a reachable holder. After a total loss, "Download" fetches the current
-state as files into `/restore/restored-…`; there is no "continue" as for the archive (select the
-folder again). The space of the versions at the holder counts towards its used storage, but not
-towards the owner's quota.
+Limits: restoring needs a reachable holder. The space of the versions at the holder counts
+towards its used storage, but not towards the owner's quota.
 
-## 7. Backup, trash & deletion
+### Former archive mode
 
-Syncthing alone would distribute deletions and files encrypted by ransomware immediately.
-That is why a **backup repository** is synced, not the source data.
-
-### Trash model
-
-| Action | Technology behind it |
-|---|---|
-| delete a file locally | missing from the next snapshot on → only in old snapshots = **trash** |
-| period expires (default 30 days) | the retention rule removes old snapshots, maintenance frees storage |
-| **empty trash** | remove deleted paths from all snapshots + prune → freed immediately |
-| **restore** | from the last snapshot containing the file |
-
-Rules:
-- "Empty trash" only **deliberately and locally**, with confirmation and size. Never
-  automatically because of missing files.
-- The trash period is configurable per user; it uses quota.
-- **Grace period on target hosts**: Syncthing versioning could keep deleted repository parts for
-  a short while – protection in case the local repository including backups is destroyed or the
-  trash emptied by mistake (open).
-
-Display:
-```
-Trash: 214 GB · 1,832 files
-  oldest entry: 27 days (released in 3 days)
-  [Browse]  [Restore]  [Empty trash]
-```
+Up to version 0.3 a folder could alternatively be backed up as a restic archive (fixed snapshots
+on a schedule). It was removed; the state is kept on the branch `archive-mode`. Settings of
+older versions (`mode`, `folder_id`, `adopted_from`, `share_id`, `schedule`, `excludes` …) are
+ignored – such folders are backed up like all others from then on (new folder at the holders,
+the old archive is removed there). Archive repositories of other devices without `mode:
+realtime` are still held, but can no longer be fetched.
 
 ---
 
@@ -327,17 +306,15 @@ Everyone is responsible for their own key. **A password manager is a prerequisit
 
 - One single recovery key per participant (160 random bits, as 8 groups of four `XXXX-XXXX-…`
   in Base32; lower case, spaces and 0/O, 1/I, 8/B are tolerated).
-- Two passwords are derived from it via HMAC-SHA256: the restic repository password and the
-  Syncthing folder password. The user only sees the key; the derived passwords are shown for
-  experts under "Details".
+- The Syncthing folder password is derived from it via HMAC-SHA256. The user only sees the
+  key; the derived password is shown for experts under "Details".
 - The agent creates the key on first start; the setup wizard shows it and only continues once
   saving it in the password manager has been confirmed.
 - Reinstall after a loss: enter the existing key in the wizard (deliberately no environment
   variable – the key does not belong in Compose files). It can only be replaced as long as
   nothing has been encrypted with it.
 - Locally it is stored for automatic operation in `/config/secrets.json` (mode 600).
-- The master keys are stored encrypted in the repository itself; repository copy + recovery key
-  are enough for a restore.
+- Copy at a holder + recovery key are enough for a restore.
 - The group holds no keys or parts of them (deliberate decision: no Shamir or similar).
 
 ### What holders and the group see
@@ -347,10 +324,9 @@ Holders and the group must not be able to tell *what* someone backs up.
 - Folder IDs are derived from the recovery key (`md-repo-<name>-<HMAC>`), without folder names.
 - The Syncthing label transferred to the holders is neutral ("MeshDisk backup").
 - `_mesh` only contains ID, size, number of copies and replica state per folder; no names or paths.
-- The holder's disk only contains files encrypted by Syncthing with encrypted names; inside is a
-  restic repository (again encrypted packs).
-- Inevitably visible: whom the copy belongs to, total size, number of (pack) files and when
-  something changes.
+- The holder's disk only contains files encrypted by Syncthing with encrypted names.
+- Inevitably visible: whom the copy belongs to, total size, number and approximate size of the
+  files and when something changes.
 
 ---
 
@@ -360,8 +336,8 @@ Holders and the group must not be able to tell *what* someone backs up.
 1. The new member starts the container and gets its device ID.
 2. An existing member invites it (invite code or device ID) → `_mesh` is shared.
 3. The agent writes `nodes/<id>.json`, all agents recompute the placement.
-4. Setup wizard: save the recovery key (confirm), set folders, copies, schedule, storage and
-   bandwidth.
+4. Setup wizard: save the recovery key (confirm), set folders, copies, trash period, storage
+   and bandwidth.
 5. First backup, distribution to the assigned hosts.
 
 ### Leaving
@@ -374,12 +350,11 @@ Procedure from the user's point of view (web UI *Restore → Backups of your oth
 1. Set up a new device and join the group (new device ID). In the wizard choose "Replace a lost
    device" and enter the recovery key. The "What to back up" step is skipped; the group step
    shows the backups found, and after finishing *Restore* opens directly.
-2. The old device's backups appear with their size; **Download** fetches them from the holders.
-   After the download the list shows the folder names again (from the restic snapshots).
-3. **Browse / Restore** as for own backups (target `/restore`).
-4. **Continue here …**: put the files back in place, choose the folder – the next backup goes
-   into the same repository, unchanged data is not transferred again.
-5. **Mark as lost**: the old device counts as *gone* right away; the copies it held for others
+2. The old device's backups appear with their size; **Download** fetches them from the holders,
+   decrypted, as normal files into a new folder `restored-…` in a folder the user chooses.
+3. Put the files back in place and select the folders again under *What to back up* – they are
+   transferred to the holders again as new folders.
+4. **Mark as lost**: the old device counts as *gone* right away; the copies it held for others
    are redistributed (without waiting for the 7 or 30 day deadlines). Its own backups stay with
    the holders.
 
@@ -392,11 +367,10 @@ Technology – how do the holders know they may trust the new device?
 - Folders it wants back are listed in `recovering`. The holders then additionally share these
   folders with it (still `receiveencrypted` on their side).
 - The replacement device creates the folder as **receiveonly with the folder password**:
-  Syncthing decrypts on receipt, `syncthing decrypt` is not needed. Target `/data/repo/rc-…`.
-  restic reads with `--no-lock` so nothing is changed in the downloaded repository.
-- *Continue*: the folder becomes an own `sendonly` repository with the same folder ID and
-  `adopted_from: <old device>`. The placement then counts the new device as the owner; the
-  holders keep their copy, there is no redistribution.
+  Syncthing decrypts on receipt, `syncthing decrypt` is not needed. Target: the new folder
+  `restored-…`.
+- *Remove for good* (lost device of the own account) is only possible once all its backups have
+  been fetched completely – removing it also removes its backups at the holders.
 - *Mark as lost*: `retired: [<old device>]`; only valid with a valid token.
 - Observed (Syncthing 2.1): the receiveonly download can also get stuck with "pull: no such
   file". The healer restarts it like the replicas.
@@ -415,7 +389,7 @@ every N seconds:
   6. heal stuck folders, real-time duties (version lists, requests)
 ```
 
-Additionally: backup schedule (restic), maintenance/retention, the web UI.
+Additionally: the web UI.
 
 ---
 
@@ -429,9 +403,8 @@ Additionally: backup schedule (restic), maintenance/retention, the web UI.
 
 ## 12. Open points
 
-- ~~Kopia or restic?~~ Decided: **restic** (lean, in the image via `apk`).
-  Retention = trash period (`forget --keep-within <days>d --keep-last 1`, prune daily).
-- Determine the trash size reliably (snapshot diff statistics)
+- A space-saving mode for documents (deduplicated snapshots) could come back later; the former
+  restic archive is on the branch `archive-mode`.
 - Syncthing's "untrusted devices" feature is still marked beta – watch its stability
 - Automatic test restore (e.g. monthly)
 - Stuck folders (observed in the testbed, Syncthing 2.1): the agent detects three cases and
@@ -444,14 +417,13 @@ Additionally: backup schedule (restic), maintenance/retention, the web UI.
 
 ### Storage locations
 
-Source data, own repository and replicas of others are separate paths (`/data/repo`,
-`/data/hold`). So e.g. the own folder can be on the SSD and the storage provided for the group
-on a large, slow HDD.
+Source data and replicas of others are separate paths (`/sources`, `/data/hold`). So e.g. the
+own folder can be on the SSD and the storage provided for the group on a large, slow HDD.
 
 ## 13. Next steps
 
 1. ~~Test environment with several Syncthing containers~~ (testbed)
 2. ~~Agent prototype~~ (first Python, Go since 0.2)
 3. ~~Enforced encryption + moving replicas~~
-4. ~~Backup integration (restic) + trash~~
+4. ~~Trash via versions at the holders~~
 5. Notifications, test restore, Windows/macOS packages

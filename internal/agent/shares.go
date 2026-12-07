@@ -27,17 +27,15 @@ import (
 
 func writableDir(p string) bool { return fsx.Writable(p) }
 
-// ShareFID: Syncthing folder of a share – in the archive a separate one, in real-time the same
-// folder that also goes to the holders (two folders on one path do not work).
+// ShareFID: Syncthing folder of a share – the same folder that also goes to the holders (two
+// folders on one path do not work).
 func (a *Agent) ShareFID(src prefs.Source) string {
-	if src.IsRealtime() {
-		for fid, x := range a.OwnRepos() {
-			if x.Path == src.Path {
-				return fid
-			}
+	for fid, x := range a.OwnRepos() {
+		if x.Path == src.Path {
+			return fid
 		}
 	}
-	return src.ShareID
+	return ""
 }
 
 // PublishedShares: shares for the group – only an opaque ID, devices of my account and the
@@ -120,30 +118,9 @@ func (a *Agent) ShareOfferers(nodes model.Nodes, fid string) []string {
 
 // ShareSpecs: shares as the reconciliation needs them.
 func (a *Agent) ShareSpecs(nodes model.Nodes) map[string]reconcile.Share {
-	allowed := map[string]bool{}
-	for _, d := range a.ShareAllowed(nodes) {
-		allowed[d] = true
-	}
+	// shares of own folders run in the folder itself (PlanOwnRepos), here only accepted ones
 	out := map[string]reconcile.Share{}
-	p := a.Prefs.Get()
-	for _, src := range p.Sources {
-		if len(src.Share) > 0 && !src.IsRealtime() { // real-time: in the own folder
-			ftype := "sendonly"
-			if writableDir(src.Path) {
-				ftype = "sendreceive"
-			}
-			devs := []string{}
-			for _, d := range src.Share {
-				if allowed[d] {
-					devs = append(devs, d)
-				}
-			}
-			sort.Strings(devs)
-			out[src.ShareID] = reconcile.Share{Path: src.Path, Label: filepath.Base(src.Path),
-				Type: ftype, Devices: devs}
-		}
-	}
-	for _, x := range p.Received {
+	for _, x := range a.Prefs.Get().Received {
 		out[x.ID] = reconcile.Share{Path: x.Path, Label: x.Label, Type: "sendreceive",
 			Devices: a.ShareOfferers(nodes, x.ID)}
 	}
@@ -163,11 +140,6 @@ func (a *Agent) ShareOffers(nodes model.Nodes) []ShareOffer {
 	have := map[string]bool{}
 	for _, x := range p.Received {
 		have[x.ID] = true
-	}
-	for _, src := range p.Sources {
-		if src.ShareID != "" {
-			have[src.ShareID] = true
-		}
 	}
 	for fid := range a.OwnRepos() {
 		have[fid] = true

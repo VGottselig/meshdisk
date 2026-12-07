@@ -272,18 +272,6 @@ func TestRetiredCountsAsGone(t *testing.T) {
 	}
 }
 
-func TestAdoptionMovesOwnership(t *testing.T) {
-	ns := recoveryNodes()
-	f := FID("vpc", "docs")
-	nw := ns["ID-VPC2"]
-	nw.Repos = map[string]model.Repo{f: {SizeGB: 10, Copies: 2, AdoptedFrom: "ID-VPC"}}
-	ns["ID-VPC2"] = nw
-	p := Compute(ns, G, Now)
-	if p.Owners[f] != "ID-VPC2" || contains(p.Targets[f], "ID-VPC") {
-		t.Fatal(p)
-	}
-}
-
 func TestExcludedGetsNothingAndGivesNothing(t *testing.T) {
 	ns := Nodes(N("a"), N("b"), N("c"), N("d"))
 	p := Compute(ns, G, Now)

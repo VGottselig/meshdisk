@@ -4,157 +4,242 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MeshDisk</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-  :root {
-    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
-    --accent: #2f6fdb; --ok: #1f9d55; --warn: #c27c0e; --bad: #c8382e; --chip: #eef1f6;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #14171d; --card: #1c2028; --text: #e6e9ef; --muted: #9098a9; --line: #2c323d;
-            --accent: #6b9cf0; --ok: #3fbf74; --warn: #e0a23a; --bad: #ec6a5f; --chip: #262b35; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-         background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 24px 8px;
-           max-width: 1080px; margin: 0 auto; }
-  header h1 { font-size: 20px; margin: 0; }
-  header .sub { color: var(--muted); font-size: 13px; }
-  header .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-  main { max-width: 1080px; margin: 0 auto; padding: 8px 24px 40px;
-         display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
-  .card.wide { grid-column: 1 / -1; }
-  h2 { font-size: 15px; margin: 0 0 12px; }
-  h3 { font-size: 14px; margin: 0; }
+  /* fonts ship with MeshDisk (SIL Open Font License) – no requests to third parties */
+  @font-face { font-family: Inter; font-style: normal; font-weight: 400 600; font-display: swap;
+               src: url(fonts/inter-latin.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500 700; font-display: swap;
+               src: url(fonts/spacegrotesk-latin.woff2) format("woff2"); }
+  :root { color-scheme: light dark;
+    --bg: light-dark(#F4F5F7, #0F1217); --card: light-dark(#FFFFFF, #181C23); --text: light-dark(#14181F, #E8EAED);
+    --muted: light-dark(#5B6472, #9AA3B2); --line: light-dark(#E3E6EA, #2A303A); --chip: light-dark(#F1F2F4, #232832);
+    --accent: light-dark(#0775B4, #38BDF8); --accfill: light-dark(#0775B4, #0882C8); --accbg: light-dark(#E3F2FA, #0E2A3B);
+    --acc-ink: light-dark(#075E91, #7DD3FC);
+    --ok: light-dark(#15803D, #4ADE80); --warn: light-dark(#9A3412, #FDBA74); --warnbg: light-dark(#FDEEE6, #3A2212);
+    --bad: light-dark(#B42318, #F97066); --badbg: light-dark(#FDECEA, #3A1714);
+    --side: #14181F; --side2: #263040; --stor: #8B6FD6; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
+  h1, h2, h3, .num, .brand { font-family: "Space Grotesk", Inter, system-ui, sans-serif; }
+  h1 { font-size: clamp(26px, 3.4vw, 34px); line-height: 1.1; margin: 0; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 0 0 14px; }
+  h3 { font-size: 16px; margin: 0; }
+  a { color: var(--accent); }
+  .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
-  .big { font-size: 28px; font-weight: 600; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1; }
+  code { font: 13px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+
+  /* ---- layout: sidebar + content ---- */
+  .app { display: flex; min-height: 100vh; }
+  nav.side { width: 240px; flex: none; background: var(--side); color: #C9CED6; padding: 24px 16px; display: flex;
+             flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 20px; margin: 0 6px 22px; }
+  .side a { display: flex; align-items: center; gap: 12px; color: #C9CED6; text-decoration: none; padding: 11px 12px;
+            border-radius: 9px; min-height: 44px; position: relative; }
+  .side a:hover { background: #1E2530; color: #fff; }
+  .side a.active { background: var(--side2); color: #fff; font-weight: 600; }
+  .side a .badge { margin-left: auto; background: #C2410C; color: #fff; border-radius: 99px; font-size: 12px; padding: 0 7px; font-weight: 600; }
+  .dev { margin-top: auto; font-size: 13px; color: #AEB5C0; padding: 12px; border-top: 1px solid #263040; }
+  .dev b { color: #fff; }
+  .dev .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #8A93A3; margin-right: 6px; }
+  .lang { display: flex; gap: 4px; margin-top: 10px; }
+  .lang button { background: #1E2530; border: 1px solid #2F3846; color: #C9CED6; border-radius: 6px; padding: 2px 9px; min-height: 0; font-weight: 500; }
+  .lang button.active { background: var(--accfill); border-color: var(--accfill); color: #fff; }
+  main { flex: 1; padding: 30px clamp(16px, 3.5vw, 44px) 90px; max-width: 1240px; }
+  .view { display: flex; flex-direction: column; gap: 20px; }
+  .view.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start; }
+  .view.cards > .wide, .view.cards > .head, .view.cards > .banner, .view.cards > .savebar { grid-column: 1 / -1; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 4px; }
+  .eyebrow { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
+  main.wizard { max-width: 860px; margin: 0 auto; }
+  main.wizard .head { display: none; }
+  body.wizard nav.side { display: none; }
+
+  /* ---- building blocks ---- */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .grid { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .kpi .l { font-size: 13px; color: var(--muted); }
+  .kpi .num { font-size: 26px; font-weight: 600; margin-top: 4px; white-space: nowrap; }
+  .kpi .s { font-size: 13px; color: var(--muted); }
+  .hero { padding: 26px 28px; }
+  .state { display: flex; gap: 16px; align-items: center; }
+  .state .ic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accbg); color: var(--accent); }
+  .state.warn .ic { background: var(--warnbg); color: var(--warn); }
+  .state h2 { margin: 0; font-size: 22px; }
+  .state p { margin: 6px 0 0; color: var(--muted); }
+  .att { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--warnbg); color: var(--warn); margin-top: 16px; }
+  .att ul { margin: 0; padding-left: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 99px; background: var(--chip);
+          color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+  .chip.ok { background: var(--accbg); color: var(--acc-ink); }
+  .chip.warn { background: var(--warnbg); color: var(--warn); }
+  .chip.bad { background: var(--badbg); color: var(--bad); }
+  .chip.me { background: var(--accfill); color: #fff; font-weight: 600; }
+  .folder { display: flex; flex-direction: column; gap: 12px; }
+  .folder .top { display: flex; gap: 12px; align-items: flex-start; }
+  .fi { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; background: var(--chip); color: var(--accent); flex: none; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .ring { width: 46px; height: 46px; flex: none; margin-left: auto; }
+  .avs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .av { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-weight: 600;
+        font-size: 13px; position: relative; flex: none; font-family: "Space Grotesk", Inter, sans-serif; }
+  .av.lg { width: 46px; height: 46px; font-size: 17px; }
+  .av .dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--card); background: #22A06B; }
+  .av .dot.off { background: #8A93A3; }
+  .av.miss { background: transparent; border: 2px dashed var(--line); color: var(--muted); }
+  .bar { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+  .bar > i, .bar > div { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .bar.ok > i, .bar.ok > div { background: var(--ok); }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
-  .grow { flex: 1; min-width: 0; }
-  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 4px; }
-  .bar > div { height: 100%; background: var(--accent); }
-  .bar.ok > div { background: var(--ok); }
-  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--chip);
-          font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .chip.me { background: var(--accent); color: #fff; font-weight: 600; }
-  tr.me-row td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  td.bars { min-width: 220px; }
-  .sbar { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
-  .sbar .track { height: 8px; border-radius: 4px; background: var(--chip); border: 1px solid var(--line);
-                box-sizing: border-box; overflow: hidden; }
-  .sbar .area { flex: 0 0 120px; }
-  .sbar .track.stor { background: #8b6fd6; border-color: #8b6fd6; }
+  .member { display: flex; flex-direction: column; gap: 12px; position: relative; }
+  .member .top { display: flex; gap: 12px; align-items: center; }
+  .member.me { border-color: var(--accent); }
+  .member .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .acct { border: 1px dashed var(--line); border-radius: 14px; padding: 10px; display: grid; gap: 10px; align-content: start; }
+  .acct > .lbl { font-size: 12.5px; color: var(--muted); padding: 0 6px; }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .sw.prov { background: var(--accent); } .sw.stor { background: var(--stor); }
+  .sbar { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sbar .area { flex: 1 1 120px; }
+  .sbar .track { height: 8px; border-radius: 99px; background: var(--chip); border: 1px solid var(--line); overflow: hidden; }
+  .sbar .track.stor { background: var(--stor); border-color: var(--stor); }
   .sbar .fill { height: 100%; background: var(--accent); }
   .sbar .fill.over { background: var(--bad); }
-  .sbar .lbl { font-size: 12px; white-space: nowrap; }
-  .legend { font-weight: normal; font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
-  .sw { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: middle; }
-  .sw.prov { background: var(--accent); } .sw.stor { background: #8b6fd6; }
-  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
-  .banner { grid-column: 1 / -1; border-radius: 10px; padding: 12px 16px; border: 1px solid; }
-  .banner.warn { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
-  .banner.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--card)); }
-  .banner.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--card)); }
-  .banner ul { margin: 4px 0 0; padding-left: 18px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; }
-  td { padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
-  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
-  input, select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
-          background: var(--bg); color: var(--text); font: inherit; }
-  input.full { width: 100%; margin-bottom: 8px; }
-  input.num { width: 90px; }
-  input[type=radio], input[type=checkbox] { width: auto; margin: 0; }
-  input[type=range] { padding: 0; }
-  textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
-             background: var(--bg); color: var(--text); font: 13px ui-monospace, Consolas, monospace; }
-  button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
-           background: var(--accent); color: #fff; font: inherit; cursor: pointer; white-space: nowrap; }
+  .sbar .lbl { font-size: 12.5px; white-space: nowrap; }
+
+  /* ---- controls ---- */
+  button { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+           padding: 0 16px; border-radius: 9px; border: 1px solid var(--accfill); background: var(--accfill); color: #fff;
+           font-weight: 600; cursor: pointer; white-space: nowrap; }
   button:disabled { opacity: .5; cursor: default; }
-  button.ghost { background: transparent; color: var(--accent); }
-  button.small { padding: 2px 9px; font-size: 13px; }
-  button.danger { border-color: var(--bad); background: transparent; color: var(--bad); }
-  .nav { margin-left: auto; display: flex; gap: 6px; }
-  .lang { display: flex; gap: 0; margin-left: 10px; }
-  .lang button { padding: 2px 8px; border-radius: 0; }
-  .lang button:first-child { border-radius: 6px 0 0 6px; }
-  .lang button:last-child { border-radius: 0 6px 6px 0; }
-  .lang button.active { background: var(--accent); color: #fff; }
-  .nav button { padding: 4px 12px; background: transparent; color: var(--accent); }
-  .nav button.active { background: var(--accent); color: #fff; }
-  /* tabs, not buttons: underline instead of fill */
-  .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line, #ddd); }
-  .tabs button { padding: 6px 12px; border: none; border-bottom: 2px solid transparent;
-                 border-radius: 0; margin-bottom: -1px; color: var(--muted, #666); }
-  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600;
-                        cursor: default; }
-  .hidden { display: none !important; }
+  button.ghost { background: var(--card); border-color: var(--line); color: var(--text); }
+  button.small { min-height: 32px; padding: 0 11px; font-size: 13.5px; }
+  button.danger { background: var(--card); border-color: var(--line); color: var(--bad); }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+  input, select, textarea { font: inherit; color: var(--text); padding: 0 12px; min-height: 40px; border: 1px solid var(--line);
+           border-radius: 9px; background: var(--bg); }
+  textarea { padding: 8px 12px; width: 100%; }
+  input.full { width: 100%; margin-bottom: 8px; }
+  input.num { width: 96px; }
+  input[type=radio], input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+  input[type=range] { padding: 0; min-height: 0; accent-color: var(--accent); }
+  .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted);
+                 margin-bottom: -1px; min-height: 38px; font-weight: 500; }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; cursor: default; }
   details summary { cursor: pointer; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 8px 6px; }
+  td { padding: 10px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .banner { border-radius: 12px; padding: 14px 18px; border: 1px solid; background: var(--card); }
+  .banner.warn { border-color: var(--warn); background: var(--warnbg); }
+  .banner.bad { border-color: var(--bad); background: var(--badbg); }
+  .banner.ok { border-color: var(--accent); background: var(--accbg); }
+  .banner ul { margin: 4px 0 0; padding-left: 18px; }
+  .note { padding: 10px 12px; border-radius: 9px; background: var(--chip); font-size: 13px; margin-top: 10px; }
   .msg { font-size: 13px; min-height: 1em; }
   .events div { font-size: 12.5px; padding: 3px 0; border-top: 1px solid var(--line); }
   .opt { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
-  .browser { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-top: 4px; }
-  .dir { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 14px; }
+  .browser { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 4px; }
+  .dir { padding: 6px 8px; cursor: pointer; border-radius: 6px; font-size: 14px; }
   .dir:hover { background: var(--chip); }
-  .disk { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; display: flex; margin: 6px 0 2px; }
+  .disk { height: 8px; background: var(--chip); border-radius: 99px; overflow: hidden; display: flex; margin: 6px 0 2px; }
   .disk .u { background: var(--muted); opacity: .45; } .disk .h { background: var(--accent); }
-  .quota { margin: 12px 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--chip); font-size: 14px; }
-  .savebar { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .quota { margin: 12px 0 8px; padding: 10px 12px; border-radius: 9px; background: var(--chip); font-size: 14px; }
+  .savebar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
   .savebar .msg { margin-right: auto; }
-  #settingsBar { position: sticky; bottom: 0; z-index: 5; background: var(--card); border: 1px solid var(--line);
-                 border-radius: 10px; padding: 10px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,.08); }
+  #settingsBar { position: sticky; bottom: 12px; z-index: 5; background: var(--card); border: 1px solid var(--line);
+                 border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.10); }
   #settingsBar.dirty { border-color: var(--warn); }
-  #askSave { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--card); color: var(--text); }
-  #askSave::backdrop { background: rgba(0,0,0,.35); }
-  #askSave .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-  .folder { border-top: 1px solid var(--line); padding: 10px 0; }
-  .folder:first-child { border-top: 0; padding-top: 0; }
-  .reps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 14px; margin-top: 6px; }
-  .crumbs a { cursor: pointer; color: var(--accent); }
-  .file td:first-child { word-break: break-all; }
-  main.wizard { max-width: 820px; }
-  main.wizard > .card, main.wizard > .savebar { grid-column: 1 / -1; }
-  .steps { display: flex; gap: 4px; margin: 10px 0 2px; }
-  .steps div { flex: 1; height: 4px; border-radius: 2px; background: var(--chip); }
-  .steps div.done { background: var(--accent); }
-  .key { font: 600 20px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .04em; padding: 12px 14px;
-         border: 1px dashed var(--accent); border-radius: 8px; word-break: break-all; margin: 10px 0; }
-  .lead { font-size: 15px; margin: 0 0 10px; }
-  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line);
-            border-radius: 8px; margin: 8px 0; cursor: pointer; }
-  .choice input { margin-top: 4px; }
-  .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
-  .note { padding: 8px 10px; border-radius: 6px; background: var(--chip); font-size: 13px; margin-top: 10px; }
+  dialog { border: 0; border-radius: 16px; padding: 24px; background: var(--card); color: var(--text); max-width: 92vw; }
+  dialog::backdrop { background: rgba(10,12,16,.5); }
+  dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  #pickDlg { width: min(560px, 92vw); }
+  #pickDirs { max-height: 300px; overflow-y: auto; }
+  .crumbs a { cursor: pointer; }
+  .wzsteps { display: flex; gap: 4px; margin: 10px 0 2px; }
+  .wzsteps div { flex: 1; height: 5px; border-radius: 99px; background: var(--chip); }
+  .wzsteps div.done { background: var(--accent); }
+  .key { font: 600 19px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .04em; padding: 12px 14px;
+         background: var(--chip); border-radius: 9px; word-break: break-all; margin: 10px 0; }
+  .lead { font-size: 16px; margin: 0 0 10px; }
+  .choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line);
+            border-radius: 10px; margin: 8px 0; cursor: pointer; }
+  .choice input { margin-top: 3px; }
+  .choice:has(input:checked) { border-color: var(--accent); background: var(--accbg); }
+  .mesh { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+  .mesh > svg { width: 100%; max-height: 540px; }
+  .mesh g[data-node] { cursor: pointer; }
+  @media (max-width: 860px) { .mesh { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    nav.side { position: fixed; inset: auto 0 0 0; height: auto; width: auto; flex-direction: row; padding: 6px; gap: 2px;
+               z-index: 8; justify-content: space-around; }
+    .brand, .dev { display: none; }
+    .side a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 4px; flex: 1; text-align: center; min-height: 0; }
+    .side a .badge { position: absolute; margin: 0 0 0 22px; }
+    main { padding-bottom: 110px; }
+    .view.cards { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <span class="dot" id="dot"></span>
-  <h1>MeshDisk</h1>
-  <span class="sub" id="sub">connecting …</span>
-  <nav class="nav">
-    <button class="active" data-view="overview">Overview</button>
-    <button data-view="restore">Restore</button>
-    <button data-view="settings">Settings</button>
-  </nav>
-  <div class="lang" title="Language / Sprache">
-    <button class="ghost small" data-lang="en">EN</button><button class="ghost small" data-lang="de">DE</button>
+<div class="app">
+<nav class="side" id="side" aria-label="Main menu">
+  <div class="brand"><img src="favicon.svg" alt="" width="30" height="30">MeshDisk</div>
+  <a href="#overview" data-view="overview"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span><span class="badge hidden" id="warnBadge"></span></a>
+  <a href="#folders" data-view="folders"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Folders</span></a>
+  <a href="#restore" data-view="restore"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Restore</span></a>
+  <a href="#group" data-view="group"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg><span>Group</span></a>
+  <a href="#storage" data-view="storage"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span>Storage</span></a>
+  <a href="#settings" data-view="settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11h.1a2 2 0 1 1 0 4z"/></svg><span>Settings</span></a>
+  <div class="dev">
+    <div><span class="dot" id="dot"></span><b id="sideName">MeshDisk</b></div>
+    <div id="sub">connecting …</div>
+    <div class="small" id="sideVersion"></div>
+    <div class="lang" title="Language / Sprache">
+      <button data-lang="en">EN</button><button data-lang="de">DE</button>
+    </div>
   </div>
-</header>
+</nav>
+<main id="main">
+<div class="banner ok hidden" id="liveBanner" style="margin-bottom:20px">
+  <strong>Live demo – join with your own device.</strong>
+  Create an invite code under <a href="#group" data-go="group" data-anchor="membersCard">Group → Members</a>, then
+  <a href="https://meshdisk.com/#install">install MeshDisk</a> on your device and paste the code in its setup wizard.
+  The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night –
+  don't back up anything important or private.
+</div>
+<div class="banner ok hidden" id="demoBanner" style="margin-bottom:20px">
+  <strong>Demo – read-only.</strong> This is a sample group with made-up data; nothing can be changed here.
+  <a href="https://meshdisk.com">Install MeshDisk</a> to back up with your own family and friends.
+</div>
 
 <!-- ============================ Overview ============================ -->
-<main id="view-overview">
+<div class="view" id="view-overview">
+  <div class="head">
+    <div><p class="eyebrow" id="ovEyebrow"></p><h1 id="ovTitle">MeshDisk</h1></div>
+    <button class="ghost" data-go="group" data-invite="1">Invite someone</button>
+  </div>
   <div class="banner warn hidden" id="pwBanner">
     <strong>Save your recovery key.</strong>
     Without it your data cannot be restored from the other hosts. Save it in your password manager.
-    <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap">
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
       <button class="ghost" id="pwShow">Show key</button>
       <button id="pwConfirm">Saved in my password manager</button>
     </div>
     <div id="pwValue" class="hidden small" style="margin-top:8px"></div>
   </div>
+  <div class="banner warn hidden" id="switchBanner"><strong>Leaving the group</strong>
+    <p style="margin:6px 0 0" id="switchText"></p></div>
   <div class="banner bad hidden" id="removedBanner"><strong>This device is no longer in the group</strong>
     <p style="margin:6px 0 0" id="removedText"></p></div>
   <div class="banner bad hidden" id="cloneBanner">
@@ -163,7 +248,7 @@
     <code>config</code> folder was copied. To keep things consistent, syncing and backups are paused here. Check which container is the right one:</p>
     <ul style="margin:0 0 10px">
       <li><strong>The right device:</strong> Shut down the other container (or reset it there as the copy) and keep this one running.</li>
-      <li><strong>The copy:</strong> Continues as a separate device of your account – with a new device ID, a new name, no folders and 0 GB until you configure it. Nothing is deleted; the previous contents of <code>config</code> moves to <code>config/kopie-…</code>.</li>
+      <li><strong>The copy:</strong> Continues as a separate device of your account – with a new device ID, a new name, no folders and 0 GB until you configure it. Nothing is deleted; the previous contents of <code>config</code> moves to <code>config/copy-…</code>.</li>
     </ul>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
       <button id="cloneKeep">This is the right device</button>
@@ -171,139 +256,56 @@
     </div>
     <div id="cloneMsg" class="small" style="margin-top:6px"></div>
   </div>
-  <div class="banner warn hidden" id="warnBanner"><strong>Notices</strong><ul id="warnList"></ul></div>
-  <div class="banner ok hidden" id="okBanner">All good: every folder is fully stored with the others.</div>
-
-  <section class="card wide">
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
-      <h2 style="margin:0">My backup</h2>
+  <section class="card hero" id="hero"></section>
+  <section class="grid g4" id="kpis"></section>
+  <section class="card">
+    <div class="head" style="margin-bottom:14px"><h2 style="margin:0">My folders</h2>
       <span class="muted small grow" id="backupPlan"></span>
-      <span class="msg" id="backupMsg"></span>
-      <button id="backupNow">Back up now</button>
-    </div>
-    <div id="folders"></div>
+      <button class="ghost small" data-go="folders">Show all</button></div>
+    <div class="grid g3" id="ovFolders"></div>
   </section>
+</div>
 
-  <section class="card wide hidden" id="recvCard">
+<!-- ============================ Folders ============================= -->
+<div class="view hidden" id="view-folders">
+  <div class="head">
+    <div><p class="eyebrow" id="fdEyebrow"></p><h1>My folders</h1></div>
+    <button data-go="settings" data-anchor="secSources">Add or change folders</button>
+  </div>
+  <div class="grid g3" id="folders"></div>
+  <section class="card hidden" id="recvCard">
     <h2>Shares from your other devices</h2>
     <div id="shareOffers"></div>
     <div id="recvList"></div>
   </section>
-
-  <section class="card">
-    <h2>I store for others</h2>
-    <div class="big" id="holdSize">–</div>
-    <div class="muted small" id="holdInfo"></div>
-    <div style="margin-top:12px" id="holding"></div>
-  </section>
-
-  <section class="card">
-    <h2>This device</h2>
-    <div class="small muted">Name</div><div id="myName">–</div>
-    <div class="small muted" id="myVersion" style="margin-top:2px"></div>
-    <div id="myAcctBox" class="hidden"><div class="small muted" style="margin-top:8px">Other devices of your account</div><div id="myAcct"></div></div>
-    <div class="small muted" style="margin-top:8px">Device ID (pass on to get invited)</div>
-    <div style="display:flex; gap:8px; align-items:center">
-      <code id="myId" class="grow">–</code>
-      <button class="ghost small" id="copyId">Copy</button>
-    </div>
-    <div class="small muted" style="margin-top:8px" id="bwInfo"></div>
-    <details style="margin-top:14px">
-      <summary>Advanced</summary>
-      <div class="small" style="margin-top:8px" id="stLink"></div>
-      <div style="margin-top:10px"><button class="danger" id="leaveBtn">Leave group</button>
-        <button class="danger hidden" id="removeSelfBtn">Remove from the group for good</button></div>
-      <div class="small muted" id="leaveInfo" style="margin-top:6px"></div>
-      <div class="events" style="margin-top:12px" id="events"></div>
-    </details>
-  </section>
-
-  <section class="card wide">
-    <h2>Group <span class="muted small" id="groupInfo"></span></h2>
-    <table>
-      <thead><tr><th>Member</th><th>State</th><th>Last seen</th><th>Storage <span class="legend"><i class="sw prov"></i>provides (used) <i class="sw stor"></i>backs up at others</span></th><th>Holds copies of</th><th></th></tr></thead>
-      <tbody id="nodes"></tbody>
-    </table>
-    <div class="muted small" id="pending" style="margin-top:8px"></div>
-    <div class="muted small" id="hiddenNodes" style="margin-top:4px"></div>
-    <div class="small" id="memberMsg" style="margin-top:4px"></div>
-  </section>
-
-  <section class="card">
-    <h2>Members</h2>
-    <div class="tabs">
-      <button class="ghost active" data-tab="invite">Invite someone</button>
-      <button class="ghost" data-tab="join">Join a group</button>
-    </div>
-    <div id="tab-invite">
-      <div class="small muted">Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.</div>
-      <input class="full" id="codeName" placeholder="Name of the new member (optional, e.g. bernd)">
-      <button id="codeBtn">Create invite code</button> <span class="msg" id="codeMsg"></span>
-      <div id="codeBox" class="hidden">
-        <div style="display:flex; gap:8px; align-items:center; margin-top:8px">
-          <code class="grow" id="codeVal" style="word-break:break-all"></code>
-          <button class="ghost small" id="codeCopy">Copy</button>
-        </div>
-      </div>
-      <details style="margin-top:12px">
-        <summary class="small">Or invite with the new member's device ID</summary>
-        <input class="full" id="invId" placeholder="Device ID (XXXXXXX-XXXXXXX-…)">
-        <input class="full" id="invName" placeholder="Name, e.g. bernd">
-        <input class="full" id="invAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
-        <button id="invBtn">Invite</button> <span class="msg" id="invMsg"></span>
-      </details>
-    </div>
-    <div id="tab-join" class="hidden">
-      <div class="small muted">Paste a member's invite code – you will be admitted automatically. Without a code, the member's device ID also works; then the member must also invite you with your device ID.</div>
-      <input class="full" id="joinId" placeholder="Invite code (meshdisk:…) or a member's device ID">
-      <input class="full" id="joinAddr" placeholder="Address (optional)">
-      <button id="joinBtn">Join</button> <span class="msg" id="joinMsg"></span>
-    </div>
-  </section>
-</main>
+  <p class="small muted">Every change goes to the others encrypted right away. They keep deleted and overwritten versions for the trash period – no extra space needed on your side.</p>
+</div>
 
 <!-- ============================= Restore ============================= -->
-<main id="view-restore" class="hidden">
-  <section class="card wide hidden" id="recCard">
+<div class="view hidden" id="view-restore">
+  <div class="head">
+    <div><p class="eyebrow">Nothing is overwritten – a new folder <code>restored-…</code> is always created at the target</p><h1>Restore</h1></div>
+  </div>
+  <section class="card hidden" id="recCard">
     <h2>Backups of your other devices</h2>
-    <div class="small muted">After a total loss, fetch your old device's backups from the other members here. They are decrypted with your recovery key. Then you can restore files and continue the backup on this device – almost nothing needs to be uploaded again.</div>
+    <div class="small muted">After a total loss, fetch your old device's backups from the other members here. They are decrypted with your recovery key and land as normal files in a new folder <code>restored-…</code> in a folder you choose. Then select the folders again under <em>Settings → What to back up</em>.</div>
     <table style="margin-top:8px">
-      <thead><tr><th>Backup</th><th>Size</th><th>Snapshot</th><th></th></tr></thead>
+      <thead><tr><th>Backup</th><th>Size</th><th>Status</th><th></th></tr></thead>
       <tbody id="recList"></tbody>
     </table>
     <div class="note hidden" id="recMsg"></div>
   </section>
-
-  <section class="card wide">
-    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
-      <h2 style="margin:0">Restore</h2>
+  <section class="card">
+    <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+      <h2 style="margin:0">Files and versions</h2>
       <select id="rsFolder"></select>
-      <div class="tabs" style="margin:0" id="rsTabs">
-        <button class="ghost active" data-rtab="browse">Browse</button>
-        <button class="ghost" data-rtab="trash">Trash</button>
-      </div>
     </div>
-    <div class="small muted" style="margin-top:6px">Restored files land in a new folder under
-      <code id="rsTarget">/restore</code> – nothing is overwritten.</div>
-
-    <div id="rtab-browse" style="margin-top:14px">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <span class="small muted">Snapshot from</span>
-        <select id="rsSnap"></select>
-        <span class="crumbs small grow" id="rsCrumbs"></span>
-        <button class="ghost small" id="rsRestoreDir">Restore this folder</button>
-      </div>
-      <table style="margin-top:8px">
-        <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th></th></tr></thead>
-        <tbody id="rsList"></tbody>
-      </table>
-    </div>
-
-    <div id="rtab-rt" class="hidden" style="margin-top:14px">
-      <div class="small muted">Folders in <strong>Real-time</strong>: The members holding your copy keep deleted and overwritten versions. You see them here – decrypted only on this device. Restoring works as long as one of those members is reachable.</div>
-      <div style="display:flex; gap:10px; align-items:center; margin-top:8px; flex-wrap:wrap">
-        <input id="rtFilter" placeholder="Search file" style="width:220px">
-        <label class="small"><input type="checkbox" id="rtDeleted"> deleted only</label>
+    <div class="small muted" style="margin-top:8px">The members holding your copy keep deleted and overwritten versions for the trash period. You see them here – decrypted only on this device. Restoring works as long as one of those members is reachable.
+      You choose where to: the file lands in a new folder <code>restored-…</code> there – nothing is overwritten.</div>
+    <div style="margin-top:14px">
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+        <input id="rtFilter" type="search" placeholder="Search file" style="width:240px">
+        <label class="small opt"><input type="checkbox" id="rtDeleted"> deleted only</label>
         <button class="ghost small" id="rtReload">Reload</button>
       </div>
       <table style="margin-top:8px">
@@ -312,37 +314,134 @@
       </table>
       <div id="rtReqs" style="margin-top:10px"></div>
     </div>
-
-    <div id="rtab-trash" class="hidden" style="margin-top:14px">
-      <div class="small muted">Files that exist in older snapshots but are missing from the latest one.</div>
-      <table style="margin-top:8px">
-        <thead><tr><th>File</th><th>Last backed up</th><th></th></tr></thead>
-        <tbody id="trashList"></tbody>
-      </table>
-    </div>
-    <div class="note hidden" id="rsMsg"></div>
   </section>
+</div>
 
-  <section class="card wide hidden" id="versionsCard">
-    <div style="display:flex; align-items:center; gap:8px">
-      <h2 style="margin:0" class="grow">Versions of <code id="verPath"></code></h2>
-      <button class="ghost small" id="verClose">Close</button>
+<!-- ============================== Group ============================== -->
+<div class="view hidden" id="view-group">
+  <div class="head">
+    <div><p class="eyebrow" id="groupInfo"></p><h1>Group</h1></div>
+    <button data-scroll="membersCard">Invite someone</button>
+  </div>
+  <section class="card mesh" id="meshCard"></section>
+  <div class="grid g3" id="nodes"></div>
+  <div class="small muted" id="pending"></div>
+  <div class="small muted" id="hiddenNodes"></div>
+  <div class="small" id="memberMsg"></div>
+  <section class="card" id="membersCard">
+    <h2>Members</h2>
+    <div class="tabs">
+      <button class="active" data-tab="invite">Invite someone</button>
+      <button data-tab="join" id="tabJoin">Join a group</button>
+      <button data-tab="leave" id="tabLeave">Leave group</button>
     </div>
-    <table style="margin-top:8px">
-      <thead><tr><th>Snapshot</th><th>Size</th><th>File changed</th><th></th></tr></thead>
-      <tbody id="verList"></tbody>
-    </table>
+    <div id="tab-invite">
+      <div class="small muted">Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.</div>
+      <div id="codeGroupBox" class="hidden" style="margin-top:10px">
+        <div class="small"><strong>You are in no group yet.</strong> Your first invite code founds one – give it a name the others will see:</div>
+        <input id="codeGroup" maxlength="40" placeholder="Group name, e.g. The Millers" style="margin-top:6px; width:280px">
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px">
+        <input class="grow" id="codeName" placeholder="Name of the new member (optional, e.g. bernd)">
+        <button id="codeBtn">Create invite code</button>
+      </div>
+      <span class="msg" id="codeMsg"></span>
+      <div id="codeBox" class="hidden">
+        <div style="display:flex; gap:8px; align-items:center; margin-top:8px">
+          <code class="grow key" id="codeVal" style="margin:0"></code>
+          <button class="ghost small" id="codeCopy">Copy</button>
+        </div>
+      </div>
+      <details style="margin-top:14px">
+        <summary class="small">Or invite with the new member's device ID</summary>
+        <div style="margin-top:8px">
+          <input class="full" id="invId" placeholder="Device ID (XXXXXXX-XXXXXXX-…)">
+          <input class="full" id="invName" placeholder="Name, e.g. bernd">
+          <input class="full" id="invAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
+          <button id="invBtn">Invite</button> <span class="msg" id="invMsg"></span>
+        </div>
+      </details>
+    </div>
+    <div id="tab-leave" class="hidden">
+      <div class="banner warn">
+        <strong>What leaving means</strong>
+        <ul>
+          <li>Your backups at the others are deleted right away – your folders are not backed up until you join another group.</li>
+          <li>The copies you hold for the others are moved to other members first; that can take a while.</li>
+          <li>Then you remove this device for good, and you can join another group here.</li>
+        </ul>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap"><button class="danger" id="leaveBtn">Leave group</button>
+        <button class="danger hidden" id="removeSelfBtn">Remove from the group for good</button></div>
+      <div class="small muted" id="leaveInfo" style="margin-top:8px"></div>
+    </div>
+    <div id="tab-join" class="hidden">
+      <div class="small muted">Paste a member's invite code – you will be admitted automatically. Without a code, the member's device ID also works; then the member must also invite you with your device ID.</div>
+      <input class="full" id="joinId" placeholder="Invite code (meshdisk:…) or a member's device ID" style="margin-top:10px">
+      <input class="full" id="joinAddr" placeholder="Address (optional)">
+      <button id="joinBtn">Join</button> <span class="msg" id="joinMsg"></span>
+    </div>
   </section>
-</main>
+</div>
+
+<!-- ========================= Storage for others ======================= -->
+<div class="view hidden" id="view-storage">
+  <div class="head">
+    <div><p class="eyebrow">You only see encrypted blocks – no file or folder names</p><h1>Storage for others</h1></div>
+    <button class="ghost" data-go="settings" data-anchor="secStorage">Change storage</button>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); align-items:start">
+    <section class="card" style="display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center">
+      <div id="holdDonut"></div>
+      <div class="num" id="holdSize" style="font-size:24px; font-weight:600">–</div>
+      <div class="small muted" id="holdInfo"></div>
+    </section>
+    <section class="card">
+      <h2>For whom</h2>
+      <div id="holdWho"></div>
+      <details style="margin-top:12px"><summary class="small">Individual backups (technical)</summary>
+        <div id="holding" style="margin-top:8px"></div></details>
+    </section>
+  </div>
+</div>
 
 <!-- ============================ Settings ============================ -->
-<main id="view-settings" class="hidden">
+<div class="view cards hidden" id="view-settings">
+  <div class="head">
+    <div><p class="eyebrow">Applies to this device</p><h1>Settings</h1></div>
+  </div>
+
+  <section class="card">
+    <h2>This device</h2>
+    <div class="small muted">Name</div><div id="myName">–</div>
+    <div class="small muted" id="myVersion" style="margin-top:2px"></div>
+    <div id="myAcctBox" class="hidden"><div class="small muted" style="margin-top:10px">Other devices of your account</div><div id="myAcct"></div></div>
+    <div class="small muted" style="margin-top:10px">Device ID (pass on to get invited)</div>
+    <div style="display:flex; gap:8px; align-items:center">
+      <code id="myId" class="grow">–</code>
+      <button class="ghost small" id="copyId">Copy</button>
+    </div>
+    <div class="small muted" style="margin-top:10px" id="bwInfo"></div>
+    <details style="margin-top:14px">
+      <summary>Advanced</summary>
+      <div class="small" style="margin-top:8px" id="stLink"></div>
+      <div class="events" style="margin-top:12px" id="events"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Recovery key</h2>
+    <div class="small">Without this key your data cannot be restored from the other hosts. It belongs in your password manager.</div>
+    <button class="ghost" id="pwShow2" style="margin-top:8px">Show</button>
+    <div id="pwValues2" class="hidden small" style="margin-top:8px"></div>
+  </section>
+
   <section class="card wide wz-only" id="wzHead">
     <div style="display:flex; align-items:baseline; gap:10px">
       <h2 style="margin:0" class="grow">Setup</h2>
       <span class="small muted" id="wzCount"></span>
     </div>
-    <div class="steps" id="wzSteps"></div>
+    <div class="wzsteps" id="wzSteps"></div>
   </section>
 
   <section class="card wide wz-only" data-step="welcome">
@@ -353,7 +452,6 @@
       <li>your recovery key,</li>
       <li>the group,</li>
       <li>which folders are backed up and how many copies,</li>
-      <li>how often backups run,</li>
       <li>how much storage you provide for the others.</li>
     </ol>
     <div style="margin-top:14px"><strong>What should this device be called in the group?</strong></div>
@@ -370,7 +468,7 @@
           <div class="small muted">In the next step you enter your account's recovery key. Storage and quota of your devices are added up, and your backups never end up on your own devices – they are in the same house, after all.</div></div></label>
       <label class="choice"><input type="radio" name="wzMode" value="restore">
         <div><strong>Replace a lost device</strong> – broken, stolen or reinstalled
-          <div class="small muted">You enter your account's recovery key and then fetch the old device's backups from the other members. You pick the folders from the old backups – they continue on this device without re-uploading everything.</div></div></label>
+          <div class="small muted">You enter your account's recovery key and then fetch the old device's backups from the other members – decrypted, as normal files. Afterwards you select the folders to back up again.</div></div></label>
     </div>
   </section>
 
@@ -438,21 +536,11 @@
     <div class="note hidden" id="wzRestoreState"></div>
   </section>
 
-  <section class="card wide" data-step="sources">
+  <section class="card wide" data-step="sources" id="secSources">
     <h2>What to back up – and how many copies at others?</h2>
-    <details class="small" style="margin-bottom:8px"><summary>Real-time or archive?</summary>
-      <table style="margin-top:6px">
-        <thead><tr><th></th><th>Real-time (default)</th><th>Archive</th></tr></thead>
-        <tbody>
-          <tr><td>How it works</td><td>Every change goes to the others encrypted right away; they keep deleted and overwritten versions</td><td>Fixed snapshots on a schedule as an encrypted archive</td></tr>
-          <tr><td>Extra space on your side</td><td>none</td><td>about the folder size</td></tr>
-          <tr><td>Space at the others</td><td>full size, plus every old version in full</td><td>compressed, duplicates stored once</td></tr>
-          <tr><td>Restore a single file</td><td>yes, as long as a member holding your copy is reachable</td><td>yes, even without a connection</td></tr>
-          <tr><td>Protection against deletion and malware</td><td colspan="2">yes, as long as the retention lasts (trash period)</td></tr>
-          <tr><td>Good for</td><td>Photos, videos, music – large collections that rarely change</td><td>Documents, paperwork – anything that changes often</td></tr>
-        </tbody></table></details>
+    <div class="small muted" style="margin-bottom:8px">Every change goes to the others encrypted right away. They keep deleted and overwritten versions for the trash period – no extra space needed on your side.</div>
     <table>
-      <thead><tr><th>Folder</th><th>Mode <span class="muted" title="Real-time: every change goes to the others encrypted right away, they keep old versions – no extra space on your side.&#10;Archive: fixed snapshots on a schedule, compact – needs extra space on your side.">ⓘ</span></th><th>Copies at others</th><th>Used at others</th><th class="share-col">Share with <span class="muted" title="The folder is also kept as normal files on these devices of yours, synced in both directions">ⓘ</span></th><th></th></tr></thead>
+      <thead><tr><th>Folder</th><th>Copies at others</th><th>Used at others</th><th class="share-col">Share with <span class="muted" title="The folder is also kept as normal files on these devices of yours, synced in both directions">ⓘ</span></th><th></th></tr></thead>
       <tbody id="srcList"></tbody>
     </table>
     <div class="small muted" style="margin-top:12px">Add folder</div>
@@ -466,21 +554,12 @@
       <div id="brDirs"></div>
     </div>
     <div class="small muted" style="margin-top:6px">Only what is added here is backed up – not everything that is mounted. You can choose folders under <code>/sources</code>; mounting a whole disk is fine if you pick individual folders from it.</div>
-    <div class="small muted" style="margin-top:12px">Exclude (one pattern per line)</div>
-    <textarea id="excludes" rows="3"></textarea>
-  </section>
-
-  <section class="card" data-step="schedule">
-    <h2>How often to back up?</h2>
-    <label class="opt"><input type="radio" name="sched" value="daily"> Daily at <input type="time" id="dailyTime"></label>
-    <label class="opt"><input type="radio" name="sched" value="hourly"> Every <input type="number" id="everyHours" min="1" max="24" class="num"> hours</label>
-    <label class="opt"><input type="radio" name="sched" value="manual"> Manually only</label>
     <div class="small muted" style="margin-top:14px">Trash: keep old versions for</div>
     <div><input type="number" id="keepDays" min="1" max="3650" class="num"> days</div>
     <div class="small muted" style="margin-top:4px">Changed and deleted files can be restored for this long.</div>
   </section>
 
-  <section class="card wide" data-step="storage">
+  <section class="card wide" data-step="storage" id="secStorage">
     <h2>Storage for the group</h2>
     <div class="small muted" style="margin-bottom:8px">What you provide for the others determines your quota: your folders × copies must fit into it.</div>
     <table>
@@ -508,7 +587,7 @@
     <div class="small muted">Every backed-up folder gets – if possible – at least one copy on a device that runs around the clock.</div>
   </section>
 
-  <section class="card" data-step="storage">
+  <section class="card wide" data-step="storage">
     <h2>Bandwidth</h2>
     <div class="small muted">Applies to transfers to and from the others. 0 = unlimited.</div>
     <div class="opt">Upload <input type="number" id="bwUp" min="0" step="0.1" class="num"> Mbit/s</div>
@@ -530,17 +609,10 @@
       <button class="ghost small" id="shareMyIdCopy">Copy</button> – afterwards under <em>What to back up</em> check it, save, and accept it there.</div>
   </section>
 
-  <section class="card">
-    <h2>Recovery key</h2>
-    <div class="small">Without this key your data cannot be restored from the other hosts. It belongs in your password manager.</div>
-    <button class="ghost" id="pwShow2" style="margin-top:8px">Show</button>
-    <div id="pwValues2" class="hidden small" style="margin-top:8px"></div>
-  </section>
 
   <section class="card wide wz-only" data-step="done">
     <h2>Summary</h2>
     <div id="wzSummary"></div>
-    <label class="opt" style="margin-top:10px"><input type="checkbox" id="wzBackupNow" checked> Start the first backup right away</label>
   </section>
 
   <div class="savebar wz-only" id="wzNav">
@@ -554,7 +626,10 @@
     <button class="ghost" id="resetBtn">Discard</button>
     <button id="saveBtn">Save</button>
   </div>
+</div>
+
 </main>
+</div>
 
 <dialog id="askSave">
   <div>The settings were changed. Save?</div>
@@ -563,6 +638,24 @@
     <button id="askYes">Yes</button>
   </div>
 </dialog>
+
+<dialog id="pickDlg">
+  <div><strong id="pickTitle">Where to?</strong></div>
+  <div class="small muted" style="margin-top:4px">A new folder <code>restored-…</code> is created in the chosen folder – nothing is overwritten.</div>
+  <div class="browser" style="margin-top:10px">
+    <div class="small" style="display:flex; gap:8px; align-items:center; margin-bottom:6px">
+      <button class="ghost small" id="pickUp" title="one level up">↑</button>
+      <code id="pickPath" class="grow"></code>
+    </div>
+    <div id="pickDirs"></div>
+  </div>
+  <div class="small" id="pickErr" style="color:var(--bad); margin-top:6px"></div>
+  <div class="btns">
+    <button class="ghost" id="pickNo">Cancel</button>
+    <button id="pickYes">Restore here</button>
+  </div>
+</dialog>
+
 
 <script>
 // ------------------------------------------------------------------ Language
@@ -764,84 +857,225 @@ $("shareDevAdd").onclick = async () => {
   } catch (e) { $("shareDevMsg").textContent = e.message; }
 };
 
-// ------------------------------------------------------------------ Overview
+// ------------------------------------------------------------------ Look
+const ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  setup: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+};
+const icon = (k, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+// one colour per account: devices of the same account look alike
+const PALETTE = ["#2563EB", "#0F766E", "#C2410C", "#7C3AED", "#0369A1", "#BE185D", "#4D7C0F", "#B45309", "#0E7490", "#9333EA"];
+function colorOf(name) {
+  const n = (last?.nodes || []).find(x => x.name === name);
+  const key = n ? [n.name, ...n.account_peers].sort()[0] : name;
+  let h = 0;
+  for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+const nodeByName = (name) => (last?.nodes || []).find(x => x.name === name);
+const isOnline = (n) => !!n && n.state === "active" && n.connected;
+function avatar(name, large, withDot) {
+  const n = nodeByName(name);
+  const dot = withDot ? `<i class="dot${isOnline(n) ? "" : " off"}"></i>` : "";
+  return `<span class="av${large ? " lg" : ""}" style="background:${colorOf(name)}" title="${esc(name)}">${esc(name.slice(0, 1).toUpperCase())}${dot}</span>`;
+}
+function ring(have, need) {
+  const r = 19, c = 2 * Math.PI * r, f = need ? Math.min(1, have / need) : 0;
+  const col = have < need ? "var(--warn)" : "var(--accent)";
+  return `<svg class="ring" viewBox="0 0 46 46" role="img" aria-label="${have} / ${need}"><circle cx="23" cy="23" r="${r}" fill="none" stroke="var(--chip)" stroke-width="5"/>
+    <circle cx="23" cy="23" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 23 23)"/>
+    <text x="23" y="27.5" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor" font-family="Space Grotesk,sans-serif">${have}/${need}</text></svg>`;
+}
+const copiesDone = (f) => f.replicas.filter(r => r.target && r.pct >= 100).length;
+
+// folder tile: compact on the overview, with details on "Folders"
+function folderCard(f, full, shareOf, keepDays) {
+  const done = copiesDone(f), miss = Math.max(0, f.copies - f.replicas.filter(r => r.target).length);
+  const reps = f.replicas.map(r => `<span title="${esc(r.name)}${r.pct < 100 ? ` · ${r.pct} %` : ""}${r.target ? "" : " · being replaced"}">${avatar(r.name, false, true)}</span>`).join("");
+  const detail = full ? `<div>${f.replicas.map(r => `<div class="row" style="padding:8px 0">${avatar(r.name, false, true)}
+        <div class="grow"><div class="small">${esc(r.name)}${r.target ? "" : ' <span class="chip">being replaced</span>'}</div>
+        <div class="bar ${r.pct >= 100 ? "ok" : ""}" style="margin-top:4px"><i style="width:${Math.min(100, r.pct)}%"></i></div></div>
+        <span class="small muted">${r.pct >= 100 ? "complete" : r.pct + " %"}</span></div>`).join("") || '<div class="small muted">No targets yet.</div>'}</div>
+      ${shareLine(shareOf[f.path])}` : "";
+  return `<div class="folder${full ? " card" : ""}">
+    <div class="top"><span class="fi">${icon("folder")}</span>
+      <div><h3>${esc(f.label)}</h3><div class="meta"><code>${esc(f.path)}</code></div><div class="meta">${gb(f.size_gb)}</div></div>
+      ${ring(done, f.copies)}</div>
+    <div class="avs"><span>at</span>${reps || '<span class="muted">nobody yet</span>'}${miss ? `<span class="chip warn">${miss} missing</span>` : ""}</div>
+    <div class="meta">Transferred continuously · old versions ${keepDays} days</div>
+    ${detail}</div>`;
+}
+
+// mesh: who backs up at whom. Arrows from the owner to the device that holds the copy.
+let meshSel = null;
+function meshCard(nodes) {
+  if (nodes.length < 2) return `<div><h2>Who backs up at whom</h2><p class="small muted">As soon as others join, you see here who keeps copies for whom.</p></div>`;
+  const W = 560, cx = W / 2, cy = W / 2, R = nodes.length > 6 ? 205 : 180, nr = 27, n = nodes.length;
+  const pos = {};
+  nodes.forEach((m, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; pos[m.name] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+  const edges = [];
+  for (const m of nodes) for (const o of m.holds) if (o !== m.name && pos[o]) edges.push([o, m.name]);
+  if (!meshSel || !pos[meshSel]) meshSel = (nodes.find(x => x.me) || nodes[0]).name;
+  const off = (name) => !isOnline(nodeByName(name)) && !nodeByName(name)?.me;
+  const path = ([a, b]) => {
+    const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const sx = x1 + ux * (nr + 3), sy = y1 + uy * (nr + 3), ex = x2 - ux * (nr + 9), ey = y2 - uy * (nr + 9);
+    const mx = (sx + ex) / 2 - uy * 22, my = (sy + ey) / 2 + ux * 22;   // slight curve: A→B and B→A stay apart
+    return `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  };
+  const kind = (e) => e[0] === meshSel ? "out" : e[1] === meshSel ? "in" : "";
+  const lines = edges.map(e => [e, kind(e)]).sort((a, b) => (a[1] ? 1 : 0) - (b[1] ? 1 : 0)).map(([e, k]) => {
+    const dash = off(e[0]) || off(e[1]);
+    return `<path d="${path(e)}" fill="none" stroke="${k === "out" ? "var(--accent)" : k === "in" ? "#EA580C" : "var(--line)"}" stroke-width="${k ? 2.6 : 1.6}" ${dash ? 'stroke-dasharray="6 5"' : ""} marker-end="url(#m-${k || "n"})"/>`;
+  }).join("");
+  const circles = nodes.map(m => {
+    const [x, y] = pos[m.name], o = off(m.name), on = m.name === meshSel, col = colorOf(m.name);
+    const lx = x + (x - cx) / R * 46, ly = y + (y - cy) / R * 44 + 4;
+    return `<g data-node="${esc(m.name)}" tabindex="0" role="button" aria-label="${esc(m.name)}">
+      ${on ? `<circle cx="${x}" cy="${y}" r="${nr + 6}" fill="none" stroke="${col}" stroke-width="3"/>` : ""}
+      <circle cx="${x}" cy="${y}" r="${nr}" fill="${o ? "var(--chip)" : col}" ${o ? 'stroke="var(--muted)" stroke-dasharray="4 4"' : ""}/>
+      <text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="${o ? "var(--muted)" : "#fff"}" font-family="Space Grotesk,sans-serif">${m.me ? "Me" : esc(m.name.slice(0, 1).toUpperCase())}</text>
+      <text x="${lx}" y="${ly}" text-anchor="middle" font-size="13" font-weight="${on ? 700 : 500}" fill="${o ? "var(--muted)" : "currentColor"}">${esc(m.name)}</text></g>`;
+  }).join("");
+  const mk = (id, c) => `<marker id="m-${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+  const sel = nodeByName(meshSel);
+  const outs = edges.filter(e => e[0] === meshSel).map(e => e[1]), ins = edges.filter(e => e[1] === meshSel).map(e => e[0]);
+  const arrow = (c, dash) => `<svg width="34" height="12" aria-hidden="true"><line x1="0" y1="6" x2="${dash ? 34 : 26}" y2="6" stroke="${c}" stroke-width="${dash ? 2 : 2.6}" ${dash ? 'stroke-dasharray="6 5"' : ""}/>${dash ? "" : `<path d="M24 1l9 5-9 5z" fill="${c}"/>`}</svg>`;
+  return `<svg viewBox="-40 -20 ${W + 80} ${W + 40}" role="img" aria-label="Who backs up at whom"><defs>${mk("out", "var(--accent)")}${mk("in", "#EA580C")}${mk("n", "var(--line)")}</defs>${lines}${circles}</svg>
+    <div><h2 style="margin-bottom:4px">Who backs up at whom</h2><p class="small muted" style="margin-top:0">Click a member to see its connections.</p>
+      <div class="row" style="border:0">${avatar(sel.name, true, true)}<div><h3>${esc(sel.name)}${sel.me ? ' <span class="chip ok">me</span>' : ""}</h3>
+        <div class="small muted">${sel.availability === "irregular" ? "runs occasionally" : "runs around the clock"}</div></div></div>
+      <div class="row">${arrow("var(--accent)")}<div><b>backs up at</b><div class="small muted">${esc(outs.join(", ")) || "nobody"}</div></div></div>
+      <div class="row">${arrow("#EA580C")}<div><b>holds data of</b><div class="small muted">${esc(ins.join(", ")) || "nobody"}</div></div></div>
+      <div class="row">${arrow("var(--muted)", true)}<div class="small muted">dashed: device offline, the copy waits</div></div></div>`;
+}
+
+// member card in the group view
+function memberCard(n, scale) {
+  const [label, cls] = STATE[n.state] || [n.state, ""];
+  const seen = n.me ? "" : `<span> · </span><span>${ago(n.last_seen_s)}</span>`;   // separate texts: translated one by one
+  const act = n.me ? "" : n.own_account
+    ? `<button class="ghost small" data-rmdev="${n.id}" data-name="${esc(n.name)}" title="Remove own device from the group for good">Remove</button>`
+    : `<button class="ghost small" data-excl="${n.id}" data-on="${n.excluded ? "" : "1"}" data-name="${esc(n.name)}" title="Affects this device only">${n.excluded ? "Allow again" : "Exclude for me"}</button>`;
+  const holds = n.holds.filter(h => h !== n.name);
+  return `<div class="card member${n.me ? " me" : ""}">
+    <div class="top">${avatar(n.name, true, true)}<div class="grow"><h3>${esc(n.name)}${n.me ? ' <span class="chip ok">me</span>' : ""}</h3>
+      <div class="small muted">${n.availability === "irregular" ? "runs occasionally" : "runs around the clock"}</div></div></div>
+    <div class="avs"><span class="chip ${cls}">${label}${seen}</span>${!n.connected && n.state === "active" && !n.me ? '<span class="chip warn">not connected</span>' : ""}${n.leaving ? '<span class="chip warn">leaving</span>' : ""}${n.excluded ? '<span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? '<span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</div>
+    ${holds.length ? `<div class="small"><span class="muted">holds copies of</span> ${holds.map(h => h === last.me.name ? `<span class="chip me">${esc(h)}</span>` : esc(h)).join(", ")}</div>` : ""}
+    <div><div class="legend"><span><i class="sw prov"></i>provides (used)</span><span><i class="sw stor"></i>backs up at others</span></div>${storageBars(n, scale)}</div>
+    ${act ? `<div class="acts">${act}</div>` : ""}</div>`;
+}
+
+// donut of the storage I provide, one segment per owner
+function holdDonut(byOwner, offered) {
+  const total = Math.max(offered, byOwner.reduce((a, x) => a + x.gb, 0), 1e-9), r = 68, c = 2 * Math.PI * r;
+  let o = 0;
+  const segs = byOwner.map(x => { const l = Math.max(x.gb > 0 ? 8 : 0, c * x.gb / total), s = `<circle cx="85" cy="85" r="${r}" fill="none" stroke="${colorOf(x.owner)}" stroke-width="16" stroke-dasharray="${Math.max(0, l - 2)} ${c}" stroke-dashoffset="${-o}" transform="rotate(-90 85 85)"/>`; o += l; return s; }).join("");
+  return `<svg width="170" height="170" viewBox="0 0 170 170" role="img"><circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--chip)" stroke-width="16"/>${segs}</svg>`;
+}
+
+// ------------------------------------------------------------------ Status
 function render(s) {
   if (!s.ready) { $("sub").textContent = "starting …"; return; }
-  const me = s.me, p = s.prefs, b = s.backup;
-  $("dot").style.background = s.warnings.length ? "var(--warn)" : "var(--ok)";
-  $("sub").textContent = `${me.name} · group “${s.group.name}” · ${s.nodes.length} member(s) · as of ${new Date(s.updated).toLocaleTimeString()}`;
+  const me = s.me, p = s.prefs;
+  $("dot").style.background = s.warnings.length ? "var(--warn)" : "#22A06B";
+  $("sideName").textContent = me.name;
+  $("sub").textContent = `group “${s.group.name}” · ${s.nodes.length} member(s)`;
+  $("sideVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
 
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
-  if (s.needs_setup && !wz.active && !wz.finished) startWizard();
+  $("demoBanner").classList.toggle("hidden", !s.read_only);
+  $("liveBanner").classList.toggle("hidden", !s.live_demo);
+  if (s.needs_setup && !s.read_only && !s.live_demo && !wz.active && !wz.finished) startWizard();
   if (wz.active) renderWizardLive();
   $("cloneBanner").classList.toggle("hidden", !s.clone);
   const warns = s.warnings.filter(w => !(s.clone && w.startsWith("This device is running twice")));
-  $("warnBanner").classList.toggle("hidden", !warns.length);
-  $("warnList").innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join("");
-  const allOk = s.folders.length && s.folders.every(f => f.replicas.filter(r => r.target && r.pct >= 100).length >= f.copies);
-  $("okBanner").classList.toggle("hidden", !!s.warnings.length || !allOk);
+  $("warnBadge").textContent = warns.length;
+  $("warnBadge").classList.toggle("hidden", !warns.length);
 
-  const plan = p.schedule === "daily" ? `daily at ${p.daily_time}` : p.schedule === "hourly" ? `every ${p.every_hours} h` : "manually only";
-  $("backupPlan").textContent = p.sources.length
-    ? `${plan} · trash ${p.keep_days} days` + (b.next_run ? ` · next ${when(b.next_run)}` : "") : "";
-  const archived = p.sources.filter(x => (x.mode || "realtime") === "archive");
-  $("backupNow").disabled = b.running || !archived.length;
-  $("backupNow").title = archived.length ? "" : "Only archive folders are backed up on a schedule – real-time runs continuously";
-  $("backupNow").textContent = b.running ? "Backing up …" : "Back up now";
+  // overview: state, numbers, folders
+  const accounts = new Set(s.nodes.map(n => [n.name, ...n.account_peers].sort()[0])).size;
+  $("ovEyebrow").textContent = `Group “${s.group.name}” · ${s.nodes.length} device(s) in ${accounts} account(s)`;
+  const allOk = s.folders.length && s.folders.every(f => copiesDone(f) >= f.copies);
+  const noFolders = !s.folders.length;
+  $("ovTitle").textContent = noFolders ? "Not backing up yet" : warns.length || !allOk ? "Almost everything is protected" : "Everything is protected";
+  const missing = s.folders.filter(f => copiesDone(f) < f.copies);
+  const headline = noFolders ? "No folders selected yet"
+    : allOk ? "Every folder is fully stored with the others"
+    : missing.length === 1 ? "1 folder does not have all copies yet" : `${missing.length} folders do not have all copies yet`;
+  const subline = noFolders ? 'Choose what to back up under <a href="#settings" data-go="settings" data-anchor="secSources">Settings</a>.'
+    : allOk ? "Every file is stored with the group as often as you set it."
+    : `Waiting for: ${esc(missing.map(f => f.label).join(", "))}`;
+  const okState = allOk && !warns.length;
+  $("hero").innerHTML = `<div class="state${okState ? "" : " warn"}"><span class="ic">${icon(noFolders ? "setup" : okState ? "check" : "alert", 28, 2.4)}</span>
+      <div><h2>${headline}</h2><p>${subline}</p></div></div>
+    ${warns.length ? `<div class="att">${icon("alert", 18)}<ul id="warnList">${warns.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}`;
+  const held = s.holding.reduce((a, h) => a + h.gb, 0);
+  const need = s.folders.reduce((a, f) => a + f.copies, 0), have = s.folders.reduce((a, f) => a + Math.min(f.copies, copiesDone(f)), 0);
+  $("kpis").innerHTML = `
+    <div class="card kpi"><div class="l">My data</div><div class="num">${gb(me.repo_gb)}</div><div class="s">${s.folders.length} folder(s)</div></div>
+    <div class="card kpi"><div class="l">Copies at others</div><div class="num">${have} of ${need}</div><div class="s">${have >= need ? "complete" : `${need - have} missing`}</div></div>
+    <div class="card kpi"><div class="l">Trash</div><div class="num">${p.keep_days} <span>days</span></div><div class="s">old versions at the others</div></div>
+    <div class="card kpi"><div class="l">I store for others</div><div class="num">${gb(held)}</div>
+      <div class="s">of ${me.offered_gb} GB provided</div><div class="bar" style="margin-top:8px"><i style="width:${me.offered_gb ? Math.min(100, held / me.offered_gb * 100) : 0}%"></i></div></div>`;
+  $("backupPlan").textContent = p.sources.length ? `transferred continuously · trash ${p.keep_days} days` : "";
   const shareOf = Object.fromEntries((s.shares || []).filter(r => r.kind === "source").map(r => [r.path, r]));
-  $("folders").innerHTML = !s.folders.length
-    ? '<div class="muted small">No folders selected yet – choose them under <a href="#" data-go="settings">Settings</a>.</div>'
-    : s.folders.map(f => {
-      const done = f.replicas.filter(r => r.target && r.pct >= 100).length;
-      const bk = f.backup || {};
-      const sum = bk.last_summary;
-      return `<div class="folder">
-        <div style="display:flex; gap:10px; align-items:baseline; flex-wrap:wrap">
-          <h3>${esc(f.label)}</h3><code class="muted">${esc(f.path)}</code>
-          <span class="chip" title="${f.mode === "realtime" ? "every change goes to the others encrypted right away" : "fixed snapshots on a schedule"}">${f.mode === "realtime" ? "Real-time" : "Archive"}</span>
-          <span class="grow"></span>
-          <span class="small">${gb(f.size_gb)}</span>
-          <span class="chip ${done >= f.copies ? "ok" : "warn"}">${done} of ${f.copies} copies</span>
-        </div>
-        <div class="small muted">${f.mode === "realtime" ? `Transferred continuously · old versions kept ${p.keep_days} days at the others</div><div class="hidden">` : ""}Last backup: ${b.running ? "running …" : when(bk.last_ok)}
-          ${sum ? ` · ${sum.files} files, ${sum.new} new, ${sum.changed} changed` : ""}
-          ${bk.last_error ? `<span style="color:var(--bad)"> · Error: ${esc(bk.last_error)}</span>` : ""}</div>
-        <div class="reps">${f.replicas.map(r => `<div class="small">${esc(r.name)}${r.target ? "" : ' <span class="chip">being replaced</span>'}
-          <div class="bar ${r.pct >= 100 ? "ok" : ""}"><div style="width:${Math.min(100, r.pct)}%"></div></div></div>`).join("")
-          || '<span class="small muted">No targets yet.</span>'}</div>
-        ${shareLine(shareOf[f.path])}
-      </div>`; }).join("");
+  const empty = '<div class="small muted">No folders selected yet – choose them under <a href="#settings" data-go="settings" data-anchor="secSources">Settings</a>.</div>';
+  $("ovFolders").innerHTML = noFolders ? empty : s.folders.map(f => folderCard(f, false, shareOf, p.keep_days)).join("");
+
+  // folders
+  $("fdEyebrow").textContent = `${s.folders.length} folder(s) · ${gb(me.repo_gb)} · trash ${p.keep_days} days`;
+  $("folders").innerHTML = noFolders ? empty : s.folders.map(f => folderCard(f, true, shareOf, p.keep_days)).join("");
   renderShares(s);
 
-  const held = s.holding.reduce((a, h) => a + h.gb, 0);
-  $("holdSize").textContent = gb(held);
-  $("holdInfo").textContent = `of ${me.offered_gb} GB provided on ${s.storages.length} storage location(s)` + (me.donate_gb ? `, of which ${me.donate_gb} GB donated` : "");
+  // storage for others
+  $("holdSize").textContent = `${gb(held)} / ${me.offered_gb} GB`;
+  $("holdInfo").textContent = `provided on ${s.storages.length} storage location(s)` + (me.donate_gb ? `, of which ${me.donate_gb} GB donated` : "");
+  const byOwner = [];
+  for (const h of s.holding) {
+    let x = byOwner.find(y => y.owner === h.owner);
+    if (!x) byOwner.push(x = { owner: h.owner, gb: 0, n: 0, errors: 0, busy: false });
+    x.gb += h.gb; x.n++; x.errors += h.pull_errors; x.busy = x.busy || h.state !== "idle";
+  }
+  byOwner.sort((a, b) => b.gb - a.gb);
+  $("holdDonut").innerHTML = holdDonut(byOwner, me.offered_gb);
+  const maxGb = Math.max(1e-9, ...byOwner.map(x => x.gb));
+  $("holdWho").innerHTML = byOwner.length ? byOwner.map(x => `<div class="row">${avatar(x.owner, false, true)}<div class="grow"><b>${esc(x.owner)}</b>
+      <div class="bar" style="margin-top:6px"><i style="width:${x.gb / maxGb * 100}%; background:${colorOf(x.owner)}"></i></div></div>
+      <div style="text-align:right; white-space:nowrap"><b>${gb(x.gb)}</b><div class="small muted">${x.n} backup(s) · ${x.errors ? `${x.errors} errors` : x.busy ? "syncing" : "up to date"}</div></div></div>`).join("")
+    : '<div class="small muted">Currently no copies of other members.</div>';
   $("holding").innerHTML = s.holding.length ? s.holding.map(h => `
     <div class="row"><div class="grow">${esc(h.owner)} <span class="muted small" title="${esc(h.folder)}">Backup ${esc(h.folder.slice(-6))} · encrypted, contents not visible</span></div>
       <div class="small">${gb(h.gb)}</div>
       ${h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : esc(h.state)}</span>`}
     </div>`).join("") : '<div class="muted small">Currently no copies of other members.</div>';
 
-  $("groupInfo").textContent = `· default ${s.group.replicas} copies per folder`;
+  // group
+  $("groupInfo").textContent = `Group “${s.group.name}” · default ${s.group.replicas} copies per folder`;
   // leftovers: gone for more than 90 days -> hidden (expandable)
   const stale = n => !n.me && n.state === "gone" && (n.last_seen_s || 0) > 90 * 86400;
   const hiddenN = s.nodes.filter(stale).length;
   $("hiddenNodes").innerHTML = hiddenN ? `${hiddenN} device(s) not seen for over 90 days – ${showStale ? "<a href='#' id='staleToggle'>hide</a>" : "<a href='#' id='staleToggle'>show</a>"}` : "";
   if (hiddenN) $("staleToggle").onclick = e => { e.preventDefault(); showStale = !showStale; render(last); };
+  const shown = s.nodes.filter(n => showStale || !stale(n));
+  $("meshCard").innerHTML = meshCard(shown);
   // common scale so the bars are comparable between members
   const scale = Math.max(1e-9, ...s.nodes.map(n => Math.max(+n.offered_gb || 0, n.stored_gb || 0, n.held_gb || 0)));
-  $("nodes").innerHTML = s.nodes.filter(n => showStale || !stale(n)).map(n => {
-    const [label, cls] = STATE[n.state] || [n.state, ""];
-    const act = n.me ? "" : n.own_account
-      ? `<button class="ghost small" data-rmdev="${n.id}" data-name="${esc(n.name)}" title="Remove own device from the group for good">Remove</button>`
-      : `<button class="ghost small" data-excl="${n.id}" data-on="${n.excluded ? "" : "1"}" data-name="${esc(n.name)}" title="Affects this device only">${n.excluded ? "Allow again" : "Exclude for me"}</button>`;
-    return `<tr${n.me ? ' class="me-row"' : ""}><td>${n.me ? `<span class="chip me" title="this device">${esc(n.name)} · me</span>` : esc(n.name)} <span class="chip" title="${n.availability === "irregular" ? "runs occasionally" : "runs around the clock"}">${n.availability === "irregular" ? "occasionally" : "24/7"}</span>${n.account_peers.length ? ` <span class="chip" title="same account – they get no copies from each other">account with ${esc(n.account_peers.join(", "))}</span>` : ""}${n.leaving ? ' <span class="chip warn">leaving</span>' : ""}${n.excluded ? ' <span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? ' <span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</td>
-      <td><span class="chip ${cls}">${label}</span>${!n.connected && n.state === "active" ? ' <span class="chip warn">not connected</span>' : ""}</td>
-      <td class="muted">${ago(n.last_seen_s)}</td><td class="bars">${storageBars(n, scale)}</td>
-      <td class="muted">${n.holds.length ? n.holds.map(h => h === s.me.name ? `<span class="chip me" title="holds copies of yours">${esc(h)}</span>` : esc(h)).join(", ") : "–"}</td><td style="text-align:right">${act}</td></tr>`;
-  }).join("");
+  const groups = [];
+  for (const n of shown) {
+    const key = [n.name, ...n.account_peers].sort()[0];
+    let g = groups.find(x => x.key === key);
+    if (!g) groups.push(g = { key, list: [] });
+    g.list.push(n);
+  }
+  $("nodes").innerHTML = groups.map(g => g.list.length > 1
+    ? `<div class="acct"><div class="lbl">One account · ${g.list.length} devices</div>${g.list.map(n => memberCard(n, scale)).join("")}</div>`
+    : memberCard(g.list[0], scale)).join("");
   $("pending").textContent = s.pending_invites.length ? "Invited, not yet connected: " + s.pending_invites.map(p => p.name).join(", ") : "";
 
+  // settings: this device
   $("myName").textContent = me.name;
   $("myVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
   $("myAcctBox").classList.toggle("hidden", !s.account.devices.length);
@@ -853,29 +1087,40 @@ function render(s) {
   $("stLink").innerHTML = s.syncthing_gui
     ? `Syncthing UI (for troubleshooting only): <a href="${location.protocol}//${location.hostname}:${location.port === "18081" ? "18384" : "8384"}/" target="_blank" rel="noopener">open</a>, user <code>admin</code>`
     : "The Syncthing UI is only reachable inside the container (set MESHDISK_ST_GUI_PASSWORD to expose it).";
+  // members: "Leave group" while in a group, "Join a group" only when not (or no longer) in one
+  const inGroup = s.nodes.some(n => !n.me) && !s.removed_self;
+  $("codeGroupBox").classList.toggle("hidden", !!s.has_group);
+  const demo = s.read_only || s.live_demo;   // demos: only inviting (live) or nothing
+  $("tabLeave").classList.toggle("hidden", !inGroup || demo);
+  $("tabJoin").classList.toggle("hidden", inGroup || demo);
+  document.querySelector('[data-tab="invite"]').classList.toggle("hidden", !!s.removed_self);  // removed: nothing to invite to
+  const tabNow = document.querySelector("[data-tab].active")?.dataset.tab;
+  if (s.removed_self && tabNow !== "join") selectTab("join");
+  else if ((tabNow === "leave" && !inGroup) || (tabNow === "join" && inGroup)) selectTab("invite");
   $("leaveBtn").textContent = me.leaving ? "Cancel leaving" : "Leave group";
   $("leaveBtn").dataset.leaving = me.leaving ? "1" : "";
+  $("leaveBtn").classList.toggle("hidden", me.can_remove_self);
   $("removeSelfBtn").classList.toggle("hidden", !me.can_remove_self);
-  $("leaveInfo").textContent = me.leaving && !me.can_remove_self
-    ? "Leaving in progress: once your copies for others have been redistributed, you can remove yourself here for good." : "";
-  $("removedBanner").classList.toggle("hidden", !s.removed_self);
-  if (s.removed_self) $("removedText").textContent = (s.removed_self.removed_by
+  $("leaveInfo").textContent = !me.leaving ? ""
+    : me.can_remove_self ? "All copies for others have been moved. Remove this device for good to finish – then you can join another group here."
+    : `Leaving in progress: ${s.holding.length} copy(ies) for others still to be moved.`;
+  $("switchBanner").classList.toggle("hidden", !s.switching);
+  if (s.switching) $("switchText").textContent = s.switching.id
+    ? `Leaving “${s.switching.from}” – telling the old group, then joining the new one (at most 2 minutes).`
+    : `Leaving “${s.switching.from}” – telling the old group, then this device is in no group (at most 2 minutes).`;
+  $("removedBanner").classList.toggle("hidden", !s.removed_self || !!s.switching);
+  if (s.removed_self) $("removedText").innerHTML = `<span>${s.removed_self.removed_by   // separate texts: translated one by one
     ? "Another device of your account removed it for good."
-    : "You removed it for good after leaving.")
-    + " It no longer syncs or backs up anything at others. You can delete the container; your data in config, repo and hold stays untouched.";
+    : "You removed it for good after leaving."}</span> <span>It no longer syncs or backs up anything at others. You can join another group under Group → Join a group, or delete the container; your data in config and hold stays untouched.</span>`;
   $("events").innerHTML = s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString()}</span> ${esc(e.msg)}</div>`).join("");
-  document.querySelectorAll("[data-go]").forEach(a => a.onclick = (e) => { e.preventDefault(); show(a.dataset.go); });
   if (view === "restore") { fillRestoreFolders(); renderRtReqs(); }
   renderRecovery(s.recovery || []);
 }
 
 // ------------------------------------------------- Recovery after a loss
-const rec = { adopt: null, path: "", copies: null };
-const recLabel = (r) => r.label || `Backup ${r.folder.slice(-6)}`;
 function renderRecovery(rows) {
   $("recCard").classList.toggle("hidden", !rows.length);
   if (!rows.length) return;
-  if (rec.adopt && ["recPath", "recCopies"].includes(document.activeElement?.id)) return;  // don't redraw while typing
   const byDev = {};
   rows.forEach(r => (byDev[r.owner] = byDev[r.owner] || []).push(r));
   const stateChip = (r) => r.retired ? '<span class="chip bad">marked as lost</span>'
@@ -893,27 +1138,11 @@ function renderRecovery(rows) {
         act = `<button class="ghost small" data-rstop="${esc(r.folder)}">Cancel</button>`;
       }
       if (r.status === "ready") {
-        state = '<span class="chip ok">downloaded</span>';
-        act = `<button class="ghost small" data-rbrowse="${esc(r.slug)}">Browse</button>
-               <button class="small" data-radopt="${esc(r.folder)}">Continue here …</button>
-               <button class="ghost small" data-rstop="${esc(r.folder)}">Discard</button>`;
+        state = `<span class="chip ok">downloaded</span> <span class="small muted">in <code>${esc(r.path)}</code></span>`;
+        act = `<button class="ghost small" data-rdone="${esc(r.folder)}">Done</button>`;
       }
-      if (r.status === "adopted") state = `<span class="chip ok">continued here</span>`;
-      let row = `<tr><td>${esc(recLabel(r))} <code class="muted small">${esc(r.folder.slice(-6))}</code></td>
+      return `<tr><td>Backup <code class="muted small">${esc(r.folder.slice(-6))}</code></td>
         <td class="small">${gb(r.size_gb)}</td><td>${state}</td><td style="text-align:right; white-space:nowrap">${act}</td></tr>`;
-      if (rec.adopt === r.folder && r.status === "ready") {
-        const max = Math.max(last.max_copies, r.copies);
-        row += `<tr><td colspan="4"><div class="note" style="margin-top:0">
-          Where are the files on this device? Put them back there first (or copy them from elsewhere) and choose the folder.
-          The next backup goes into the same repository – unchanged data is not transferred again.
-          <div style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap">
-            <input id="recPath" class="grow" value="${esc(rec.path)}" style="min-width:240px">
-            <select id="recCopies">${Array.from({ length: max }, (_, k) => k + 1).map(n => `<option value="${n}" ${n === (rec.copies || r.copies) ? "selected" : ""}>${n}× at others</option>`).join("")}</select>
-            <button class="small" id="recAdoptGo">Continue</button>
-            <button class="ghost small" id="recAdoptCancel">Cancel</button>
-          </div></div></td></tr>`;
-      }
-      return row;
     }).join("");
   }).join("");
   const post = async (url, body, msg) => {
@@ -921,30 +1150,17 @@ function renderRecovery(rows) {
     catch (e) { $("recMsg").classList.remove("hidden"); $("recMsg").textContent = "Error: " + e.message; }
   };
   $("recList").querySelectorAll("[data-rstart]").forEach(b => b.onclick = () =>
-    post("/api/recovery/start", { folder: b.dataset.rstart }, "Download started – the holders release the copy as soon as they see your device."));
+    pickFolder("", "Download to", (dest) => api("/api/recovery/start", { folder: b.dataset.rstart, dest })
+      .then(() => { $("recMsg").classList.remove("hidden"); $("recMsg").textContent = "Download started – the holders release the copy as soon as they see your device."; refresh(); })));
   $("recList").querySelectorAll("[data-rstop]").forEach(b => b.onclick = () => {
-    if (confirm("Delete the downloaded copy on this device? The copies at the others are kept.")) post("/api/recovery/stop", { folder: b.dataset.rstop });
+    if (confirm("Cancel the download? Files already fetched stay where they are, the copies at the others are kept.")) post("/api/recovery/stop", { folder: b.dataset.rstop });
   });
+  $("recList").querySelectorAll("[data-rdone]").forEach(b => b.onclick = () =>
+    post("/api/recovery/stop", { folder: b.dataset.rdone }, "Done – the files stay where they are."));
   $("recList").querySelectorAll("[data-retire]").forEach(b => b.onclick = () => {
     if (confirm("Mark this device as lost? The copies it held for others are redistributed right away. Its own backups stay with the others."))
       post("/api/recovery/retire", { device_id: b.dataset.retire });
   });
-  $("recList").querySelectorAll("[data-rbrowse]").forEach(b => b.onclick = async () => {
-    fillRestoreFolders(); $("rsFolder").value = b.dataset.rbrowse; await selectFolder(b.dataset.rbrowse);
-  });
-  $("recList").querySelectorAll("[data-radopt]").forEach(b => b.onclick = () => {
-    const r = rows.find(x => x.folder === b.dataset.radopt);
-    rec.adopt = r.folder; rec.path = "/sources/" + (r.label || ""); rec.copies = r.copies; renderRecovery(rows);
-  });
-  if ($("recPath")) {
-    $("recPath").oninput = () => rec.path = $("recPath").value;
-    $("recCopies").onchange = () => rec.copies = +$("recCopies").value;
-    $("recAdoptCancel").onclick = () => { rec.adopt = null; renderRecovery(rows); };
-    $("recAdoptGo").onclick = () => {
-      const f = rec.adopt; rec.adopt = null;
-      post("/api/recovery/adopt", { folder: f, path: rec.path, copies: rec.copies }, `The backup continues from ${rec.path} from now on.`);
-    };
-  }
 }
 
 async function refresh() {
@@ -961,25 +1177,47 @@ function askSave() {
     d.showModal();
   });
 }
-async function show(v) {
+const VIEWS = ["overview", "folders", "restore", "group", "storage", "settings"];
+async function show(v, anchor) {
+  if (!VIEWS.includes(v)) v = "overview";
   if (wz.active && v !== "settings") return;
   if (view === "settings" && v !== "settings" && !wz.active && isDirty()) {
     if (await askSave()) { if (!(await save())) return; }   // error: stay on the page
     savedSnap = null;
   }
-  if (v === "settings" && view === "settings" && !wz.active) return;  // don't discard input
-  view = v;
-  document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === v));
-  for (const n of ["overview", "restore", "settings"]) $("view-" + n).classList.toggle("hidden", n !== v);
-  if (v === "settings" && !wz.active) loadForm();
-  applyWizardLayout();
-  if (v === "restore") openRestore();
+  const same = v === view;
+  if (!(v === "settings" && same && !wz.active)) {  // staying on the settings: don't discard input
+    view = v;
+    document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === v));
+    for (const n of VIEWS) $("view-" + n).classList.toggle("hidden", n !== v);
+    if (v === "settings" && !wz.active) loadForm();
+    applyWizardLayout();
+    if (v === "restore") openRestore();
+  }
+  if (!wz.active && location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  if (anchor && $(anchor)) $(anchor).scrollIntoView({ behavior: "smooth", block: "start" });
+  else if (!same) window.scrollTo(0, 0);
 }
-document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
-document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
-  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === b));
-  for (const t of ["invite", "join"]) $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab);
+// navigation: sidebar, links inside the views, the mesh graph
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-node]");
+  if (g) { meshSel = g.dataset.node; render(last); return; }
+  const t = e.target.closest("[data-view], [data-go], [data-scroll]");
+  if (!t) return;
+  e.preventDefault();
+  if (t.dataset.scroll) { $(t.dataset.scroll).scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  show(t.dataset.view || t.dataset.go, t.dataset.anchor || (t.dataset.invite ? "membersCard" : ""));
 });
+document.addEventListener("keydown", e => {
+  const g = e.target.closest?.("[data-node]");
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); meshSel = g.dataset.node; render(last); $("meshCard").querySelector(`[data-node="${CSS.escape(meshSel)}"]`)?.focus(); }
+});
+addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v !== view) show(v); });
+function selectTab(t) {
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab === t));
+  for (const x of ["invite", "join", "leave"]) $("tab-" + x).classList.toggle("hidden", x !== t);
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => selectTab(b.dataset.tab));
 $("invBtn").onclick = async () => {
   try { await api("/api/invite", { device_id: $("invId").value, name: $("invName").value, address: $("invAddr").value });
         $("invMsg").textContent = "Invited."; $("invId").value = $("invName").value = $("invAddr").value = ""; refresh(); }
@@ -989,13 +1227,18 @@ const joinDone = v => v.trim().toLowerCase().startsWith("meshdisk:")
   ? "Connecting to the member – you'll be admitted automatically as soon as they are online."
   : "Saved. Now the member must invite you with your device ID.";
 $("codeBtn").onclick = async () => {
-  try { const r = await api("/api/invite-code", { name: $("codeName").value });
+  try { const r = await api("/api/invite-code", { name: $("codeName").value, group: $("codeGroup").value });
+        $("codeGroup").value = ""; refresh();
         $("codeVal").textContent = r.code; $("codeBox").classList.remove("hidden");
         $("codeMsg").textContent = `Valid until ${new Date(r.expires).toLocaleDateString()}`; }
   catch (e) { $("codeMsg").textContent = e.message; }
 };
 $("codeCopy").onclick = e => copyText(e.currentTarget, "codeVal");
 $("joinBtn").onclick = async () => {
+  const inGroup = last && !last.removed_self && last.nodes.some(n => !n.me);
+  if (inGroup && !confirm(`You are in the group “${last.group.name}”. Joining another group leaves it right away:\n\n` +
+      "• your backups there are removed and uploaded again in the new group,\n" +
+      "• the copies you hold for the others are redistributed by them.\n\nSwitch groups?")) return;
   try { await api("/api/join", { device_id: $("joinId").value, address: $("joinAddr").value });
         $("joinMsg").textContent = joinDone($("joinId").value); refresh(); }
   catch (e) { $("joinMsg").textContent = e.message; }
@@ -1004,7 +1247,7 @@ async function showPasswords(target) {
   const p = await api("/api/secret");
   $(target).innerHTML = `<div class="key">${esc(p.recovery_key)}</div>
     <details><summary>Details for experts</summary><div style="margin-top:6px">Derived from it:<br>
-    Backup password (restic): <code>${esc(p.repo_password)}</code><br>Folder password (Syncthing): <code>${esc(p.folder_password)}</code></div></details>`;
+    Folder password (Syncthing): <code>${esc(p.folder_password)}</code></div></details>`;
   $(target).classList.remove("hidden");
 }
 $("pwShow").onclick = () => showPasswords("pwValue");
@@ -1045,10 +1288,7 @@ async function copyText(btn, srcId) {
   setTimeout(() => { btn.textContent = old; }, 2000);
 }
 $("copyId").onclick = e => copyText(e.currentTarget, "myId");
-$("backupNow").onclick = async () => {
-  try { await api("/api/backup-now", {}); $("backupMsg").textContent = "Backup started …"; setTimeout(refresh, 1500); }
-  catch (e) { $("backupMsg").textContent = e.message; }
-};
+
 
 $("nodes").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1067,21 +1307,33 @@ $("nodes").onclick = async e => {
   } catch (err) { $("memberMsg").textContent = err.message; }
 };
 $("removeSelfBtn").onclick = async () => {
-  if (!confirm("Remove this device from the group for good? Your backups at the others are then deleted, and the device can only rejoin with a new device ID.")) return;
+  if (!confirm("Remove this device from the group for good? It can then join another group, but this group only with a new device ID.")) return;
   try { await api("/api/remove-self", {}); refresh(); } catch (e) { $("leaveInfo").textContent = e.message; }
 };
 $("leaveBtn").onclick = async () => {
   const leaving = !$("leaveBtn").dataset.leaving;
-  if (leaving && !confirm("Really leave the group? Your copies at others will be removed.")) return;
+  if (leaving && !confirm("Really leave the group?\n\nYour backups at the others are deleted right away – your folders are not backed up until you join another group.")) return;
   await api("/api/leave", { leaving }); refresh();
 };
 
-// ------------------------------------------------- Restore: real-time
-let rtData = null;
+// ----------------------------------------------------------- Restore
+let rtData = null, rsFolder = null;
+function fillRestoreFolders() {
+  const sel = $("rsFolder"), cur = sel.value;
+  const opts = (last?.folders || []).map(f =>
+    `<option value="${esc(f.folder_id)}">${esc(f.label)} (${esc(f.path)})</option>`).join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts || '<option value="">– no folders –</option>'; sel.dataset.opts = opts; if (cur) sel.value = cur; }
+
+}
+async function openRestore() {
+  fillRestoreFolders();
+  if ($("rsFolder").value && $("rsFolder").value !== rsFolder) await selectFolder($("rsFolder").value);
+}
+async function selectFolder(fid) { rsFolder = fid; await loadRt(); }
 async function loadRt() {
-  $("versionsCard").classList.add("hidden");
+  if (!rsFolder) return;
   $("rtList").innerHTML = '<tr><td colspan="4" class="muted small">loading versions …</td></tr>';
-  try { rtData = await api(`/api/rt/versions?folder=${encodeURIComponent(rs.slug.slice(3))}`); renderRt(); }
+  try { rtData = await api(`/api/rt/versions?folder=${encodeURIComponent(rsFolder)}`); renderRt(); }
   catch (e) { $("rtList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
 }
 function renderRt() {
@@ -1101,11 +1353,46 @@ function renderRt() {
   files.forEach((_, i) => { holders(i); document.querySelector(`[data-rtv="${i}"]`).onchange = () => holders(i); });
   document.querySelectorAll("[data-rtget]").forEach(b => b.onclick = async () => {
     const f = files[+b.dataset.rtget], tag = document.querySelector(`[data-rtv="${b.dataset.rtget}"]`).value;
-    b.disabled = true;
-    try { await api("/api/rt/restore", { folder: rtData.folder, path: f.path, tag }); await refresh(); renderRtReqs(); }
-    catch (e) { alert(e.message); b.disabled = false; }
+    // suggestion: the folder the file comes from
+    const sub = f.path.includes("/") ? "/" + f.path.slice(0, f.path.lastIndexOf("/")) : "";
+    pickFolder(rtData.path + sub, "Restore to", async (dest) => {
+      await api("/api/rt/restore", { folder: rtData.folder, path: f.path, tag, dest });
+      await refresh(); renderRtReqs();
+    });
   });
 }
+
+// ------------------------------------------------- Folder picker (target of a restore)
+const pick = { cur: null, then: null };
+async function pickBrowse(path, fallback) {
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
+    pick.cur = r; $("pickErr").textContent = "";
+    $("pickPath").textContent = r.path;
+    $("pickUp").disabled = !r.parent;
+    $("pickDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
+      : '<div class="small muted">No subfolders.</div>';
+    $("pickDirs").querySelectorAll("[data-p]").forEach(el => el.onclick = () => pickBrowse(el.dataset.p));
+  } catch (e) {
+    if (fallback !== undefined) return pickBrowse(fallback);  // suggested folder is gone: start at the top
+    $("pickErr").textContent = e.message;
+  }
+}
+async function pickFolder(start, title, then) {
+  pick.then = then;
+  $("pickTitle").textContent = title;
+  await pickBrowse(start, start ? "" : undefined);
+  $("pickDlg").showModal();
+}
+$("pickUp").onclick = () => pick.cur && pick.cur.parent && pickBrowse(pick.cur.parent);
+$("pickNo").onclick = () => $("pickDlg").close();
+$("pickYes").onclick = async () => {
+  if (!pick.cur) return;
+  $("pickYes").disabled = true;
+  try { await pick.then(pick.cur.path); $("pickDlg").close(); }
+  catch (e) { $("pickErr").textContent = e.message; }
+  finally { $("pickYes").disabled = false; }
+};
 function renderRtReqs() {
   const reqs = (last?.rt_requests || []).filter(r => !rtData || r.label === rtData.label);
   const st = { "requested": ["requested – waiting for the holder", "warn"], "transferring": ["transferring", "warn"],
@@ -1119,120 +1406,13 @@ function renderRtReqs() {
 $("rtFilter").oninput = renderRt;
 $("rtDeleted").onchange = renderRt;
 $("rtReload").onclick = loadRt;
-
-// ----------------------------------------------------------- Restore
-const rs = { slug: null, snap: null, path: "/", tab: "browse" };
-function fillRestoreFolders() {
-  const sel = $("rsFolder"), cur = sel.value;
-  const opts = (last?.folders || []).map(f => f.mode === "realtime"
-      ? `<option value="rt:${esc(f.folder_id)}">${esc(f.label)} (${esc(f.path)}) · real-time</option>`
-      : `<option value="${esc(f.slug)}">${esc(f.label)} (${esc(f.path)})</option>`).join("")
-    + (last?.recovery || []).filter(r => r.status === "ready").map(r => `<option value="${esc(r.slug)}">${esc(recLabel(r))} – from ${esc(r.owner_name)} (downloaded)</option>`).join("");
-  if (sel.dataset.opts !== opts) { sel.innerHTML = opts || '<option value="">– no folders –</option>'; sel.dataset.opts = opts; if (cur) sel.value = cur; }
-  $("rsTarget").textContent = last?.me.restore_dir || "/restore";
-}
-async function openRestore() {
-  fillRestoreFolders();
-  if ($("rsFolder").value && $("rsFolder").value !== rs.slug) await selectFolder($("rsFolder").value);
-}
-async function selectFolder(slug) {
-  rs.slug = slug; rs.snap = null;
-  const isRt = slug.startsWith("rt:");
-  $("rsTabs").classList.toggle("hidden", isRt);
-  $("rtab-rt").classList.toggle("hidden", !isRt);
-  $("rtab-browse").classList.toggle("hidden", isRt || rs.tab !== "browse");
-  $("rtab-trash").classList.toggle("hidden", isRt || rs.tab !== "trash");
-  if (isRt) return loadRt();
-  $("versionsCard").classList.add("hidden");
-  $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">loading snapshots …</td></tr>';
-  try {
-    const { snapshots } = await api(`/api/restore/snapshots?slug=${encodeURIComponent(slug)}`);
-    $("rsSnap").innerHTML = snapshots.map((s, i) => `<option value="${s.id}">${when(s.time)}${i === 0 ? " (latest)" : ""}</option>`).join("");
-    if (!snapshots.length) { $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">No backup yet.</td></tr>'; return; }
-    rs.snap = snapshots[0].id;
-    const src = (last.folders.find(f => f.slug === slug) || {}).path || (snapshots[0].paths || [])[0] || "/";
-    await browseSnap(src);
-  } catch (e) { $("rsList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
-  if (rs.tab === "trash") loadTrash();
-}
-async function browseSnap(path) {
-  rs.path = path;
-  const parts = path.split("/").filter(Boolean);
-  $("rsCrumbs").innerHTML = ['<a data-p="/" title="top level">⌂</a>'].concat(parts.map((p, i) =>
-    `<a data-p="/${esc(parts.slice(0, i + 1).join("/"))}">${esc(p)}</a>`)).join(" / ");
-  $("rsCrumbs").querySelectorAll("a").forEach(a => a.onclick = () => browseSnap(a.dataset.p));
-  $("rsList").innerHTML = '<tr><td colspan="4" class="muted small">loading …</td></tr>';
-  try {
-    const r = await api(`/api/restore/ls?slug=${encodeURIComponent(rs.slug)}&snap=${rs.snap}&path=${encodeURIComponent(path)}`);
-    $("rsList").innerHTML = r.entries.length ? r.entries.map(e => e.type === "dir"
-      ? `<tr class="file"><td><a class="dir" data-dir="${esc(e.path)}">📁 ${esc(e.name)}</a></td><td></td><td class="muted small">${when(e.mtime)}</td>
-          <td style="text-align:right"><button class="ghost small" data-restore="${esc(e.path)}">Restore</button></td></tr>`
-      : `<tr class="file"><td>📄 ${esc(e.name)}</td><td class="small">${bytes(e.size)}</td><td class="muted small">${when(e.mtime)}</td>
-          <td style="text-align:right; white-space:nowrap"><button class="ghost small" data-versions="${esc(e.path)}">Versions</button>
-          <button class="ghost small" data-restore="${esc(e.path)}">Restore</button></td></tr>`).join("")
-      : '<tr><td colspan="4" class="muted small">Empty.</td></tr>';
-    bindRestoreButtons($("rsList"), rs.snap);
-    $("rsList").querySelectorAll("[data-dir]").forEach(a => a.onclick = () => browseSnap(a.dataset.dir));
-    $("rsList").querySelectorAll("[data-versions]").forEach(b => b.onclick = () => showVersions(b.dataset.versions));
-  } catch (e) { $("rsList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
-}
-function bindRestoreButtons(root, snap) {
-  root.querySelectorAll("[data-restore]").forEach(b => b.onclick = () => doRestore(b.dataset.snap || snap, b.dataset.restore));
-}
-async function doRestore(snap, path) {
-  $("rsMsg").classList.remove("hidden"); $("rsMsg").textContent = `Restoring ${path} …`;
-  try {
-    const r = await api("/api/restore", { slug: rs.slug, snap, path });
-    $("rsMsg").innerHTML = `Restored to <code>${esc(r.target)}</code>`;
-  } catch (e) { $("rsMsg").textContent = "Error: " + e.message; }
-}
-async function showVersions(path) {
-  $("versionsCard").classList.remove("hidden");
-  $("verPath").textContent = path;
-  $("verList").innerHTML = '<tr><td colspan="4" class="muted small">looking for versions …</td></tr>';
-  try {
-    const { versions } = await api(`/api/restore/versions?slug=${encodeURIComponent(rs.slug)}&path=${encodeURIComponent(path)}`);
-    const changed = versions.filter(v => v.changed);
-    $("verList").innerHTML = changed.map((v, i) => `<tr><td>${when(v.time)}${i === 0 ? ' <span class="chip">current</span>' : ""}</td>
-      <td class="small">${bytes(v.size)}</td><td class="muted small">${when(v.mtime)}</td>
-      <td style="text-align:right"><button class="ghost small" data-restore="${esc(path)}" data-snap="${v.snapshot}">Restore this version</button></td></tr>`).join("")
-      || '<tr><td colspan="4" class="muted small">No versions found.</td></tr>';
-    bindRestoreButtons($("verList"));
-    $("versionsCard").scrollIntoView({ behavior: "smooth" });
-  } catch (e) { $("verList").innerHTML = `<tr><td colspan="4" class="muted small">${esc(e.message)}</td></tr>`; }
-}
-async function loadTrash() {
-  $("trashList").innerHTML = '<tr><td colspan="3" class="muted small">looking for deleted files …</td></tr>';
-  try {
-    const { files } = await api(`/api/restore/trash?slug=${encodeURIComponent(rs.slug)}`);
-    $("trashList").innerHTML = files.map(f => `<tr class="file"><td><code>${esc(f.path)}</code></td><td class="muted small">${when(f.time)}</td>
-      <td style="text-align:right; white-space:nowrap"><button class="ghost small" data-versions="${esc(f.path)}">Versions</button>
-      <button class="ghost small" data-restore="${esc(f.path)}" data-snap="${f.snapshot}">Restore</button></td></tr>`).join("")
-      || '<tr><td colspan="3" class="muted small">The trash is empty.</td></tr>';
-    bindRestoreButtons($("trashList"));
-    $("trashList").querySelectorAll("[data-versions]").forEach(b => b.onclick = () => showVersions(b.dataset.versions));
-  } catch (e) { $("trashList").innerHTML = `<tr><td colspan="3" class="muted small">${esc(e.message)}</td></tr>`; }
-}
 $("rsFolder").onchange = () => selectFolder($("rsFolder").value);
-$("rsSnap").onchange = () => { rs.snap = $("rsSnap").value; browseSnap(rs.path); };
-$("rsRestoreDir").onclick = () => doRestore(rs.snap, rs.path);
-$("verClose").onclick = () => $("versionsCard").classList.add("hidden");
-document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => {
-  rs.tab = b.dataset.rtab;
-  document.querySelectorAll("[data-rtab]").forEach(x => x.classList.toggle("active", x === b));
-  for (const t of ["browse", "trash"]) $("rtab-" + t).classList.toggle("hidden", t !== rs.tab);
-  if (rs.tab === "trash" && rs.slug) loadTrash();
-});
 
 // -------------------------------------------------------------- Settings
 let form = null, brCur = null;
 function loadForm() {
   if (!last || !last.prefs) return;
   form = JSON.parse(JSON.stringify(last.prefs));
-  $("excludes").value = form.excludes.join("\n");
-  document.querySelectorAll("[name=sched]").forEach(r => r.checked = r.value === form.schedule);
-  $("dailyTime").value = form.daily_time;
-  $("everyHours").value = form.every_hours;
   $("keepDays").value = form.keep_days;
   $("donate").value = form.donate_gb;
   $("bwUp").value = form.bandwidth.up_mbit; $("bwDown").value = form.bandwidth.down_mbit;
@@ -1263,19 +1443,12 @@ function renderSources() {
         + (ro ? '<div class="small" style="color:var(--warn)">mounted read-only (:ro) – changes from there do not come back</div>' : "")
         + (again ? '<div class="small" style="color:var(--warn)">Reconnecting: anything deleted on one side in the meantime may come back from the other.</div>' : "")
       : '<span class="small muted" title="Add under “Own devices for sharing”">–</span>';
-    const mode = s.mode || "realtime";
     return `<tr><td><code>${esc(s.path)}</code></td>
-      <td><select data-mode="${i}"><option value="realtime" ${mode === "realtime" ? "selected" : ""}>Real-time</option><option value="archive" ${mode === "archive" ? "selected" : ""}>Archive</option></select></td>
       <td><select data-copies="${i}">${opts}</select>${s.copies > max ? ' <span class="chip warn">too few members</span>' : ""}</td>
       <td class="small muted">${size != null ? gb(size * s.copies) : "not backed up yet"}</td>
       <td>${shareCell}</td>
       <td style="text-align:right"><button class="ghost small" data-rm="${i}">Remove</button></td></tr>`;
-  }).join("") : '<tr><td colspan="6" class="muted small">Nothing selected yet.</td></tr>';
-  $("srcList").querySelectorAll("[data-mode]").forEach(sel => sel.onchange = () => {
-    const src = form.sources[+sel.dataset.mode], was = src.mode || "realtime";
-    if (src.slug && was !== sel.value && !confirm(`Switch mode to “${sel.value === "realtime" ? "Real-time" : "Archive"}”?\n\nThe folder is then transferred to the others again; the previous backup with its old snapshots is deleted there once the new one is complete.`)) { sel.value = was; return; }
-    src.mode = sel.value; renderSources(); markDirty();
-  });
+  }).join("") : '<tr><td colspan="5" class="muted small">Nothing selected yet.</td></tr>';
   $("srcList").querySelectorAll("[data-share]").forEach(cb => cb.onchange = () => {
     const src = form.sources[+cb.dataset.share], cur = new Set(src.share || []);
     cb.checked ? cur.add(cb.dataset.dev) : cur.delete(cb.dataset.dev);
@@ -1315,7 +1488,7 @@ function updateAddState() {
 }
 $("brAdd").onclick = () => {
   if (!brCur || addConflict(brCur.path)) return;
-  form.sources.push({ path: brCur.path, copies: last.group.replicas, mode: "realtime" });
+  form.sources.push({ path: brCur.path, copies: last.group.replicas });
   form.sources.sort((a, b) => a.path.localeCompare(b.path));
   renderSources(); markDirty();
 };
@@ -1377,12 +1550,8 @@ $("donate").oninput = renderQuota;
 $("resetBtn").onclick = loadForm;
 let savedSnap = null;
 function settingsBody() {
-  const sched = document.querySelector("[name=sched]:checked");
   return {
-    sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [], mode: s.mode || "realtime" })),
-    excludes: $("excludes").value.split("\n"),
-    schedule: sched ? sched.value : "manual",
-    daily_time: $("dailyTime").value, every_hours: +$("everyHours").value,
+    sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [] })),
     keep_days: +$("keepDays").value,
     storages: form.storages, donate_gb: +$("donate").value || 0,
     bandwidth: { up_mbit: +$("bwUp").value || 0, down_mbit: +$("bwDown").value || 0, limit_lan: $("bwLan").checked },
@@ -1406,16 +1575,16 @@ $("saveBtn").onclick = save;
 $("bwHint").textContent = "Tip: about half of your connection's upload, e.g. 20 Mbit/s for a 40 Mbit/s upload.";
 
 // --------------------------------------------------------- Setup wizard
-const ALL_STEPS = ["welcome", "key", "group", "sources", "schedule", "storage", "done"];
+const ALL_STEPS = ["welcome", "key", "group", "sources", "storage", "done"];
 const wz = { active: false, finished: false, i: 0, keyApplied: false };
 const wzMode = () => document.querySelector("[name=wzMode]:checked")?.value || "new";
 const withKey = () => wzMode() !== "new";   // enter the key instead of creating a new one
-// When replacing, the folders come from the old backups ("Continue here")
+// When replacing, folders are selected again after fetching the old backups (Restore)
 const wzSteps = () => wzMode() === "restore" ? ALL_STEPS.filter(x => x !== "sources") : ALL_STEPS;
 function applyWizardLayout() {
   const main = $("view-settings");
-  main.classList.toggle("wizard", wz.active);
-  document.querySelector(".nav").classList.toggle("hidden", wz.active);
+  $("main").classList.toggle("wizard", wz.active);
+  document.body.classList.toggle("wizard", wz.active);
   main.querySelectorAll(":scope > section, :scope > .savebar").forEach(el => {
     const only = el.classList.contains("wz-only");
     const vis = !wz.active ? !only
@@ -1496,10 +1665,7 @@ function renderWizardLive() {
     : found ? "“Next” founds the group."
     : "Not connected yet. You can also skip this step and join later in the overview.";
 }
-function scheduleText() {
-  const sched = document.querySelector("[name=sched]:checked")?.value || "manual";
-  return sched === "daily" ? `daily at ${$("dailyTime").value}` : sched === "hourly" ? `every ${$("everyHours").value} hours` : "manually only";
-}
+
 function renderSummary() {
   const offered = form.storages.reduce((a, s) => a + (+s.offered_gb || 0), 0);
   const donate = +$("donate").value || 0;
@@ -1511,20 +1677,16 @@ function renderSummary() {
     <tr><td class="muted">Account</td><td>${last.account.devices.length ? "together with " + esc(last.account.devices.join(", ")) : wzMode() === "add" ? "another device – confirmation still pending" : wzMode() === "restore" ? "replacement for a lost device" : "own account"}</td></tr>
     <tr><td class="muted">Runs</td><td>${availValue() === "always" ? "around the clock" : "occasionally"}</td></tr>
     <tr><td class="muted">Recovery key</td><td>${last.recovery_confirmed ? "✓ saved" : "not confirmed"}</td></tr>
-    <tr><td class="muted">Back up</td><td>${form.sources.length ? form.sources.map(s => `<code>${esc(s.path)}</code> (${s.copies} copies)`).join("<br>") : wzMode() === "restore" ? "next: fetch the old backups under <em>Restore</em> and continue them" : "no folders yet"}</td></tr>
-    <tr><td class="muted">How often</td><td>${esc(scheduleText())} · trash ${esc($("keepDays").value)} days</td></tr>
+    <tr><td class="muted">Back up</td><td>${form.sources.length ? form.sources.map(s => `<code>${esc(s.path)}</code> (${s.copies} copies)`).join("<br>") : wzMode() === "restore" ? "next: fetch the old backups under <em>Restore</em>, then select the folders again" : "no folders yet"}</td></tr>
+    <tr><td class="muted">Trash</td><td>${esc($("keepDays").value)} days</td></tr>
     <tr><td class="muted">Storage for others</td><td>${offered.toFixed(1)} GB on ${form.storages.length} storage location(s)${donate ? `, of which ${donate} GB donated` : ""}</td></tr>
     <tr><td class="muted">Bandwidth</td><td>${up || down ? `up ${up || "∞"} / down ${down || "∞"} Mbit/s` : "unlimited"}</td></tr>
   </table>`;
-  $("wzBackupNow").closest("label").classList.toggle("hidden", !form.sources.length);
 }
 function availValue() { return document.querySelector("[name=avail]:checked")?.value || "always"; }
 function formBody(step) {
-  const sched = document.querySelector("[name=sched]:checked");
-  if (step === "sources") return { sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [], mode: s.mode || "realtime" })),
-                                   excludes: $("excludes").value.split("\n") };
-  if (step === "schedule") return { schedule: sched ? sched.value : "manual", daily_time: $("dailyTime").value,
-                                    every_hours: +$("everyHours").value, keep_days: +$("keepDays").value };
+  if (step === "sources") return { sources: form.sources.map(s => ({ path: s.path, copies: s.copies, share: s.share || [] })),
+                                   keep_days: +$("keepDays").value };
   if (step === "storage") return { storages: form.storages, donate_gb: +$("donate").value || 0,
                                    availability: availValue(),
                                    bandwidth: { up_mbit: +$("bwUp").value || 0, down_mbit: +$("bwDown").value || 0, limit_lan: $("bwLan").checked } };
@@ -1560,7 +1722,6 @@ $("wzNext").onclick = async () => {
     if (body) await api("/api/settings", body);
     if (step === "done") {
       await api("/api/setup/finish", {});
-      if ($("wzBackupNow").checked && form.sources.length) await api("/api/backup-now", {}).catch(() => {});
       wz.active = false; wz.finished = true; savedSnap = null;
       await refresh(); show(wzMode() === "restore" ? "restore" : "overview");
       return;
@@ -1602,7 +1763,7 @@ $("wzJoinBtn").onclick = async () => {
 };
 
 applyWizardLayout();
-loadI18n().then(() => { trAll(); refresh(); });
+loadI18n().then(async () => { trAll(); await refresh(); if (!wz.active) show(location.hash.slice(1) || "overview"); });
 setInterval(refresh, 5000);
 </script>
 </body>

@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vgottselig/meshdisk/internal/backup"
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/heal"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
@@ -36,8 +35,9 @@ const (
 	accountTag     = "[meshdisk-account:"
 	inviteTag      = "[meshdisk-invite:"
 	inviteDays     = 7
+	switchWait     = 2 * time.Minute // switching groups: wait at most this long for the removal to arrive
 	cloneText      = "This device is running twice: a second container uses the same device ID (copied config folder). Syncing and backups are paused."
-	copiedTextTmpl = "Created from a copy of %s: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/repo or /data/hold is not deleted by MeshDisk."
+	copiedTextTmpl = "Created from a copy of %s: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/hold is not deleted by MeshDisk."
 )
 
 var (
@@ -83,7 +83,6 @@ type Agent struct {
 	ST     st.API
 	Mesh   *mesh.Mesh
 	Prefs  *prefs.Prefs
-	Backup *backup.Backup
 	Healer *heal.Healer
 	Me     string
 
@@ -194,13 +193,6 @@ func NewWithAPI(s *config.Settings, api st.API) *Agent {
 		_ = SaveState(s, state)
 	}
 	a.Prefs = prefs.New(s)
-	a.Backup = backup.New(s, a.Prefs, a.Log)
-	a.Backup.Blocked = func() string {
-		if a.cloneActive() {
-			return cloneText
-		}
-		return ""
-	}
 	return a
 }
 
@@ -279,20 +271,12 @@ func (a *Agent) FoundGroup(name string) error {
 	return nil
 }
 
-// OwnRepos: {folder_id: source} of the backed-up folders. In the archive the Syncthing folder
-// is the restic repository, in real-time the folder itself.
+// OwnRepos: {folder_id: source} of the backed-up folders. The Syncthing folder is the
+// folder itself.
 func (a *Agent) OwnRepos() map[string]prefs.Source {
 	out := map[string]prefs.Source{}
 	for _, src := range a.Prefs.Get().Sources {
-		fid := src.FolderID
-		if fid == "" {
-			if src.IsRealtime() {
-				fid = config.RealtimeFolderID(a.S.Name, src.Slug, a.S.RecoveryKey)
-			} else {
-				fid = config.RepoFolderID(a.S.Name, src.Slug, a.S.RecoveryKey)
-			}
-		}
-		out[fid] = src
+		out[config.FolderID(a.S.Name, src.Slug, a.S.RecoveryKey)] = src
 	}
 	return out
 }
@@ -301,11 +285,6 @@ func (a *Agent) OwnRepos() map[string]prefs.Source {
 func (a *Agent) PlanOwnRepos() map[string]reconcile.OwnRepo {
 	out := map[string]reconcile.OwnRepo{}
 	for fid, src := range a.OwnRepos() {
-		if !src.IsRealtime() {
-			out[fid] = reconcile.OwnRepo{Path: a.S.RepoPath(src.Slug), Label: filepath.Base(src.Path),
-				Type: "sendonly"}
-			continue
-		}
 		rw := writableDir(src.Path)
 		plain := append([]string(nil), src.Share...)
 		sort.Strings(plain)
@@ -380,13 +359,10 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 	own := a.OwnRepos()
 	repos := map[string]model.Repo{}
 	for fid, src := range own {
-		// no names/paths into the group: only size, copies, replica state
-		repo := model.Repo{Copies: src.Copies, Replicas: map[string]model.Replica{}}
-		if src.IsRealtime() {
-			// holders then keep versions, as long as my trash period
-			repo.Mode, repo.KeepDays = prefs.Realtime, a.Prefs.Get().KeepDays
-		}
-		repo.AdoptedFrom = src.AdoptedFrom
+		// no names/paths into the group: only size, copies, replica state. Holders keep
+		// versions as long as my trash period.
+		repo := model.Repo{Copies: src.Copies, Replicas: map[string]model.Replica{},
+			Mode: model.Realtime, KeepDays: a.Prefs.Get().KeepDays}
 		if f, ok := stFolders[fid]; ok {
 			stat := safeObj(a.ST.FolderStatus(fid))
 			repo.SizeGB = jsonx.Round(st.F(stat, "localBytes")/gb, 6)
@@ -455,8 +431,7 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 		RecoveryCommit: config.RecoveryCommit(config.RecoveryToken(s.RecoveryKey, me)),
 		RecoveryTokens: tokens,
 		Recovering:     recovering, Retired: retired,
-		LastBackup: a.Backup.LastOK(),
-		Addresses:  addrs, Repos: repos, Holding: holding,
+		Addresses: addrs, Repos: repos, Holding: holding,
 		Leaving:  state.Leaving,
 		Excluded: excluded,
 		// shares with other devices of my account: only opaque ID + device IDs
@@ -532,7 +507,7 @@ func (a *Agent) ApplyBandwidth() {
 	}
 	mb := func(v float64) string {
 		if v == 0 {
-			return "unbegrenzt"
+			return "unlimited"
 		}
 		return trimFloat(v)
 	}
@@ -565,15 +540,13 @@ func (a *Agent) RunOnce() error {
 	}
 	a.CheckClone()
 	a.CheckRejected()
-	_ = os.MkdirAll(s.RepoDir, 0o755)
-	p := a.Prefs.Get()
-	for _, x := range p.Storages {
-		_ = os.MkdirAll(x.Path, 0o755)
+	if state := LoadState(s); state.Switching != nil && a.switchReady(state.Switching) {
+		a.finishSwitch(state)
+	} else if a.leftByOthers(state) {
+		return nil // fresh state: the next run starts like on a device that never joined
 	}
-	for _, src := range p.Sources {
-		if !src.IsRealtime() {
-			_ = os.MkdirAll(s.RepoPath(src.Slug), 0o755)
-		}
+	for _, x := range a.Prefs.Get().Storages {
+		_ = os.MkdirAll(x.Path, 0o755)
 	}
 	if err := mesh.EnsureLayout(); err != nil {
 		return err
@@ -815,42 +788,12 @@ func maxF(v ...float64) float64 {
 	return m
 }
 
-// BackupWarnings: notices about the archive.
+// BackupWarnings: notices about the backed-up folders.
 func (a *Agent) BackupWarnings() []string {
-	p := a.Prefs.Get()
-	if len(p.Sources) == 0 {
+	if len(a.Prefs.Get().Sources) == 0 {
 		return []string{"No folders selected for backup yet"}
 	}
-	var out []string
-	for _, src := range p.Sources {
-		if rs := a.Backup.RepoStatus(src.Slug); rs != nil && rs.LastError != nil && *rs.LastError != "" {
-			e := *rs.LastError
-			if len(e) > 120 {
-				e = e[:120]
-			}
-			out = append(out, "Backup "+filepath.Base(src.Path)+" failed: "+e)
-		}
-	}
-	var limit float64
-	switch p.Schedule {
-	case "hourly":
-		limit = float64(3 * p.EveryHours * 3600)
-	case "daily":
-		limit = 2 * 86400
-	}
-	anyArchive := false
-	for _, x := range p.Sources {
-		anyArchive = anyArchive || !x.IsRealtime()
-	}
-	if !anyArchive {
-		limit = 0 // real-time only: no schedule
-	}
-	if last := a.Backup.LastOK(); limit > 0 && last != nil {
-		if t, err := model.ParseISO(*last); err == nil && model.Now().Sub(t).Seconds() > limit {
-			out = append(out, "Last successful backup is older than scheduled")
-		}
-	}
-	return out
+	return nil
 }
 
 // Loop: runs at the interval (or right after Wake).

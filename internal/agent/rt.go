@@ -3,6 +3,7 @@ package agent
 // Real-time: list versions at the holders, request them, decrypt them.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,7 +16,6 @@ import (
 	"github.com/vgottselig/meshdisk/internal/mesh"
 	"github.com/vgottselig/meshdisk/internal/model"
 	"github.com/vgottselig/meshdisk/internal/placement"
-	"github.com/vgottselig/meshdisk/internal/prefs"
 	"github.com/vgottselig/meshdisk/internal/realtime"
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 	st "github.com/vgottselig/meshdisk/internal/syncthing"
@@ -26,7 +26,7 @@ type realtimeItem = realtime.Version
 // rtRepo: repository details of a real-time folder (ok=false otherwise).
 func rtRepo(nodes model.Nodes, owners map[string]string, fid string) (model.Repo, bool) {
 	r, ok := nodes[owners[fid]].Repos[fid]
-	return r, ok && r.Mode == prefs.Realtime
+	return r, ok && r.Mode == model.Realtime
 }
 
 // HoldExtra: held real-time folders – staggered versioning, as long as the owner's trash
@@ -56,8 +56,9 @@ func (a *Agent) outboxDir(owner string) string {
 	return filepath.Join(root, ".outbox", model.Short(owner))
 }
 
+// inboxDir: requested versions arrive here encrypted; emptied once they are decrypted.
 func (a *Agent) inboxDir(holder string) string {
-	return filepath.Join(a.S.RestoreDir, ".inbox", model.Short(holder))
+	return filepath.Join(a.S.ConfigDir, "inbox", model.Short(holder))
 }
 
 // RTHeld: {folder_id: owner} of the real-time folders I hold.
@@ -74,10 +75,7 @@ func (a *Agent) RTHeld(nodes model.Nodes, pl placement.Placement) map[string]str
 // RTHolders: devices that (still) hold copies of my real-time folders.
 func (a *Agent) RTHolders(nodes model.Nodes, pl placement.Placement) map[string]bool {
 	out := map[string]bool{}
-	for fid, src := range a.OwnRepos() {
-		if !src.IsRealtime() {
-			continue
-		}
+	for fid := range a.OwnRepos() {
 		for _, t := range pl.Targets[fid] {
 			out[t] = true
 		}
@@ -227,8 +225,8 @@ func (a *Agent) RTHolderDuties(nodes model.Nodes, pl placement.Placement,
 // RTVersions: for the web UI – versions of an own real-time folder at all holders.
 func (a *Agent) RTVersions(fid string) (jsonx.Map, error) {
 	src, ok := a.OwnRepos()[fid]
-	if !ok || !src.IsRealtime() {
-		return nil, uerr("Not a real-time folder")
+	if !ok {
+		return nil, uerr("Not a backed-up folder")
 	}
 	nodes := a.ReadNodes()
 	key := realtime.FolderKey(fid, a.S.StPassword)
@@ -289,7 +287,8 @@ func (a *Agent) RTVersions(fid string) (jsonx.Map, error) {
 		_, err := os.Stat(filepath.Join(src.Path, filepath.FromSlash(name)))
 		out = append(out, jsonx.Map{"path": name, "versions": vs, "deleted": os.IsNotExist(err)})
 	}
-	return jsonx.Map{"folder": fid, "label": filepath.Base(src.Path), "files": out}, nil
+	return jsonx.Map{"folder": fid, "label": filepath.Base(src.Path), "path": src.Path,
+		"files": out}, nil
 }
 
 func sortedKeysV[V any](m map[string]V) []string {
@@ -301,8 +300,12 @@ func sortedKeysV[V any](m map[string]V) []string {
 	return out
 }
 
-// RTRestore: request a version from the holder. It ends up decrypted in the restore folder.
-func (a *Agent) RTRestore(fid, path, tag string) (string, error) {
+// RTRestore: request a version from the holder. It ends up decrypted in a new folder in dest.
+func (a *Agent) RTRestore(fid, path, tag, dest string) (string, error) {
+	dest, err := a.Prefs.RestoreTarget(dest)
+	if err != nil {
+		return "", &UserError{err.Error()}
+	}
 	listing, err := a.RTVersions(fid)
 	if err != nil {
 		return "", err
@@ -358,7 +361,7 @@ func (a *Agent) RTRestore(fid, path, tag string) (string, error) {
 	}
 	state.RTRequests[rid] = RTRequest{Folder: fid, Label: jsonx.Str(listing["label"]),
 		Holder: hid, HolderName: jsonx.Str(holder["name"]),
-		Items: []RTItem{{Path: path, Tag: tag, Enc: enc}}, Status: "requested",
+		Items: []RTItem{{Path: path, Tag: tag, Enc: enc}}, Dest: dest, Status: "requested",
 		At: model.ISO(model.Now())}
 	if err := SaveState(a.S, state); err != nil {
 		return "", err
@@ -405,19 +408,23 @@ func (a *Agent) RTOwnerDuties() {
 			}
 			continue
 		}
-		target := filepath.Join(a.S.RestoreDir, r.Label, rid)
+		var target string
 		var err error
-		for n, it := range r.Items {
-			if missing[n] {
-				continue
+		if len(missing) < len(r.Items) { // something arrived: new folder in the chosen target
+			if r.Dest == "" { // request of an older version
+				err = errors.New("no target folder - please request the version again")
+			} else {
+				target, err = a.Prefs.NewRestoreDir(r.Dest, time.Now())
 			}
-			name := it.Tag
-			if name == "" {
-				name = "current"
-			}
-			if err = realtime.DecryptTree(a.S.SyncthingBin, filepath.Join(inbox, strconv.Itoa(n)),
-				filepath.Join(target, name), r.Folder, a.S.StPassword); err != nil {
+		}
+		for n := range r.Items {
+			if err != nil {
 				break
+			}
+			if !missing[n] {
+				// keeps the path inside the folder, e.g. restored-…/2026/holiday.jpg
+				err = realtime.DecryptTree(a.S.SyncthingBin,
+					filepath.Join(inbox, strconv.Itoa(n)), target, r.Folder, a.S.StPassword)
 			}
 		}
 		if err != nil {

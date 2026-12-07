@@ -33,7 +33,7 @@ func plan(meName string, ns model.Nodes, st map[string]jsonx.Map, pw string,
 		in.StFolders = st
 	}
 	for f, r := range ns[me].Repos {
-		in.OwnRepos[f] = OwnRepo{Path: "/data/repo/" + r.Slug, Label: r.Label}
+		in.OwnRepos[f] = OwnRepo{Path: "/sources/" + r.Slug, Label: r.Label}
 	}
 	for f, tgts := range pl.Targets {
 		if contains(tgts, me) {
@@ -80,7 +80,7 @@ func TestInitialPlan(t *testing.T) {
 		t.Fatal(s[config.MeshFolderID])
 	}
 	own := s[FID("a", "docs")]
-	if own.Type != "sendonly" || own.Path != "/data/repo/docs" {
+	if own.Type != "sendonly" || own.Path != "/sources/docs" {
 		t.Fatal(own)
 	}
 	for _, pw := range own.Devices {
@@ -133,7 +133,7 @@ func TestPlaintextForeignRepoRemoved(t *testing.T) {
 }
 
 func TestDeselectedOwnFolderUnsharedButDataKept(t *testing.T) {
-	old := map[string]jsonx.Map{FID("a", "old"): folder(FID("a", "old"), "sendonly", "/data/repo/alt")}
+	old := map[string]jsonx.Map{FID("a", "old"): folder(FID("a", "old"), "sendonly", "/sources/old")}
 	p, _ := plan("a", Nodes(N("a"), N("b"), N("c")), old, "secret", nil)
 	want := []Removal{{FID("a", "old"), "", "folder is no longer backed up - share stopped"}}
 	if !reflect.DeepEqual(p.Remove, want) {
@@ -185,7 +185,7 @@ func TestOwnerKeepsSharingWithDrainingHolder(t *testing.T) {
 	o := ns[old]
 	o.Holding = map[string]model.Holding{f: {}}
 	ns[old] = o
-	cur := map[string]jsonx.Map{f: folder(f, "sendonly", "/data/repo/docs", dev(old, "secret"))}
+	cur := map[string]jsonx.Map{f: folder(f, "sendonly", "/sources/docs", dev(old, "secret"))}
 	p, _ := plan("a", ns, cur, "secret", nil)
 	if _, ok := specs(p)[f].Devices[old]; !ok {
 		t.Fatal("old holder missing")
@@ -218,7 +218,7 @@ func TestStableWhenInSync(t *testing.T) {
 	in := base("ID-A", ns, pl)
 	in.StFolders, in.StDevices = st, devices
 	for f, r := range ns["ID-A"].Repos {
-		in.OwnRepos[f] = OwnRepo{Path: "/data/repo/" + r.Slug, Label: r.Label}
+		in.OwnRepos[f] = OwnRepo{Path: "/sources/" + r.Slug, Label: r.Label}
 	}
 	for f, tgts := range pl.Targets {
 		if contains(tgts, "ID-A") {
@@ -307,7 +307,7 @@ func TestHolderSharesWithReplacementAndReplacementReceives(t *testing.T) {
 	// replacement device: receive only, with the folder password for the holders
 	in = base("ID-VPC2", ns, pl)
 	in.StPassword, in.MeshDir = "pw", "/m"
-	in.Recover = map[string]Recover{f: {"/data/repo/rc-x", pl.Targets[f]}}
+	in.Recover = map[string]Recover{f: {"/sources/home/restored-x", pl.Targets[f]}}
 	s = specs(Make(in))[f]
 	want := map[string]string{}
 	for _, h := range pl.Targets[f] {
@@ -321,7 +321,7 @@ func TestHolderSharesWithReplacementAndReplacementReceives(t *testing.T) {
 	for _, h := range pl.Targets[f] {
 		devs = append(devs, dev(h, "pw"))
 	}
-	in.StFolders = map[string]jsonx.Map{f: folder(f, "receiveonly", "/data/repo/rc-x", devs...)}
+	in.StFolders = map[string]jsonx.Map{f: folder(f, "receiveonly", "/sources/home/restored-x", devs...)}
 	for _, r := range Make(in).Remove {
 		if r.ID == f {
 			t.Fatal(r)

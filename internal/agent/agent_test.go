@@ -13,9 +13,9 @@ import (
 	"github.com/vgottselig/meshdisk/internal/jsonx"
 	"github.com/vgottselig/meshdisk/internal/mesh"
 	"github.com/vgottselig/meshdisk/internal/model"
-	"github.com/vgottselig/meshdisk/internal/placement"
 	"github.com/vgottselig/meshdisk/internal/prefs"
 	"github.com/vgottselig/meshdisk/internal/realtime"
+	"github.com/vgottselig/meshdisk/internal/reconcile"
 )
 
 // --- members: leaving, excluding, removing ---------------------------------------
@@ -33,8 +33,92 @@ func TestRemoveSelfNeedsLeavingAndEmptyHolding(t *testing.T) {
 		t.Fatal("removed with held copies")
 	}
 	a.lastHolding = map[string]model.Holding{}
-	if err := a.RemoveSelf(); err != nil || !LoadState(a.S).Removed {
+	if err := a.RemoveSelf(); err != nil {
 		t.Fatal(err)
+	}
+	if sw := LoadState(a.S).Switching; sw == nil || sw.ID != "" { // leave only, no new group
+		t.Fatal(sw)
+	}
+}
+
+// After leaving, nothing of the group is left – as before joining.
+func TestLeavingLeavesNoTraces(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := newAgent(t, cfg, "a", "ME")
+	src := filepath.Join(cfg, "sources")
+	photos := filepath.Join(src, "Photos")
+	_ = os.MkdirAll(photos, 0o755)
+	withSources(a, src)
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}, "SIB": {ID: "SIB"}, "OLD": {ID: "OLD"}} }
+	a.ReadInvites = func() map[string]model.Invite { return nil }
+	a.SiblingsFn = func(model.Nodes) []string { return []string{"SIB"} }
+	a.WriteRemoval = func(id, by, name string) error { return nil }
+	_ = a.Mesh.EnsureLayout()
+	_ = a.Mesh.InitGroup(jsonx.Map{"name": "Old group"})
+	if err := a.ShareDeviceAdd(phone, "Tablet"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "share": []any{"SIB", phone}}}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = a.Prefs.AddReceived(prefs.Received{ID: "md-repo-sib-x", Path: filepath.Join(src, "FromSib"), Label: "x"})
+	inbox := filepath.Join(cfg, "inbox", "OLD")
+	outbox := filepath.Join(a.S.HoldDir, ".outbox", "OLD")
+	_ = os.MkdirAll(inbox, 0o755)
+	_ = os.MkdirAll(outbox, 0o755)
+	st := LoadState(a.S)
+	st.Leaving, st.Founder = true, true
+	st.InviteCodes = map[string]InviteCode{"c": {}}
+	st.RTRequests = map[string]RTRequest{"r": {}}
+	_ = SaveState(a.S, st)
+	if err := a.RemoveSelf(); err != nil {
+		t.Fatal(err)
+	}
+	a.Mesh.Trust.Data.Removed["ME"] = jsonx.Map{"removed": true}
+	a.finishSwitch(LoadState(a.S))
+
+	st = LoadState(a.S)
+	if st.Switching != nil || st.Leaving || st.Removed || st.Founder || len(st.Bootstrap) != 0 ||
+		st.JoinCode != "" || len(st.InviteCodes) != 0 || len(st.RTRequests) != 0 {
+		t.Fatal(st)
+	}
+	if a.Mesh.HasGroup() || len(a.Mesh.Removed()) != 0 {
+		t.Fatal("group or removal left")
+	}
+	for _, p := range []string{inbox, outbox} {
+		if _, err := os.Stat(p); err == nil {
+			t.Fatal(p, "left")
+		}
+	}
+	p := a.Prefs.Get()
+	if len(p.Received) != 0 || !reflect.DeepEqual(p.Sources[0].Share, []string{phone}) || len(p.ShareDevices) != 1 {
+		t.Fatal(p.Received, p.Sources[0].Share, p.ShareDevices) // the tablet (Syncthing only) stays
+	}
+	if !reflect.DeepEqual(sortedStrings(f.deletedDevices), []string{"OLD", "SIB"}) {
+		t.Fatal(f.deletedDevices)
+	}
+}
+
+// Removed by another device of the account (or the "removed" state of an older version):
+// cleaned up right away.
+func TestRemovedByOwnDeviceCleansUp(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}} }
+	a.ReadInvites = func() map[string]model.Invite { return nil }
+	_ = a.Mesh.EnsureLayout()
+	_ = a.Mesh.InitGroup(jsonx.Map{"name": "Old group"})
+	a.Mesh.Trust.Data.Removed["ME"] = jsonx.Map{"removed": true, "removed_by": "SIB"}
+	if !a.leftByOthers(LoadState(a.S)) || a.Mesh.HasGroup() || len(a.Mesh.Removed()) != 0 {
+		t.Fatal("not cleaned up")
+	}
+	if a.leftByOthers(LoadState(a.S)) { // nothing left to do
+		t.Fatal("again")
+	}
+	st := LoadState(a.S)
+	st.Removed = true // older version
+	_ = SaveState(a.S, st)
+	if !a.leftByOthers(LoadState(a.S)) || LoadState(a.S).Removed {
+		t.Fatal("old removed state kept")
 	}
 }
 
@@ -62,14 +146,16 @@ func TestExcludeRules(t *testing.T) {
 func TestRemoveDeviceOnlyOwnAndWithoutOpenRepos(t *testing.T) {
 	a, _ := newAgent(t, t.TempDir(), "a", "ME")
 	a.ReadNodes = func() model.Nodes {
-		return model.Nodes{"X": {ID: "X", Name: "x", Repos: map[string]model.Repo{"r1": {}}}}
+		return model.Nodes{"X": {ID: "X", Name: "x", Repos: map[string]model.Repo{
+			"r1": {Mode: model.Realtime}, "old-archive": {}}}}
 	}
 	a.SiblingsFn = func(model.Nodes) []string { return nil }
 	if a.RemoveDevice("X") == nil {
 		t.Fatal("foreign device removed")
 	}
 	a.SiblingsFn = func(model.Nodes) []string { return []string{"X"} }
-	if err := a.RemoveDevice("X"); err == nil || !strings.Contains(err.Error(), "no device continues") {
+	// only r1 blocks: the archive of an older version cannot be fetched any more
+	if err := a.RemoveDevice("X"); err == nil || !strings.Contains(err.Error(), "1 backup(s) that have not been fetched") {
 		t.Fatal(err)
 	}
 	var calls [][3]string
@@ -77,11 +163,7 @@ func TestRemoveDeviceOnlyOwnAndWithoutOpenRepos(t *testing.T) {
 		calls = append(calls, [3]string{id, by, name})
 		return nil
 	}
-	old := AdoptedFn
-	AdoptedFn = func(model.Nodes) map[placement.Adoption]bool {
-		return map[placement.Adoption]bool{{Folder: "r1", OldOwner: "X"}: true}
-	}
-	defer func() { AdoptedFn = old }()
+	a.recovery = []jsonx.Map{{"folder": "r1", "status": "ready"}}
 	if err := a.RemoveDevice("X"); err != nil || !reflect.DeepEqual(calls, [][3]string{{"X", "ME", "x"}}) {
 		t.Fatal(err, calls)
 	}
@@ -141,9 +223,6 @@ func TestSecondLiveWriterIsDetectedAndHeld(t *testing.T) {
 	if a.Clone == nil || !reflect.DeepEqual(a.Clone.Other, []string{"other"}) || f.pauseAll != 1 {
 		t.Fatal(a.Clone, f.pauseAll)
 	}
-	if a.Backup.Blocked() == "" || a.Backup.RunNow() == nil {
-		t.Fatal("backup not blocked")
-	}
 	b, _ := cloneAgent(t, cfg) // survives a restart
 	if b.Clone == nil {
 		t.Fatal("forgotten after restart")
@@ -167,7 +246,7 @@ func TestKeepResolvesAndOldFilesDoNotRetrigger(t *testing.T) {
 		t.Fatal(err, f.resumeAll)
 	}
 	a.CheckClone()
-	if a.Clone != nil || LoadState(a.S).Clone != nil || a.Backup.Blocked() != "" {
+	if a.Clone != nil || LoadState(a.S).Clone != nil {
 		t.Fatal(a.Clone)
 	}
 }
@@ -212,7 +291,7 @@ func TestRunningOneStaysNewcomerBecomesOwnDevice(t *testing.T) {
 	b.BecomeAccountDevice = func() { called++ }
 	twoWrites(t, cfg, b.started.Add(-72*time.Hour)) // running for days
 	b.CheckClone()
-	if called != 1 || b.Clone == nil || !b.Clone.Auto || b.Backup.Blocked() == "" {
+	if called != 1 || b.Clone == nil || !b.Clone.Auto {
 		t.Fatal(called, b.Clone)
 	}
 }
@@ -385,9 +464,13 @@ func TestOldRejectionsBeforeStartDoNotCount(t *testing.T) {
 func TestCodeLetsNewDeviceInOnce(t *testing.T) {
 	root := t.TempDir()
 	member, mf := newAgent(t, filepath.Join(root, "anna"), "anna", strings.Repeat("A", 56))
-	nw, nf := newAgent(t, filepath.Join(root, "neu"), "neu", strings.Repeat("N", 56))
-	r, err := member.CreateInviteCode("bernd")
-	if err != nil || !strings.HasPrefix(jsonx.Str(r["code"]), "meshdisk:") || !member.Mesh.HasGroup() {
+	nw, nf := newAgent(t, filepath.Join(root, "new"), "new", strings.Repeat("N", 56))
+	if _, err := member.CreateInviteCode("bernd", ""); err == nil || member.Mesh.HasGroup() {
+		t.Fatal("founded without a group name")
+	}
+	r, err := member.CreateInviteCode("bernd", "Family")
+	if err != nil || !strings.HasPrefix(jsonx.Str(r["code"]), "meshdisk:") || !member.Mesh.HasGroup() ||
+		member.Mesh.ReadGroup().Name != "Family" || !member.Founder() {
 		t.Fatal(r, err) // the first invitation founds
 	}
 	if err := nw.Join(jsonx.Str(r["code"]), ""); err != nil { // only the code goes from anna to the new device
@@ -397,7 +480,7 @@ func TestCodeLetsNewDeviceInOnce(t *testing.T) {
 	if st.Bootstrap[0].ID != strings.Repeat("A", 56) {
 		t.Fatal(st)
 	}
-	nf.devices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "neu"}}
+	nf.devices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "new"}}
 	nw.AdvertiseJoin(st, model.Nodes{}, nil)
 	advertised := jsonx.Str(nf.patchedDevices[len(nf.patchedDevices)-1]["name"])
 	if !strings.Contains(advertised, "[meshdisk-invite:") {
@@ -417,7 +500,7 @@ func TestCodeLetsNewDeviceInOnce(t *testing.T) {
 
 func TestExpiredOrBadCode(t *testing.T) {
 	member, mf := newAgent(t, t.TempDir(), "anna", strings.Repeat("A", 56))
-	if _, err := member.CreateInviteCode(""); err != nil {
+	if _, err := member.CreateInviteCode("", "Family"); err != nil {
 		t.Fatal(err)
 	}
 	var secret string
@@ -562,20 +645,24 @@ func TestShareOnlyWithOwnDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos,
-		"share": []any{"PC", phone}, "mode": "archive"}}}); err != nil {
+		"share": []any{"PC", phone}}}}); err != nil {
 		t.Fatal(err)
 	}
-	specs := a.ShareSpecs(r.nodes)
-	if len(specs) != 1 {
-		t.Fatal(specs)
+	// the share runs in the backed-up folder itself
+	own := a.PlanOwnRepos()
+	if len(own) != 1 {
+		t.Fatal(own)
 	}
 	var fid string
-	for k, s := range specs {
+	for k, s := range own {
 		fid = k
 		if s.Path != r.photos || s.Label != "Photos" || s.Type != "sendreceive" ||
-			!reflect.DeepEqual(s.Devices, []string{"PC", phone}) {
+			!reflect.DeepEqual(s.Plain, []string{"PC", phone}) {
 			t.Fatal(s)
 		}
+	}
+	if a.ShareFID(a.Prefs.Get().Sources[0]) != fid {
+		t.Fatal("share in a separate folder")
 	}
 	// the group only learns about account devices, not about the device with Syncthing only
 	pub := a.PublishedShares()
@@ -612,14 +699,16 @@ func TestDeviceThatJoinsOtherAccountIsBlocked(t *testing.T) {
 	r := newShareRig(t)
 	_ = r.a.ShareDeviceAdd(phone, "Tablet")
 	if _, err := r.a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos,
-		"share": []any{phone}, "mode": "archive"}}}); err != nil {
+		"share": []any{phone}}}}); err != nil {
 		t.Fatal(err)
 	}
+	if !contains(r.a.ShareAllowed(r.nodes), phone) {
+		t.Fatal("own device not allowed")
+	}
 	r.nodes[phone] = model.Node{ID: phone, Name: "someone"}
-	for _, s := range r.a.ShareSpecs(r.nodes) {
-		if len(s.Devices) != 0 {
-			t.Fatal(s)
-		}
+	// the reconciliation only shares in plain text with allowed devices (OwnDevices)
+	if contains(r.a.ShareAllowed(r.nodes), phone) {
+		t.Fatal("device of another account still allowed")
 	}
 }
 
@@ -680,7 +769,7 @@ func rtRig(t *testing.T) (*Agent, string) {
 	return a, photos
 }
 
-func TestNewFolderIsRealtimeAndNotAResticSource(t *testing.T) {
+func TestNewFolderIsSharedDirectly(t *testing.T) {
 	a, photos := rtRig(t)
 	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "copies": 1}}}); err != nil {
 		t.Fatal(err)
@@ -690,23 +779,18 @@ func TestNewFolderIsRealtimeAndNotAResticSource(t *testing.T) {
 		t.Fatal(own)
 	}
 	var fid string
-	for k, src := range own {
+	for k := range own {
 		fid = k
-		if src.Mode != prefs.Realtime || !strings.HasPrefix(fid, "md-repo-anna-") {
-			t.Fatal(fid, src)
+		if !strings.HasPrefix(fid, "md-repo-anna-") {
+			t.Fatal(fid)
 		}
-	}
-	if a.Backup.RunNow() == nil { // no restic
-		t.Fatal("real-time folder in the archive")
 	}
 	info := a.PlanOwnRepos()[fid]
 	if info.Path != photos || info.Type != "sendonly" {
 		t.Fatal(info)
 	}
-	// switching the mode yields a different folder
-	_, _ = a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": photos, "copies": 1, "mode": "archive"}}})
-	if _, ok := a.OwnRepos()[fid]; ok {
-		t.Fatal("same ID after switching")
+	if r := a.Report(nil).Repos[fid]; r.Mode != model.Realtime || r.KeepDays != 30 {
+		t.Fatal(r) // holders keep versions only for folders marked like this
 	}
 }
 
@@ -739,5 +823,89 @@ func TestVersionsListingDecryptedAndForgedEntriesDropped(t *testing.T) {
 		len(files[0].Versions) != 1 || files[0].Versions[0].Tag != "20261205-195346" ||
 		files[0].Versions[0].Time != "2026-12-05T19:53:46" {
 		t.Fatal(files)
+	}
+}
+
+// --- switching groups --------------------------------------------------------------
+
+func TestJoinWhileInGroupSwitches(t *testing.T) {
+	cfg := t.TempDir()
+	a, f := newAgent(t, cfg, "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}, "OLD": {ID: "OLD", Name: "old"}} }
+	a.ReadInvites = func() map[string]model.Invite { return nil }
+	var removals []string
+	a.WriteRemoval = func(id, by, name string) error { removals = append(removals, id+"/"+by); return nil }
+	_ = a.Mesh.EnsureLayout()
+	_ = a.Mesh.InitGroup(jsonx.Map{"name": "Old group"})
+	st := LoadState(a.S)
+	st.Founder, st.Excluded = true, map[string]string{"X": "x"}
+	_ = SaveState(a.S, st)
+	newID := strings.Repeat("N", 56)
+	if err := a.Join(newID, "tcp://new:22000"); err != nil {
+		t.Fatal(err)
+	}
+	st = LoadState(a.S)
+	if st.Switching == nil || st.Switching.ID != newID || st.Switching.From != "Old group" ||
+		!reflect.DeepEqual(removals, []string{"ME/ME"}) || len(st.Bootstrap) != 0 {
+		t.Fatal(st.Switching, removals, st.Bootstrap)
+	}
+	if !a.switchReady(st.Switching) { // nobody connected: right away
+		t.Fatal("not ready")
+	}
+	a.Mesh.Trust.Data.Removed["ME"] = jsonx.Map{"removed": true} // my removal from the old group
+	a.finishSwitch(st)
+	if len(a.Mesh.Removed()) != 0 {
+		t.Fatal("still removed")
+	}
+	st = LoadState(a.S)
+	if st.Switching != nil || st.Founder || a.Founder() || len(st.Excluded) != 0 ||
+		!reflect.DeepEqual(st.Bootstrap, []reconcile.Bootstrap{{ID: newID, Address: "tcp://new:22000"}}) {
+		t.Fatal(st)
+	}
+	if !reflect.DeepEqual(f.deletedDevices, []string{"OLD"}) || a.Mesh.HasGroup() {
+		t.Fatal(f.deletedDevices, a.Mesh.HasGroup())
+	}
+	if _, err := os.Stat(filepath.Join(a.S.MeshDir(), "nodes")); err != nil {
+		t.Fatal("group folder not recreated")
+	}
+}
+
+func TestJoinWhileAloneDoesNotSwitch(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}} }
+	a.WriteRemoval = func(id, by, name string) error { t.Fatal("removal written"); return nil }
+	if err := a.Join(strings.Repeat("N", 56), ""); err != nil {
+		t.Fatal(err)
+	}
+	if st := LoadState(a.S); st.Switching != nil || len(st.Bootstrap) != 1 {
+		t.Fatal(st)
+	}
+	if a.Join("ME", "") == nil {
+		t.Fatal("own ID accepted")
+	}
+}
+
+// Disconnect only once an old member has the removal (or nobody is connected, or after 2 min).
+func TestSwitchWaitsForRemovalAtOldMember(t *testing.T) {
+	a, f := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}, "OLD": {ID: "OLD"}} }
+	sw := &Switching{Since: model.ISO(model.Now())}
+	f.connections = map[string]jsonx.Map{"OLD": {"connected": true}}
+	f.file = jsonx.Map{"availability": []any{jsonx.Map{"id": "ME"}}}
+	if a.switchReady(sw) {
+		t.Fatal("ready although only I have the removal")
+	}
+	f.file = jsonx.Map{"availability": []any{jsonx.Map{"id": "ME"}, jsonx.Map{"id": "OLD"}}}
+	if !a.switchReady(sw) {
+		t.Fatal("not ready although OLD has it")
+	}
+	f.file, f.connections = nil, nil
+	if !a.switchReady(sw) {
+		t.Fatal("nobody connected: must not wait")
+	}
+	f.connections = map[string]jsonx.Map{"OLD": {"connected": true}}
+	sw.Since = model.ISO(model.Now().Add(-3 * time.Minute))
+	if !a.switchReady(sw) {
+		t.Fatal("no timeout")
 	}
 }

@@ -50,13 +50,13 @@ func TestDecryptsRealSyncthingNames(t *testing.T) {
 func TestWrongKeyIsRejected(t *testing.T) {
 	d := load(t)
 	enc, _ := SplitVersion(d.Versions[0])
-	if _, err := DecryptName(enc, FolderKey(d.FolderID, "falsch")); err == nil {
+	if _, err := DecryptName(enc, FolderKey(d.FolderID, "wrong")); err == nil {
 		t.Fatal("wrong key accepted")
 	}
 }
 
 func TestEncryptMatchesDecrypt(t *testing.T) {
-	key := FolderKey("ordner", "pw")
+	key := FolderKey("folder", "pw")
 	if n, err := DecryptName(EncryptName("2026/holiday.jpg", key), key); err != nil || n != "2026/holiday.jpg" {
 		t.Fatal(n, err)
 	}

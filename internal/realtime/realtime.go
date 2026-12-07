@@ -1,7 +1,7 @@
-// Package realtime: real-time mode – folders encrypted continuously via Syncthing at the
+// Package realtime: folders encrypted continuously via Syncthing at the
 // holders, versions kept there.
 //
-// The owner shares the folder directly (without an archive) with the holders as "untrusted":
+// The owner shares the folder directly with the holders as "untrusted":
 // Syncthing encrypts every file individually, including its name. The holders keep the folder
 // with staggered file versioning; deleted and overwritten versions end up encrypted in
 // .stversions.

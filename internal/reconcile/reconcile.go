@@ -58,8 +58,8 @@ type Plan struct {
 
 func (p Plan) Empty() bool { return len(p.Devices) == 0 && len(p.Folders) == 0 && len(p.Remove) == 0 }
 
-// OwnRepo: an own backed-up folder. In the archive the restic repository (send only), in
-// real-time the folder itself – encrypted to the holders, in plain text to own devices (Plain).
+// OwnRepo: an own backed-up folder – encrypted to the holders, in plain text to own devices
+// (Plain).
 type OwnRepo struct {
 	Path  string
 	Label string

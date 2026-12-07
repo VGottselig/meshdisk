@@ -15,9 +15,10 @@
     <img src="/favicon.svg" alt=""><span class="brand">MeshDisk</span>
     <nav>
       <a href="#how">So funktioniert's</a>
-      <a href="#modes">Echtzeit oder Archiv</a>
       <a href="#install">Installation</a>
+      <a href="https://livedemo.meshdisk.com/?lang=de">Live-Demo</a>
       <a href="#faq">Fragen</a>
+      <a href="https://github.com/VGottselig/meshdisk">GitHub</a>
       <a class="lang" href="/">English</a>
     </nav>
   </header>
@@ -31,6 +32,7 @@
         verschlüsselte Kopien der Ordner der anderen – ohne Cloud, ohne Abo, ohne zentralen Server.</p>
       <a class="btn" href="#install">Loslegen</a>
       <a class="btn ghost" href="#how">So funktioniert's</a>
+      <a class="btn ghost" href="https://livedemo.meshdisk.com/?lang=de">Live-Demo ansehen</a>
     </div>
     <img class="shot" src="/img/overview-de.png" alt="MeshDisk-Oberfläche: Übersicht mit Sicherungen und Gruppenmitgliedern">
   </div>
@@ -46,7 +48,7 @@
       <div class="card"><h3>🔑 Ein einziges Geheimnis</h3>
         <p>Ein Notfall-Schlüssel im Passwortmanager genügt, um nach einem Totalverlust alles zurückzuholen.</p></div>
       <div class="card"><h3>🗑️ Papierkorb statt Sofortlöschen</h3>
-        <p>Gelöschte und geänderte Dateien bleiben 30 Tage (einstellbar) wiederherstellbar – Schutz vor Versehen und Ransomware.</p></div>
+        <p>Gelöschte und geänderte Dateien bleiben 30 Tage (einstellbar) bei den Mitgliedern mit deiner Kopie wiederherstellbar – Schutz vor Versehen und Ransomware.</p></div>
       <div class="card"><h3>🔁 Sync mit eigenen Geräten</h3>
         <p>Gesicherte Ordner zusätzlich als normale Dateien auf Laptop oder Tablet, in beide Richtungen abgeglichen.</p></div>
       <div class="card"><h3>🏠 Mehrere Geräte pro Konto</h3>
@@ -62,29 +64,17 @@
         <li><strong>Eine Person gründet eine Gruppe</strong> und lädt die anderen mit einem Einladungscode ein.</li>
         <li><strong>Jeder wählt die Ordner</strong>, die gesichert werden, und wie viele Kopien es geben soll, und stellt Speicher für die anderen bereit.</li>
         <li><strong>MeshDisk verteilt die Kopien</strong> in der Gruppe – nie zweimal im selben Haus, bevorzugt auf Geräte, die rund um die Uhr laufen.</li>
-        <li><strong>Wiederherstellen</strong> einzelner Dateien oder ganzer Ordner in der Oberfläche – oder alles nach dem Verlust eines Geräts, mit dem Notfall-Schlüssel.</li>
+        <li><strong>Wiederherstellen</strong> einzelner Dateien und älterer Fassungen in der Oberfläche – oder alles nach dem Verlust eines Geräts, mit dem Notfall-Schlüssel.</li>
       </ol>
       <img src="/img/wizard-de.png" alt="Einrichtungsassistent">
     </div>
-    <p class="note">Unter der Haube: <a href="https://syncthing.net">Syncthing</a> überträgt die Daten und verschlüsselt sie für die anderen Mitglieder,
-      <a href="https://restic.net">restic</a> hält kompakte, deduplizierte Stände. MeshDisk ist ein einzelnes Go-Programm, das die Gruppe organisiert.</p>
-  </section>
-
-  <section id="modes">
-    <h2>Echtzeit oder Archiv – pro Ordner</h2>
-    <table>
-      <tr><th></th><th>Echtzeit (Standard)</th><th>Archiv</th></tr>
-      <tr><td>So funktioniert es</td><td>Jede Änderung geht sofort verschlüsselt zu den anderen; gelöschte und überschriebene Fassungen behalten sie</td><td>Feste Stände nach Zeitplan als verschlüsseltes Archiv</td></tr>
-      <tr><td>Zusätzlicher Platz bei dir</td><td>keiner</td><td>etwa die Ordnergröße</td></tr>
-      <tr><td>Platz bei den anderen</td><td>volle Größe, dazu jede alte Fassung</td><td>komprimiert, Doppeltes nur einmal</td></tr>
-      <tr><td>Einzelne Datei zurückholen</td><td>ja, solange ein Mitglied mit deiner Kopie erreichbar ist</td><td>ja, auch ohne Verbindung</td></tr>
-      <tr><td>Gut für</td><td>Fotos, Videos, Musik</td><td>Dokumente und alles, was sich oft ändert</td></tr>
-    </table>
+    <p class="note">Unter der Haube: <a href="https://syncthing.net">Syncthing</a> überträgt jede Änderung sofort, verschlüsselt sie für die
+      anderen Mitglieder und hält dort gelöschte und überschriebene Fassungen vor. MeshDisk ist ein einzelnes Go-Programm, das die Gruppe organisiert.</p>
   </section>
 
   <section id="install">
     <h2>Installation</h2>
-    <p>Voraussetzung: Docker mit Compose. Einen Ordner anlegen, das hier als <code>docker-compose.yml</code> speichern und die zu sichernden Ordner anpassen:</p>
+    <p>Voraussetzung: Docker mit Compose. Einen Ordner anlegen, das hier als <code>docker-compose.yml</code> speichern und den Pfad unter <code>/sources</code> anpassen (z. B. dein Home-Verzeichnis):</p>
 <pre><code>services:
   meshdisk:
     image: {{DOCKER_IMAGE}}:latest
@@ -98,15 +88,15 @@
       TZ: Europe/Berlin
     volumes:
       - ./data/config:/config        # Schlüssel, Einstellungen – nie löschen!
-      - ./data/repo:/data/repo       # deine verschlüsselte Sicherung
       - ./data/hold:/data/hold       # Kopien der anderen
-      - ./data/restore:/restore      # hierhin wird wiederhergestellt
-      - /home/ich/Dokumente:/sources/Dokumente:ro
-      - /home/ich/Fotos:/sources/Fotos:ro</code></pre>
-<pre><code>mkdir -p data/{config,repo,hold,restore} &amp;&amp; sudo chown -R 1000:1000 data
+      - /home/ich:/sources/home      # die Ordner wählst du in der Oberfläche</code></pre>
+<pre><code>mkdir -p data/{config,hold} &amp;&amp; sudo chown -R 1000:1000 data
 docker compose up -d</code></pre>
     <p>Dann <code>http://&lt;dein-gerät&gt;:22080</code> öffnen – der Einrichtungsassistent fragt alles Weitere ab
       (oben rechts auf <strong>DE</strong> umschalten). Später aktualisieren mit <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+    <p class="note">Alle Optionen erklärt die kommentierte
+      <a href="https://github.com/VGottselig/meshdisk/blob/main/docker-compose.yml">docker-compose.yml</a> (englisch). Das Image
+      <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}"><code>{{DOCKER_IMAGE}}</code></a> auf Docker Hub läuft auf amd64 und arm64.</p>
   </section>
 
   <section id="faq">
@@ -130,7 +120,8 @@ docker compose up -d</code></pre>
 
 <footer>
   <div class="wrap">
-    MeshDisk {{VERSION}} · freie Software unter der GNU AGPL-3.0 · basiert auf Syncthing und restic ·
+    MeshDisk {{VERSION}} · freie Software unter der GNU AGPL-3.0 · basiert auf Syncthing ·
+    <a href="https://github.com/VGottselig/meshdisk">Quellcode</a> · <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a> ·
     <a href="/">English</a>
   </div>
 </footer>

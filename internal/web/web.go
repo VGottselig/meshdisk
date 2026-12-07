@@ -72,10 +72,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(401)
 		return
 	}
-	switch r.Method {
-	case http.MethodGet, http.MethodHead:
+	readOnly := s.A.S.ReadOnly || s.A.S.LiveDemo
+	switch {
+	case s.A.S.LiveDemo && r.Method == http.MethodPost && p != "/api/invite-code":
+		errJSON(w, 403, "Live demo: only invite codes can be created here")
+	case readOnly && r.Method == http.MethodPost && !s.A.S.LiveDemo:
+		errJSON(w, 403, "Demo: read-only – install MeshDisk to try this yourself")
+	case readOnly && p == "/api/secret":
+		errJSON(w, 403, "Demo: the recovery key is not shown")
+	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		s.get(w, r)
-	case http.MethodPost:
+	case r.Method == http.MethodPost:
 		s.post(w, r)
 	default:
 		errJSON(w, 405, "method not allowed")
@@ -86,6 +93,15 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	q := r.URL.Query()
 	a := s.A
+	if strings.HasPrefix(p, "/fonts/") && strings.HasSuffix(p, ".woff2") {
+		b, err := static.ReadFile("static/fonts/" + path.Base(p)) // no ../
+		if err != nil {
+			errJSON(w, 404, "not found")
+			return
+		}
+		send(w, 200, b, "font/woff2")
+		return
+	}
 	if strings.HasPrefix(p, "/i18n/") && strings.HasSuffix(p, ".json") {
 		b, err := static.ReadFile("static/i18n/" + path.Base(p)) // no ../
 		if err != nil {
@@ -99,11 +115,14 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	case "/", "/index.html":
 		b, _ := static.ReadFile("static/index.html")
 		send(w, 200, b, "text/html; charset=utf-8")
+	case "/favicon.svg":
+		b, _ := static.ReadFile("static/favicon.svg")
+		send(w, 200, b, "image/svg+xml")
 	case "/api/status":
 		sendJSON(w, 200, a.Snapshot())
 	case "/api/secret":
 		sendJSON(w, 200, map[string]string{"recovery_key": a.S.RecoveryKey,
-			"repo_password": a.S.RepoPassword, "folder_password": a.S.StPassword})
+			"folder_password": a.S.StPassword})
 	case "/api/browse":
 		res, err := a.Prefs.Browse(q.Get("path"))
 		reply(w, res, err)
@@ -112,47 +131,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		reply(w, res, err)
 	case "/api/storage-candidates":
 		sendJSON(w, 200, map[string]any{"candidates": a.Prefs.StorageCandidates(true)})
-	case "/api/restore/snapshots":
-		if !need(w, q.Get("slug")) {
-			return
-		}
-		res, err := a.Backup.Snapshots(q.Get("slug"), 100)
-		reply(w, map[string]any{"snapshots": res}, err)
-	case "/api/restore/ls":
-		if !need(w, q.Get("slug"), q.Get("snap")) {
-			return
-		}
-		pth := q.Get("path")
-		if pth == "" {
-			pth = "/"
-		}
-		res, err := a.Backup.Ls(q.Get("slug"), q.Get("snap"), pth)
-		reply(w, res, err)
-	case "/api/restore/versions":
-		if !need(w, q.Get("slug"), q.Get("path")) {
-			return
-		}
-		res, err := a.Backup.Versions(q.Get("slug"), q.Get("path"))
-		reply(w, map[string]any{"versions": res}, err)
-	case "/api/restore/trash":
-		if !need(w, q.Get("slug")) {
-			return
-		}
-		res, err := a.Backup.Trash(q.Get("slug"))
-		reply(w, map[string]any{"files": res}, err)
 	default:
 		errJSON(w, 404, "not found")
 	}
-}
-
-func need(w http.ResponseWriter, vals ...string) bool {
-	for _, v := range vals {
-		if v == "" {
-			errJSON(w, 400, "parameter missing")
-			return false
-		}
-	}
-	return true
 }
 
 // reply: result or error (400 with a message for the web UI).
@@ -184,19 +165,6 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a := s.A
-	if r.URL.Path == "/api/restore" {
-		if str(d, "slug") == "" || str(d, "snap") == "" || str(d, "path") == "" {
-			errJSON(w, 400, "parameter missing")
-			return
-		}
-		target, err := a.Backup.Restore(str(d, "slug"), str(d, "snap"), str(d, "path"))
-		if err != nil {
-			errJSON(w, 400, err.Error())
-			return
-		}
-		sendJSON(w, 200, map[string]any{"ok": true, "target": target})
-		return
-	}
 	var result any
 	switch r.URL.Path {
 	case "/api/invite":
@@ -216,11 +184,10 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	case "/api/name":
 		err = a.SetName(str(d, "name"))
 	case "/api/recovery/start":
-		err = a.RecoverStart(str(d, "folder"))
+		err = a.RecoverStart(str(d, "folder"), str(d, "dest"))
 	case "/api/recovery/stop":
 		err = a.RecoverStop(str(d, "folder"))
-	case "/api/recovery/adopt":
-		err = a.RecoverAdopt(str(d, "folder"), str(d, "path"), d["copies"])
+
 	case "/api/recovery/retire":
 		err = a.Retire(str(d, "device_id"))
 	case "/api/setup/finish":
@@ -229,10 +196,9 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		result, err = a.UpdatePrefs(d)
 	case "/api/group/found":
 		err = a.FoundGroup(str(d, "name"))
-	case "/api/backup-now":
-		err = a.Backup.RunNow()
+
 	case "/api/invite-code":
-		result, err = a.CreateInviteCode(str(d, "name"))
+		result, err = a.CreateInviteCode(str(d, "name"), str(d, "group"))
 	case "/api/exclude":
 		on := true
 		if v, ok := d["on"]; ok {
@@ -256,7 +222,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	case "/api/share/leave":
 		err = a.ShareLeave(str(d, "id"))
 	case "/api/rt/restore":
-		_, err = a.RTRestore(str(d, "folder"), str(d, "path"), str(d, "tag"))
+		_, err = a.RTRestore(str(d, "folder"), str(d, "path"), str(d, "tag"), str(d, "dest"))
 	default:
 		errJSON(w, 404, "not found")
 		return

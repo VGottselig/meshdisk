@@ -84,8 +84,6 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 			"own_account":   ownAcct[nid],
 		})
 	}
-	bstate := a.Backup.Status()
-	brepos, _ := bstate["repos"].(jsonx.Map)
 	own := a.OwnRepos()
 	fids := make([]string, 0, len(own))
 	for fid := range own {
@@ -115,20 +113,11 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 			replicas = append(replicas, jsonx.Map{"id": t, "name": nodeName(nodes, t),
 				"pct": r.Replicas[t].Pct, "target": contains(targets, t)})
 		}
-		bk := brepos[src.Slug]
-		if bk == nil {
-			bk = jsonx.Map{}
-		}
-		mode := src.Mode
-		if mode == "" {
-			mode = "archive"
-		}
 		repoTotal += r.SizeGB
 		folders = append(folders, jsonx.Map{
 			"folder_id": fid, "slug": src.Slug, "path": src.Path,
 			"label": filepath.Base(src.Path), "copies": src.Copies,
-			"writable": writableDir(src.Path), "mode": mode, "size_gb": r.SizeGB,
-			"backup": bk, "replicas": replicas,
+			"writable": writableDir(src.Path), "size_gb": r.SizeGB, "replicas": replicas,
 		})
 	}
 	holding := []jsonx.Map{}
@@ -139,7 +128,7 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 			owner = nodeName(nodes, pl.Owners[f])
 		}
 		holding = append(holding, jsonx.Map{"folder": f, "owner": owner,
-			"gb": jsonx.Round(float64(h.Bytes)/gb, 3), "state": h.State, "path": h.Path,
+			"gb": jsonx.Round(float64(h.Bytes)/gb, 6), "state": h.State, "path": h.Path,
 			"pull_errors": h.PullErrors, "heals": a.Healer.Heals[f]})
 	}
 	a.mu.Lock()
@@ -152,7 +141,7 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		d := fsx.Disk(x.Path)
 		storages = append(storages, jsonx.Map{"path": x.Path, "offered_gb": x.OfferedGB,
 			"total_gb": d.TotalGB, "free_gb": d.FreeGB, "used_gb": d.UsedGB,
-			"held_gb": jsonx.Round(heldByPath[x.Path], 3)})
+			"held_gb": jsonx.Round(heldByPath[x.Path], 6)})
 	}
 	pending := []jsonx.Map{}
 	for _, id := range sortedKeysV(invites) {
@@ -205,9 +194,8 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 	snap := jsonx.Map{
 		"ready": true, "version": version.Version, "updated": model.ISO(now),
 		"prefs":         p,
-		"backup":        bstate,
 		"storages":      storages,
-		"held_gb":       jsonx.Round(heldGB, 3),
+		"held_gb":       jsonx.Round(heldGB, 6),
 		"used_quota_gb": jsonx.Round(usedAll, 4),
 		// account: other own devices and their share of the quota
 		"account": jsonx.Map{"devices": sibNames,
@@ -218,7 +206,6 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		"me": jsonx.Map{"id": a.Me, "name": a.S.Name, "address": a.S.Address,
 			"name_source": a.S.NameSource, "offered_gb": a.Prefs.OfferedGB(),
 			"donate_gb": p.DonateGB, "repo_gb": jsonx.Round(repoTotal, 6),
-			"repo_dir": a.S.RepoDir, "restore_dir": a.S.RestoreDir,
 			"leaving":         mine.Leaving,
 			"can_remove_self": mine.Leaving && len(mine.Holding) == 0},
 		"removed_self":       removedSelf,
@@ -239,7 +226,11 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		"syncthing_version": stVersion,
 		"key_changeable":    a.KeyChangeable(),
 		"clone":             clone,
-		"syncthing_gui":     a.S.StGUIPassword != "",
+		"syncthing_gui":     a.S.StGUIPassword != "" && !a.S.ReadOnly && !a.S.LiveDemo,
+		"read_only":         a.S.ReadOnly,
+		"live_demo":         a.S.LiveDemo,
+		"has_group":         a.Mesh.HasGroup() || len(state.Bootstrap) > 0,
+		"switching":         state.Switching,
 		"events":            events,
 		"recovery":          recovery,
 		"shares":            shares,

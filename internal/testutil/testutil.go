@@ -19,7 +19,7 @@ var Now = time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 var G = config.GroupDefaults()
 
 // FID: folder ID of a test node.
-func FID(name, slug string) string { return config.RepoFolderID(name, slug, TestKey) }
+func FID(name, slug string) string { return config.FolderID(name, slug, TestKey) }
 
 type spec struct {
 	offered float64

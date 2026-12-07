@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -16,7 +17,6 @@ import (
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
 	"github.com/vgottselig/meshdisk/internal/model"
-	"github.com/vgottselig/meshdisk/internal/placement"
 	"github.com/vgottselig/meshdisk/internal/prefs"
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 	st "github.com/vgottselig/meshdisk/internal/syncthing"
@@ -27,19 +27,21 @@ import (
 // admitted. Whoever can check the proof (a device of the same account or the member who
 // created the invite code) sees it as an "unknown device" and invites it.
 
-// CreateInviteCode: invite code for a new member (my device ID and a secret).
-func (a *Agent) CreateInviteCode(name string) (jsonx.Map, error) {
+// CreateInviteCode: invite code for a new member (my device ID and a secret). Whoever invites
+// while in no group founds one – with the group name given.
+func (a *Agent) CreateInviteCode(name, group string) (jsonx.Map, error) {
 	me := a.myID()
 	if err := a.Mesh.EnsureLayout(); err != nil {
 		return nil, err
 	}
 	state := LoadState(a.S)
 	if !a.Mesh.HasGroup() && len(state.Bootstrap) == 0 {
-		state.Founder = true // whoever invites first founds the group
-		if err := SaveState(a.S, state); err != nil {
+		if strings.TrimSpace(group) == "" {
+			return nil, uerr("Please enter a name for the group – your first invitation founds it")
+		}
+		if err := a.FoundGroup(group); err != nil {
 			return nil, err
 		}
-		_ = a.Mesh.InitGroup(a.S.GroupOverrides)
 		state = LoadState(a.S)
 	}
 	now := model.Now()
@@ -272,7 +274,8 @@ func (a *Agent) RemoveSelf() error {
 	if err := a.WriteRemoval(a.Me, a.Me, a.S.Name); err != nil {
 		return err
 	}
-	state.Removed = true
+	_ = a.ST.Scan(config.MeshFolderID, "removed") // don't wait for the file system watcher
+	state.Switching = &Switching{From: a.Mesh.ReadGroup().Name, Since: model.ISO(model.Now())}
 	if err := SaveState(a.S, state); err != nil {
 		return err
 	}
@@ -280,9 +283,6 @@ func (a *Agent) RemoveSelf() error {
 	a.Wake()
 	return nil
 }
-
-// AdoptedFn: adopted repositories (replaceable for tests).
-var AdoptedFn = placement.Adopted
 
 // RemoveDevice: remove another device of the own account for good (e.g. a lost one).
 func (a *Agent) RemoveDevice(deviceID string) error {
@@ -294,15 +294,15 @@ func (a *Agent) RemoveDevice(deviceID string) error {
 		return uerr("You can only remove devices of your own account")
 	}
 	n := nodes[deviceID]
-	taken := AdoptedFn(nodes)
 	open := 0
-	for fid := range n.Repos {
-		if !taken[placement.Adoption{Folder: fid, OldOwner: deviceID}] {
+	for fid, repo := range n.Repos {
+		// archive of an older version: cannot be fetched any more, does not block
+		if repo.Mode == model.Realtime && !a.fetched(fid) {
 			open++
 		}
 	}
 	if open > 0 {
-		return uerr("%s still has %d backup(s) that no device continues. Continue them under "+
+		return uerr("%s still has %d backup(s) that have not been fetched. Fetch them under "+
 			"“Restore” first, otherwise they would be lost.", nodeName(nodes, deviceID), open)
 	}
 	if err := a.WriteRemoval(deviceID, a.Me, n.Name); err != nil {
@@ -362,6 +362,12 @@ func (a *Agent) Join(deviceID, address string) error {
 	if len(strings.ReplaceAll(deviceID, "-", "")) != 56 {
 		return uerr("Invalid device ID")
 	}
+	if deviceID == a.myID() {
+		return uerr("That is the ID of this device")
+	}
+	if a.InGroup() {
+		return a.startSwitch(deviceID, strings.TrimSpace(address), secret)
+	}
 	state := LoadState(a.S)
 	if secret != "" {
 		state.JoinCode = secret
@@ -381,6 +387,157 @@ func (a *Agent) Join(deviceID, address string) error {
 	return nil
 }
 
+// InGroup: is this device part of a group (with others, founded, joining or removed)?
+// Then joining another group means switching.
+func (a *Agent) InGroup() bool {
+	me := a.myID()
+	for id := range a.ReadNodes() {
+		if id != me {
+			return true
+		}
+	}
+	state := LoadState(a.S)
+	return len(state.Bootstrap) > 0 || state.Removed || a.Mesh.HasGroup()
+}
+
+// startSwitch: leave the current group right away and join another one. The removal is
+// written now; finishSwitch (in the next runs) disconnects once it reached the old group.
+// The old group redistributes what this device held for it; the own folders are uploaded
+// to the new group again.
+func (a *Agent) startSwitch(deviceID, address, secret string) error {
+	me := a.myID()
+	others := false
+	for id := range a.ReadNodes() {
+		others = others || id != me
+	}
+	state := LoadState(a.S)
+	if others && !state.Removed {
+		if err := a.WriteRemoval(me, me, a.S.Name); err != nil {
+			return err
+		}
+		_ = a.ST.Scan(config.MeshFolderID, "removed") // don't wait for the file system watcher
+	}
+	from := a.Mesh.ReadGroup().Name
+	state.Switching = &Switching{ID: deviceID, Address: address, Secret: secret, From: from,
+		Since: model.ISO(model.Now())}
+	if err := SaveState(a.S, state); err != nil {
+		return err
+	}
+	a.Log("Leaving group “" + from + "” to join another group")
+	a.Wake()
+	return nil
+}
+
+// switchReady: may the device disconnect from the old group? As soon as one old member has my
+// removal entry (Syncthing lists it in the file's availability), at the latest after 2 minutes,
+// right away if no old member is connected.
+func (a *Agent) switchReady(sw *Switching) bool {
+	if t, err := model.ParseISO(sw.Since); err != nil || model.Now().Sub(t) > switchWait {
+		return true
+	}
+	old := a.ReadNodes()
+	f := safeObj(a.ST.File(config.MeshFolderID, "removed/"+a.Me+".json"))
+	avail, _ := f["availability"].([]any)
+	for _, x := range avail {
+		if id := st.S(asMap(x), "id"); id != a.Me {
+			if _, member := old[id]; member {
+				return true
+			}
+		}
+	}
+	conns := safeMap(a.ST.Connections())
+	for id := range old {
+		if id != a.Me && st.B(conns[id], "connected") {
+			return false // someone could still receive it: wait
+		}
+	}
+	return true
+}
+
+func asMap(x any) jsonx.Map {
+	m, _ := x.(jsonx.Map)
+	return m
+}
+
+// finishSwitch: disconnect from the old group and remove everything of it – afterwards the
+// device is in the same state as before it ever joined. Then join the new group, if any.
+func (a *Agent) finishSwitch(state State) {
+	sw := state.Switching
+	old := map[string]bool{}
+	for id := range a.ReadNodes() {
+		old[id] = true
+	}
+	for id := range a.ReadInvites() {
+		old[id] = true
+	}
+	for _, b := range state.Bootstrap {
+		old[b.ID] = true
+	}
+	delete(old, a.Me)
+	for _, id := range sortedSet(old) {
+		_ = a.ST.DeleteDevice(id)
+	}
+	// fresh group folder: nothing of the old group may reach the new one
+	_ = a.ST.DeleteFolder(config.MeshFolderID)
+	_ = os.RemoveAll(a.S.MeshDir())
+	_ = a.Mesh.EnsureLayout()
+	if a.Mesh.Trust != nil { // removals and keys of the old group, including my own removal
+		_ = a.Mesh.Trust.Reset()
+	}
+	// requested versions: inbox (as owner) and outboxes (as holder) belonged to the old group;
+	// the copies held for others are removed by the next reconciliation (no longer placed)
+	_ = os.RemoveAll(filepath.Join(a.S.ConfigDir, "inbox"))
+	for _, x := range a.Prefs.Get().Storages {
+		_ = os.RemoveAll(filepath.Join(x.Path, ".outbox"))
+	}
+	_ = os.RemoveAll(filepath.Join(a.S.HoldDir, ".outbox"))
+	if err := a.Prefs.ForgetGroup(); err != nil {
+		a.Log("Shares not cleaned up: " + err.Error())
+	}
+	state.Founder, a.S.Founder = false, false
+	state.Bootstrap = []reconcile.Bootstrap{}
+	state.JoinCode, state.AccountJoin = "", false
+	if sw.ID != "" {
+		state.Bootstrap = []reconcile.Bootstrap{{ID: sw.ID, Address: sw.Address}}
+		state.JoinCode = sw.Secret
+	}
+	state.Leaving, state.Removed = false, false
+	state.Excluded, state.InviteCodes, state.Retired, state.Recovering = nil, nil, nil, nil
+	state.RTRequests, state.Switching = nil, nil
+	if err := SaveState(a.S, state); err != nil {
+		a.Log("Leaving the group failed: " + err.Error())
+		return
+	}
+	a.mu.Lock()
+	a.removedSelf = nil
+	a.mu.Unlock()
+	if sw.ID != "" {
+		a.Log(fmt.Sprintf("Left group “%s” – joining the new group via %s", sw.From, model.Short(sw.ID)))
+	} else {
+		a.Log(fmt.Sprintf("Left group “%s” – this device is in no group now", sw.From))
+	}
+	a.Wake()
+}
+
+// leftByOthers: another device of my account removed this one, or an older version left the
+// device in the "removed" state – clean up right away (nothing to wait for).
+func (a *Agent) leftByOthers(state State) bool {
+	if state.Switching != nil {
+		return false
+	}
+	r, removed := a.Mesh.Removed()[a.Me]
+	by := jsonx.Str(r["removed_by"])
+	if !state.Removed && !(removed && by != "" && by != a.Me) {
+		return false
+	}
+	state.Switching = &Switching{From: a.Mesh.ReadGroup().Name, Since: model.ISO(model.Now())}
+	if by != "" && by != a.Me {
+		a.Log("Removed from the group by another device of your account")
+	}
+	a.finishSwitch(state)
+	return true
+}
+
 // SetLeaving: mark leaving or cancel it.
 func (a *Agent) SetLeaving(leaving bool) error {
 	state := LoadState(a.S)
@@ -397,8 +554,7 @@ func (a *Agent) SetLeaving(leaving bool) error {
 	return nil
 }
 
-var allowedPrefs = map[string]bool{"sources": true, "excludes": true, "schedule": true,
-	"every_hours": true, "daily_time": true, "keep_days": true, "storages": true,
+var allowedPrefs = map[string]bool{"sources": true, "keep_days": true, "storages": true,
 	"donate_gb": true, "bandwidth": true, "availability": true}
 
 // UpdatePrefs: settings from the web UI.
@@ -461,14 +617,7 @@ func (a *Agent) ConfirmRecovery() error {
 // KeyChangeable: the key can be replaced as long as nothing has been encrypted with it.
 func (a *Agent) KeyChangeable() bool {
 	st := LoadState(a.S)
-	if (st.SetupDone != nil && *st.SetupDone) || len(a.Prefs.Get().Sources) > 0 {
-		return false
-	}
-	entries, err := os.ReadDir(a.S.RepoDir)
-	if err != nil {
-		return true
-	}
-	return len(entries) == 0
+	return !(st.SetupDone != nil && *st.SetupDone) && len(a.Prefs.Get().Sources) == 0
 }
 
 // SetName: set the device name – only during setup (it is part of the folder IDs).
@@ -516,7 +665,7 @@ func (a *Agent) SetRecoveryKey(key string) error {
 		return err
 	}
 	a.S.RecoveryKey = key
-	a.S.RepoPassword, a.S.StPassword = config.DerivePasswords(key)
+	a.S.StPassword = config.FolderPassword(key)
 	a.Log("Existing recovery key applied")
 	a.Wake()
 	return nil

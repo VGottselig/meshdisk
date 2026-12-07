@@ -54,22 +54,18 @@ func GroupDefaults() Group {
 
 var b32 = base32.StdEncoding
 
-// RepoFolderID: Syncthing folder ID of the repository for a backed-up folder.
+// FolderID: Syncthing folder ID of a backed-up folder.
 //
 // Opaque: derived from the recovery key so that holders and the group cannot tell from
 // the name what is being backed up. The same key yields the same IDs after a reinstall.
 // The device name is part of it: otherwise identical suffixes on several devices of one
-// account would reveal that they back up folders with the same name.
-func RepoFolderID(nodeName, slug, key string) string {
+// account would reveal that they back up folders with the same name. The suffix
+// "#realtime" stems from the former archive mode and stays so that existing IDs keep
+// their value.
+func FolderID(nodeName, slug, key string) string {
 	m := hmac.New(sha256.New, []byte(key))
-	m.Write([]byte("meshdisk/folder/" + nodeName + "/" + slug))
+	m.Write([]byte("meshdisk/folder/" + nodeName + "/" + slug + "#realtime"))
 	return RepoPrefix + nodeName + "-" + strings.ToLower(b32.EncodeToString(m.Sum(nil))[:16])
-}
-
-// RealtimeFolderID: a different ID than in the archive, so that switching the mode yields a
-// new folder (otherwise the holders would get archive files as versions).
-func RealtimeFolderID(nodeName, slug, key string) string {
-	return RepoFolderID(nodeName, slug+"#realtime", key)
 }
 
 const b32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -122,12 +118,10 @@ func mac(key, label string) []byte {
 	return m.Sum(nil)
 }
 
-// DerivePasswords: (backup password, folder password) derived deterministically from the key.
-func DerivePasswords(key string) (string, string) {
-	d := func(label string) string {
-		return base64.URLEncoding.EncodeToString(mac(key, label))[:40]
-	}
-	return d("meshdisk/restic"), d("meshdisk/syncthing-folder")
+// FolderPassword: Syncthing folder password for the holders, derived deterministically from
+// the key.
+func FolderPassword(key string) string {
+	return base64.URLEncoding.EncodeToString(mac(key, "meshdisk/syncthing-folder"))[:40]
 }
 
 // AccountID: public account ID, identical on all devices with the same key.
@@ -200,25 +194,23 @@ type Settings struct {
 	Name            string
 	NameSource      string // state (saved) | host (host name, suggestion only)
 	ConfigDir       string
-	RepoDir         string
 	HoldDir         string
-	RestoreDir      string
 	SourcesRoot     string // folders may only be backed up below this
 	StorageRoot     string // storage locations for copies of others are only below this
 	StURL           string
 	StAPIKey        string
 	StPassword      string
-	RepoPassword    string
 	RecoveryKey     string
 	StGUIPassword   string // set -> Syncthing GUI with login on all interfaces
 	GUIPort         int
 	GUIPassword     string // set -> own GUI with basic auth (user: admin)
+	ReadOnly        bool   // public demo: the web UI only shows, changes nothing
+	LiveDemo        bool   // public live demo: like ReadOnly, but visitors may create invite codes
 	Address         string
 	IntervalS       int
 	Founder         bool
 	ManageSyncthing bool // start Syncthing as a child process
 	SyncthingBin    string
-	ResticBin       string
 	GroupOverrides  jsonx.Map
 }
 
@@ -226,10 +218,10 @@ type Settings struct {
 func Defaults(name string) *Settings {
 	return &Settings{
 		Name: name, NameSource: "state",
-		ConfigDir: "/config", RepoDir: "/data/repo", HoldDir: "/data/hold",
-		RestoreDir: "/restore", SourcesRoot: "/sources", StorageRoot: "/data",
+		ConfigDir: "/config", HoldDir: "/data/hold",
+		SourcesRoot: "/sources", StorageRoot: "/data",
 		StURL: "http://127.0.0.1:8384", GUIPort: 22080, IntervalS: 30,
-		ManageSyncthing: true, SyncthingBin: "syncthing", ResticBin: "restic",
+		ManageSyncthing: true, SyncthingBin: "syncthing",
 		GroupOverrides: jsonx.Map{},
 	}
 }
@@ -238,9 +230,6 @@ func (s *Settings) MeshDir() string     { return filepath.Join(s.ConfigDir, "mes
 func (s *Settings) StHome() string      { return filepath.Join(s.ConfigDir, "syncthing") }
 func (s *Settings) StateFile() string   { return filepath.Join(s.ConfigDir, "agent-state.json") }
 func (s *Settings) SecretsFile() string { return filepath.Join(s.ConfigDir, "secrets.json") }
-func (s *Settings) RepoPath(slug string) string {
-	return filepath.Join(s.RepoDir, slug)
-}
 
 func env(k, def string) string {
 	if v, ok := os.LookupEnv(k); ok && v != "" {
@@ -263,18 +252,17 @@ func FromEnv() (*Settings, error) {
 		s.Name, s.NameSource = DefaultName(), "host"
 	}
 	s.ConfigDir = cfg
-	s.RepoDir = env("MESHDISK_REPO_DIR", s.RepoDir)
 	s.HoldDir = env("MESHDISK_HOLD_DIR", s.HoldDir)
-	s.RestoreDir = env("MESHDISK_RESTORE_DIR", s.RestoreDir)
 	s.SourcesRoot = env("MESHDISK_SOURCES_ROOT", s.SourcesRoot)
 	s.StorageRoot = env("MESHDISK_STORAGE_ROOT", s.StorageRoot)
 	s.StURL = env("MESHDISK_ST_URL", s.StURL)
 	s.StAPIKey = os.Getenv("MESHDISK_ST_APIKEY")
 	s.StGUIPassword = os.Getenv("MESHDISK_ST_GUI_PASSWORD")
 	s.GUIPassword = os.Getenv("MESHDISK_GUI_PASSWORD")
+	s.ReadOnly = Truthy(os.Getenv("MESHDISK_READONLY"))
+	s.LiveDemo = Truthy(os.Getenv("MESHDISK_LIVEDEMO"))
 	s.Address = os.Getenv("MESHDISK_ADDRESS")
 	s.SyncthingBin = env("MESHDISK_SYNCTHING", findBin("syncthing"))
-	s.ResticBin = env("MESHDISK_RESTIC", findBin("restic"))
 	var err error
 	if s.GUIPort, err = strconv.Atoi(env("MESHDISK_GUI_PORT", "22080")); err != nil {
 		return nil, errors.New("MESHDISK_GUI_PORT: not a number")
@@ -339,9 +327,8 @@ func randomToken(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// LoadSecrets: load the API key and recovery key or create them once. The backup and
-// folder passwords are derived from the recovery key: the user only has to remember this
-// one key.
+// LoadSecrets: load the API key and recovery key or create them once. The folder password
+// is derived from the recovery key: the user only has to remember this one key.
 func (s *Settings) LoadSecrets() error {
 	sec := s.ReadSecrets()
 	changed := false
@@ -359,7 +346,7 @@ func (s *Settings) LoadSecrets() error {
 		changed = true
 	}
 	s.RecoveryKey = sec.RecoveryKey
-	s.RepoPassword, s.StPassword = DerivePasswords(s.RecoveryKey)
+	s.StPassword = FolderPassword(s.RecoveryKey)
 	if changed {
 		return s.SaveSecrets(sec)
 	}

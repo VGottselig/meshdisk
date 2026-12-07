@@ -5,21 +5,20 @@
 #   [optional]     can stay commented out
 #
 # Only what the container needs to run is here. Everything else – name, group, folders,
-# schedule, storage – is set in the web UI. It is stored in ./data/config and survives
-# restarts and updates.
+# storage – is set in the web UI. It is stored in ./data/config and survives restarts and
+# updates.
 #
-# Start:   docker compose up -d --build
-# Update:  git pull && docker compose up -d --build --pull always
+# Start:   docker compose up -d
+# Update:  docker compose pull && docker compose up -d
 
 services:
   meshdisk:
-    build:
-      context: .
-      args:
-        SYNCTHING_VERSION: "2"          # [optional] "2" = latest 2.x at build time, or fixed, e.g. "2.1.7"
-    image: meshdisk
+    image: gottselig/meshdisk:latest    # or a fixed version, e.g. gottselig/meshdisk:0.3.0
+    # build: .                          # [optional] build the image yourself from a clone of the repository
     container_name: meshdisk
     restart: unless-stopped
+    # user: "1000:1000"                 # [optional] user/group ID inside the container – must own the
+                                        #   files under /sources and ./data (chown data to it as well)
 
     ports:
       - "22080:22080"                   # [required] web UI: http://<host>:22080
@@ -29,7 +28,7 @@ services:
     # network_mode: host                # [optional] instead of "ports": full discovery in the LAN
 
     environment:
-      TZ: Europe/Berlin                 # [recommended] time zone for the schedule and display
+      TZ: Europe/Berlin                 # [recommended] time zone for times shown in the web UI
       # MESHDISK_GUI_PASSWORD: "..."   # [optional] login: user admin + this password.
                                         #   Without = web UI without login (meant for a home network).
                                         #   Set it if other devices in the network must not read along
@@ -42,19 +41,17 @@ services:
                                         #   (then also add "8384:8384" under ports)
 
     volumes:
-      # create the folders first: mkdir -p data/{config,repo,hold,restore}
+      # create the folders first: mkdir -p data/{config,hold}
       #                           sudo chown -R 1000:1000 data
       - ./data/config:/config           # [required] key, settings, device ID – never delete!
-      - ./data/repo:/data/repo          # [required] your encrypted backup
       - ./data/hold:/data/hold          # [required] copies of the others (size: what you provide)
-      - ./data/restore:/restore         # [required] restores go here
       # - /mnt/disk2/meshdisk:/data/hold2   # [optional] another storage location, e.g. a second disk
 
-      # Folders you CAN back up from – read-only (:ro). Mounting does not mean backing up: what is
-      # backed up is chosen in the web UI. So you may well mount a whole disk (e.g.
-      # D:/:/sources/D:ro) and pick individual folders from it.
+      # Folders you CAN back up from. Mounting does not mean backing up – you pick the folders
+      # (and any subfolder) in the web UI, so mount high up: your home, a whole disk or a NAS
+      # volume. Several lines are fine, each shows up as its own folder under /sources.
+      # Writable, so that restores can go back there: MeshDisk always creates a new folder
+      # restored-… and never overwrites anything. The files must belong to user 1000 – if your
+      # user has another ID (command: id -u), set it under user: above.
       # A device that only provides storage (e.g. a NAS) needs none.
-      - /home/me/Documents:/sources/Documents:ro   # [adjust]
-      - /home/me/Photos:/sources/Photos:ro         # [adjust]
-      # If a folder should also be synced in both directions with your own devices
-      # (share with …), mount it without :ro – otherwise only from the original to the devices.
+      - /home/me:/sources/home          # [adjust] e.g. /volume1:/sources/volume1 on a NAS

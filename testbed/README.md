@@ -14,15 +14,15 @@ docker compose down -v          # tear everything down
 ```
 
 Web UIs: `http://<host>:18081` (anna) … `18084` (dora), `18085` (dora-pc).
-Sample data is in `demo/<name>/` and mounted read-only as `/sources`.
+Sample data is in `demo/<name>/` and mounted writable as `/sources` (restores go back there).
 anna is deliberately not configured (setup wizard); bernd/carla/dora/dora-pc back up
-`Documents` hourly in the archive and `Photos` in real-time.
+`Documents` and `Photos`.
 Syncthing UI only at anna for troubleshooting: `http://<host>:18384`, user `admin`.
 
 ## Simulate a total loss (dora-pc)
 
 ```bash
-docker compose rm -sf dora-pc && docker volume rm mdtest_c5 mdtest_r5 mdtest_h5   # device gone
+docker compose rm -sf dora-pc && docker volume rm mdtest_c5 mdtest_h5   # device gone
 docker compose --profile recovery up -d dora-pc-new                                # replacement, port 18086
 ID=$(docker compose exec -T dora-pc-new meshdisk id)
 docker compose exec -T dora-pc-new meshdisk join "$(docker compose exec -T dora meshdisk id)" tcp://dora:22000
@@ -31,7 +31,8 @@ curl -s http://127.0.0.1:18084/api/secret     # dora's recovery key (recovery_ke
 ```
 
 Then `http://<host>:18086`: choose "Replace a lost device" in the wizard and enter dora's key.
-The backups of dora-pc appear under *Restore*: Download → Browse/Restore → "Continue here …"
-with `/sources/Photos` → "Mark as lost". The replacement mounts `demo/dora-pc` as `/sources`.
+The backups of dora-pc appear under *Restore*: Download → choose where to (lands decrypted in a
+new folder `restored-…` there) → "Mark as lost". The replacement mounts `demo/dora-pc` as
+`/sources`; select the folders again under *What to back up*.
 
 Unit tests: `go test ./...`

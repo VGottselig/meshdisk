@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
@@ -23,12 +24,12 @@ func setup(t *testing.T) *rig {
 	r := &rig{tmp: t.TempDir()}
 	r.src, r.data = filepath.Join(r.tmp, "sources"), filepath.Join(r.tmp, "data")
 	for _, d := range []string{filepath.Join(r.src, "Photos", "2026"), filepath.Join(r.src, "Music"),
-		filepath.Join(r.data, "hold"), filepath.Join(r.data, "hold2"), filepath.Join(r.data, "repo")} {
+		filepath.Join(r.data, "hold"), filepath.Join(r.data, "hold2")} {
 		_ = os.MkdirAll(d, 0o755)
 	}
 	r.s = config.Defaults("a")
 	r.s.ConfigDir = filepath.Join(r.tmp, "cfg")
-	r.s.RepoDir, r.s.HoldDir = filepath.Join(r.data, "repo"), filepath.Join(r.data, "hold")
+	r.s.HoldDir = filepath.Join(r.data, "hold")
 	r.p = r.fresh()
 	return r
 }
@@ -52,7 +53,7 @@ func TestSourcesWithCopiesAndStableSlugs(t *testing.T) {
 		t.Fatal(d.Sources, err)
 	}
 	d, _ = r.p.Update(m("sources", []any{m("path", music, "copies", 1)}), nil)
-	want := []Source{{Path: music, Slug: "music", Copies: 1, Mode: Realtime}}
+	want := []Source{{Path: music, Slug: "music", Copies: 1}}
 	if !reflect.DeepEqual(d.Sources, want) {
 		t.Fatal(d.Sources)
 	}
@@ -124,20 +125,29 @@ func TestBandwidthMigratedFromKiB(t *testing.T) {
 	}
 }
 
-func TestAdoptedSourceKeepsFolderID(t *testing.T) {
+func TestArchiveSettingsOfOlderVersionsAreDropped(t *testing.T) {
 	r := setup(t)
+	_ = os.MkdirAll(r.s.ConfigDir, 0o755)
 	music := filepath.Join(r.src, "Music")
-	d, err := r.p.Update(m("sources", []any{m("path", music, "copies", 2, "slug", "rc-abc",
-		"folder_id", "md-repo-old-abc", "adopted_from", "OLD")}), nil)
-	want := Source{Path: music, Slug: "rc-abc", Mode: Archive, Copies: 2,
-		FolderID: "md-repo-old-abc", AdoptedFrom: "OLD"}
-	if err != nil || !reflect.DeepEqual(d.Sources[0], want) {
-		t.Fatal(d.Sources, err)
+	b, _ := jsonx.Marshal(m("sources", []any{m("path", music, "slug", "rc-abc", "copies", 3,
+		"mode", "archive", "folder_id", "md-repo-old-abc", "adopted_from", "OLD",
+		"share_id", "md-share-1")}, "schedule", "hourly", "excludes", []any{"*.tmp"}))
+	_ = os.WriteFile(filepath.Join(r.s.ConfigDir, "settings.json"), b, 0o644)
+	p := r.fresh()
+	want := []Source{{Path: music, Slug: "rc-abc", Copies: 3}}
+	if !reflect.DeepEqual(p.Get().Sources, want) {
+		t.Fatal(p.Get().Sources)
 	}
-	// stays on later changes (e.g. number of copies)
-	d, _ = r.p.Update(m("sources", []any{m("path", music, "copies", 3)}), nil)
-	if d.Sources[0].FolderID != "md-repo-old-abc" {
+	// the slug stays on later changes (it is part of the folder ID)
+	d, _ := p.Update(m("sources", []any{m("path", music, "copies", 2)}), nil)
+	if d.Sources[0].Slug != "rc-abc" {
 		t.Fatal(d.Sources)
+	}
+	saved, _ := os.ReadFile(filepath.Join(r.s.ConfigDir, "settings.json"))
+	for _, old := range []string{"schedule", "excludes", "folder_id", "mode"} {
+		if strings.Contains(string(saved), `"`+old+`"`) {
+			t.Fatal(old, string(saved))
+		}
 	}
 }
 
@@ -161,7 +171,7 @@ func TestMigrationFromOldFormat(t *testing.T) {
 	b, _ := jsonx.Marshal(m("sources", []any{filepath.Join(r.src, "Photos")}, "offered_gb", 7))
 	_ = os.WriteFile(filepath.Join(r.s.ConfigDir, "settings.json"), b, 0o644)
 	p := r.fresh().Get()
-	if p.Sources[0].Slug != "photos" || p.Sources[0].Mode != Archive ||
+	if p.Sources[0].Slug != "photos" ||
 		!reflect.DeepEqual(p.Storages, []placement.Storage{{Path: r.s.HoldDir, OfferedGB: 7}}) {
 		t.Fatal(p)
 	}
@@ -169,17 +179,17 @@ func TestMigrationFromOldFormat(t *testing.T) {
 
 func TestPersisted(t *testing.T) {
 	r := setup(t)
-	_, _ = r.p.Update(m("schedule", "hourly", "every_hours", 4, "keep_days", 14), nil)
+	_, _ = r.p.Update(m("keep_days", 14, "availability", "irregular"), nil)
 	p := r.fresh().Get()
-	if p.Schedule != "hourly" || p.EveryHours != 4 || p.KeepDays != 14 {
+	if p.KeepDays != 14 || p.Availability != "irregular" {
 		t.Fatal(p)
 	}
 }
 
 func TestValidation(t *testing.T) {
 	r := setup(t)
-	for _, bad := range []jsonx.Map{m("schedule", "weekly"), m("every_hours", 0),
-		m("daily_time", "25:00"), m("keep_days", 0)} {
+	for _, bad := range []jsonx.Map{m("keep_days", 0), m("keep_days", 3651),
+		m("availability", "sometimes")} {
 		if _, err := r.p.Update(bad, nil); err == nil {
 			t.Fatal(bad)
 		}
@@ -208,20 +218,15 @@ func TestBrowse(t *testing.T) {
 
 const phone = "TABLETD-EVICEX2-YZ23456-7ABCDEC-FGHIJKL-MNOPQRO-STUVWXY-Z23456S"
 
-func TestShareGetsStableIDAndRemembersFormerDevices(t *testing.T) {
+func TestShareRemembersFormerDevices(t *testing.T) {
 	r := setup(t)
 	photos := filepath.Join(r.src, "Photos")
 	d, _ := r.p.Update(m("sources", []any{m("path", photos, "share", []any{"PC", "PC"})}), nil)
-	fid := d.Sources[0].ShareID
-	if !strings.HasPrefix(fid, SharePrefix) || !reflect.DeepEqual(d.Sources[0].Share, []string{"PC"}) {
+	if !reflect.DeepEqual(d.Sources[0].Share, []string{"PC"}) {
 		t.Fatal(d.Sources)
 	}
 	d, _ = r.p.Update(m("sources", []any{m("path", photos, "share", []any{})}), nil)
 	if d.Sources[0].Share != nil || !reflect.DeepEqual(d.Sources[0].SharedBefore, []string{"PC"}) {
-		t.Fatal(d.Sources)
-	}
-	d, _ = r.p.Update(m("sources", []any{m("path", photos, "share", []any{"PC"})}), nil)
-	if d.Sources[0].ShareID != fid { // same share as before
 		t.Fatal(d.Sources)
 	}
 }
@@ -240,11 +245,11 @@ func TestRemovingDeviceUnsharesEverywhere(t *testing.T) {
 
 func TestReceivedPathRules(t *testing.T) {
 	r := setup(t)
-	neu := filepath.Join(r.src, "Neu")
-	if p, err := r.p.ReceivedPath(neu); err != nil || p != neu {
+	nw := filepath.Join(r.src, "New")
+	if p, err := r.p.ReceivedPath(nw); err != nil || p != nw {
 		t.Fatal(p, err)
 	}
-	if fi, err := os.Stat(neu); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(nw); err != nil || !fi.IsDir() {
 		t.Fatal("not created")
 	}
 	if _, err := r.p.ReceivedPath(r.src); err == nil { // not the root
@@ -257,5 +262,35 @@ func TestReceivedPathRules(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(photos, "a.jpg"), nil, 0o644)
 	if _, err := r.p.ReceivedPath(photos); err == nil { // not empty
 		t.Fatal("non-empty allowed")
+	}
+}
+
+func TestRestoreTargetAndNewFolder(t *testing.T) {
+	r := setup(t)
+	photos := filepath.Join(r.src, "Photos")
+	if _, err := r.p.RestoreTarget(r.tmp); err == nil { // only below the sources
+		t.Fatal("outside allowed")
+	}
+	if _, err := r.p.RestoreTarget(filepath.Join(r.src, "missing")); err == nil {
+		t.Fatal("missing folder allowed")
+	}
+	now := time.Date(2026, 12, 7, 13, 5, 0, 0, time.Local)
+	a, err := r.p.NewRestoreDir(photos, now)
+	if err != nil || a != filepath.Join(photos, "restored-2026-12-07-1305") {
+		t.Fatal(a, err)
+	}
+	b, _ := r.p.NewRestoreDir(photos, now) // same minute: never the same folder
+	if b != a+"-2" {
+		t.Fatal(b)
+	}
+	if fi, err := os.Stat(b); err != nil || !fi.IsDir() {
+		t.Fatal("not created")
+	}
+	if os.Geteuid() != 0 { // root may write anyway
+		_ = os.Chmod(photos, 0o555)
+		defer os.Chmod(photos, 0o755)
+		if _, err := r.p.RestoreTarget(photos); err == nil || !strings.Contains(err.Error(), "not writable") {
+			t.Fatal(err)
+		}
 	}
 }

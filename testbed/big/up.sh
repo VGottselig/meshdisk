@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Large test: 10 members, 1-2 backed-up folders of 5-10 MB each, 1-2 copies each,
 # everyone provides 1 GB, half of them run around the clock.
-# Joining via invite codes from anton (founder). Documents go to the archive, the rest is real-time.
+# Joining via invite codes from anton (founder).
 # Start: ./up.sh   Status: ./status.sh   Tear down: docker compose down -v
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -40,13 +40,13 @@ EOF
     <<: *node
     hostname: $n
     ports: ["$port:22080"]
-    volumes: [c-$n:/config, r-$n:/data/repo, h-$n:/data/hold, ./demo/$n:/sources:ro]
+    volumes: [c-$n:/config, h-$n:/data/hold, ./demo/$n:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://$n:22000"$founder }
 EOF
     port=$((port + 1))
   done <<< "$PLAN"
   echo "volumes:"
-  while read -r n _; do printf '  c-%s: {}\n  r-%s: {}\n  h-%s: {}\n' "$n" "$n" "$n"; done <<< "$PLAN"
+  while read -r n _; do printf '  c-%s: {}\n  h-%s: {}\n' "$n" "$n"; done <<< "$PLAN"
 } > docker-compose.yml
 
 # --- sample data: 3 files per folder, together the given size --------------------
@@ -60,7 +60,7 @@ while read -r n _ folders; do
     echo "Note from $n ($dir)" > "demo/$n/$dir/note.txt"
   done
 done <<< "$PLAN"
-chmod -R a+rX demo
+chmod -R a+rwX demo
 
 docker compose up -d
 
@@ -73,11 +73,10 @@ setup() {  # name availability folders...
   local src=""
   for f in "$@"; do
     IFS=: read -r dir copies _ <<< "$f"
-    mode=realtime; [ "$dir" = Documents ] && mode=archive
-    src="$src{\"path\":\"/sources/$dir\",\"copies\":$copies,\"mode\":\"$mode\"},"
+    src="$src{\"path\":\"/sources/$dir\",\"copies\":$copies},"
   done
-  post "$p" settings "{\"sources\":[${src%,}],\"schedule\":\"hourly\",\"every_hours\":1,\"keep_days\":30,\"availability\":\"$avail\",\"storages\":[{\"path\":\"/data/hold\",\"offered_gb\":1}]}" >/dev/null
-  for ep in confirm-recovery setup/finish backup-now; do post "$p" "$ep" '{}' >/dev/null; done
+  post "$p" settings "{\"sources\":[${src%,}],\"keep_days\":30,\"availability\":\"$avail\",\"storages\":[{\"path\":\"/data/hold\",\"offered_gb\":1}]}" >/dev/null
+  for ep in confirm-recovery setup/finish; do post "$p" "$ep" '{}' >/dev/null; done
 }
 
 ready 18101

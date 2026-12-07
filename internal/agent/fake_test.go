@@ -20,6 +20,8 @@ type fakeST struct {
 	resumeAll      int
 	patchedDevices []jsonx.Map
 	deletedDevices []string
+	file           jsonx.Map
+	connections    map[string]jsonx.Map
 }
 
 func newFake() *fakeST {
@@ -44,9 +46,14 @@ func (f *fakeST) PatchDevice(id string, c jsonx.Map) error {
 	f.patchedDevices = append(f.patchedDevices, c)
 	return nil
 }
-func (f *fakeST) PauseAll() error                              { f.pauseAll++; return nil }
-func (f *fakeST) ResumeAll() error                             { f.resumeAll++; return nil }
-func (f *fakeST) Connections() (map[string]jsonx.Map, error)   { return map[string]jsonx.Map{}, nil }
+func (f *fakeST) PauseAll() error  { f.pauseAll++; return nil }
+func (f *fakeST) ResumeAll() error { f.resumeAll++; return nil }
+func (f *fakeST) Connections() (map[string]jsonx.Map, error) {
+	if f.connections == nil {
+		return map[string]jsonx.Map{}, nil
+	}
+	return f.connections, nil
+}
 func (f *fakeST) Folders() (map[string]jsonx.Map, error)       { return map[string]jsonx.Map{}, nil }
 func (f *fakeST) Devices() (map[string]jsonx.Map, error)       { return f.devices, nil }
 func (f *fakeST) DefaultFolder() (jsonx.Map, error)            { return jsonx.Map{}, nil }
@@ -62,14 +69,15 @@ func (f *fakeST) FolderStatus(string) (jsonx.Map, error)       { return jsonx.Ma
 func (f *fakeST) FolderErrors(string) ([]jsonx.Map, error)     { return nil, nil }
 func (f *fakeST) Ping() bool                                   { return true }
 func (f *fakeST) Completion(string, string) (jsonx.Map, error) { return jsonx.Map{}, nil }
+func (f *fakeST) File(string, string) (jsonx.Map, error)       { return f.file, nil }
+func (f *fakeST) Scan(string, string) error                    { return nil }
 
 // newAgent: agent with its own configuration folder and emulated Syncthing.
 func newAgent(t *testing.T, cfg, name, me string) (*Agent, *fakeST) {
 	t.Helper()
 	s := config.Defaults(name)
 	s.ConfigDir = cfg
-	s.RepoDir, s.HoldDir = filepath.Join(cfg, "repo"), filepath.Join(cfg, "hold")
-	s.RestoreDir = filepath.Join(cfg, "restore")
+	s.HoldDir = filepath.Join(cfg, "hold")
 	s.SourcesRoot, s.StorageRoot = filepath.Join(cfg, "sources"), cfg
 	if err := s.LoadSecrets(); err != nil {
 		t.Fatal(err)
@@ -85,5 +93,4 @@ func withSources(a *Agent, src string) {
 	_ = os.MkdirAll(src, 0o755)
 	a.S.SourcesRoot = src
 	a.Prefs = prefs.NewWithRoots(a.S, src, a.S.StorageRoot)
-	a.Backup.Prefs = a.Prefs
 }

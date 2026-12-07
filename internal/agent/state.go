@@ -6,13 +6,11 @@ import (
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 )
 
-// Recovering: backup of another device of my account that I am downloading.
+// Recovering: backup of another device of my account that I am downloading (into Path,
+// a new folder in the target chosen by the user).
 type Recovering struct {
-	Owner string   `json:"owner"`
-	Slug  string   `json:"slug"`
-	Mode  string   `json:"mode,omitempty"`
-	Label string   `json:"label,omitempty"`
-	Paths []string `json:"paths,omitempty"`
+	Owner string `json:"owner"`
+	Path  string `json:"path"`
 }
 
 // InviteCode: open invite code.
@@ -49,11 +47,22 @@ type RTRequest struct {
 	Holder     string   `json:"holder"`
 	HolderName string   `json:"holder_name"`
 	Items      []RTItem `json:"items"`
+	Dest       string   `json:"dest,omitempty"` // folder chosen by the user
 	Status     string   `json:"status"`
 	At         string   `json:"at"`
 	Target     string   `json:"target,omitempty"`
 	Error      string   `json:"error,omitempty"`
 	Missing    []string `json:"missing,omitempty"`
+}
+
+// Switching: leaving the group (ID "") or switching to another one (ID set). The removal is
+// written first; once the old group has it, everything of the group is cleaned up.
+type Switching struct {
+	ID      string `json:"id"`      // device ID from the invite code (or entered), "" = leave only
+	Address string `json:"address"` // optional address of that device
+	Secret  string `json:"secret"`  // invite code secret ("" = device ID only)
+	From    string `json:"from"`    // name of the group being left
+	Since   string `json:"since"`
 }
 
 // State: state of the agent (agent-state.json): setup, joining, leaving etc.
@@ -73,6 +82,7 @@ type State struct {
 	InviteCodes map[string]InviteCode `json:"invite_codes,omitempty"`
 	Clone       *Clone                `json:"clone,omitempty"`
 	RTRequests  map[string]RTRequest  `json:"rt_requests,omitempty"`
+	Switching   *Switching            `json:"switching,omitempty"`
 }
 
 // Setup: set up? A missing value counts as set up (as before).

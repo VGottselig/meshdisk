@@ -1,5 +1,5 @@
-// MeshDisk: backup and sync among friends – one program with Syncthing (transfer), restic
-// (archive) and its own web UI.
+// MeshDisk: backup and sync among friends – one program with Syncthing (transfer) and its own
+// web UI.
 package main
 
 import (
@@ -142,7 +142,6 @@ func run(s *config.Settings) {
 	if _, err := web.Serve(a, s.GUIPort, s.GUIPassword); err != nil {
 		fail(err)
 	}
-	a.Backup.Start()
 	if err := a.WaitForSyncthing(2 * time.Minute); err != nil {
 		fail(err)
 	}

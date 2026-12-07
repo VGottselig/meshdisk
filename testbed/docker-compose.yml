@@ -20,8 +20,8 @@ services:
     hostname: anna
     ports: ["18081:22080", "18384:8384"]
     # two storage locations (standing in for two disks)
-    volumes: [c1:/config, r1:/data/repo, h1:/data/hold, h1b:/data/hold2,
-              ./demo/anna:/sources:ro, ./restore/anna:/restore]
+    volumes: [c1:/config, h1:/data/hold, h1b:/data/hold2,
+              ./demo/anna:/sources]
     environment:
       <<: *env
       MESHDISK_ADDRESS: tcp://anna:22000
@@ -32,28 +32,28 @@ services:
     hostname: bernd
     depends_on: [anna]
     ports: ["18082:22080"]
-    volumes: [c2:/config, r2:/data/repo, h2:/data/hold, ./demo/bernd:/sources:ro, ./restore/bernd:/restore]
+    volumes: [c2:/config, h2:/data/hold, ./demo/bernd:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://bernd:22000" }
   carla:
     <<: *node
     hostname: carla
     depends_on: [anna]
     ports: ["18083:22080"]
-    volumes: [c3:/config, r3:/data/repo, h3:/data/hold, ./demo/carla:/sources:ro, ./restore/carla:/restore]
+    volumes: [c3:/config, h3:/data/hold, ./demo/carla:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://carla:22000" }
   dora:
     <<: *node
     hostname: dora
     depends_on: [anna]
     ports: ["18084:22080"]
-    volumes: [c4:/config, r4:/data/repo, h4:/data/hold, ./demo/dora:/sources:ro, ./restore/dora:/restore]
+    volumes: [c4:/config, h4:/data/hold, ./demo/dora:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://dora:22000" }
   dora-pc:
     <<: *node
     hostname: dora-pc
     depends_on: [dora]
     ports: ["18085:22080"]
-    volumes: [c5:/config, r5:/data/repo, h5:/data/hold, ./demo/dora-pc:/sources:ro, ./restore/dora-pc:/restore]
+    volumes: [c5:/config, h5:/data/hold, ./demo/dora-pc:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://dora-pc:22000" }
   # replacement for dora-pc after a total loss (starts only with: docker compose --profile recovery up -d)
   dora-pc-new:
@@ -61,9 +61,8 @@ services:
     hostname: dora-pc-new
     profiles: [recovery]
     ports: ["18086:22080"]
-    volumes: [c6:/config, r6:/data/repo, h6:/data/hold, ./demo/dora-pc:/sources:ro, ./restore/dora-pc-new:/restore]
+    volumes: [c6:/config, h6:/data/hold, ./demo/dora-pc:/sources]
     environment: { <<: *env, MESHDISK_ADDRESS: "tcp://dora-pc-new:22000" }
 
 volumes: { c1: {}, c2: {}, c3: {}, c4: {}, c5: {}, c6: {},
-           r1: {}, r2: {}, r3: {}, r4: {}, r5: {}, r6: {},
            h1: {}, h1b: {}, h2: {}, h3: {}, h4: {}, h5: {}, h6: {} }

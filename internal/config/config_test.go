@@ -37,13 +37,23 @@ func TestLookalikes(t *testing.T) {
 
 func TestDerivationDeterministicAndDistinct(t *testing.T) {
 	k := NewRecoveryKey()
-	repo, folder := DerivePasswords(k)
-	r2, f2 := DerivePasswords(strings.ToLower(k))
-	if repo != r2 || folder != f2 || repo == folder || len(repo) < 40 {
-		t.Fatal(repo, folder)
+	folder := FolderPassword(k)
+	if folder != FolderPassword(strings.ToLower(k)) || len(folder) < 40 {
+		t.Fatal(folder)
 	}
-	if other, _ := DerivePasswords(NewRecoveryKey()); other == repo {
-		t.Fatal("gleich")
+	if FolderPassword(NewRecoveryKey()) == folder {
+		t.Fatal("same")
+	}
+}
+
+// Folder ID and password must not change: holders identify and decrypt the copies with them
+// (values of version 0.3).
+func TestFolderIDAndPasswordStable(t *testing.T) {
+	if got := FolderID("anna", "photos", testKey); got != "md-repo-anna-hib5ahdj3kylbfqx" {
+		t.Fatal(got)
+	}
+	if got := FolderPassword(testKey); got != "mhaVlTwaJdClSvKDEUbjqKEHZ61Jc6nf5oxziTxY" {
+		t.Fatal(got)
 	}
 }
 
@@ -61,9 +71,8 @@ func TestLoadSecretsGeneratedOnceAndStable(t *testing.T) {
 	if a.RecoveryKey != b.RecoveryKey || a.RecoveryKey == os.Getenv("MESHDISK_RECOVERY_KEY") {
 		t.Fatal("key not stable")
 	}
-	repo, folder := DerivePasswords(a.RecoveryKey)
-	if a.RepoPassword != repo || a.StPassword != folder {
-		t.Fatal("Ableitung")
+	if a.StPassword != FolderPassword(a.RecoveryKey) {
+		t.Fatal("derivation")
 	}
 	sec := a.ReadSecrets()
 	if sec.Confirmed() {
@@ -93,24 +102,21 @@ func TestAccountIDAndProof(t *testing.T) {
 	}
 	if AccountProof(testKey, "DEV1") == AccountProof(testKey, "DEV2") ||
 		AccountProof(testKey, "DEV1") == AccountProof(other, "DEV1") {
-		t.Fatal("Nachweis")
+		t.Fatal("proof")
 	}
 }
 
 func TestFolderIDRevealsNoName(t *testing.T) {
-	f := RepoFolderID("bernd", "secret-collection", testKey)
+	f := FolderID("bernd", "secret-collection", testKey)
 	if !strings.HasPrefix(f, "md-repo-bernd-") || strings.Contains(f, "secret") ||
-		f != RepoFolderID("bernd", "secret-collection", testKey) ||
-		f == RepoFolderID("bernd", "secret-collection", "ZZZZ-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH") ||
-		f == RepoFolderID("bernd", "photos", testKey) {
+		f != FolderID("bernd", "secret-collection", testKey) ||
+		f == FolderID("bernd", "secret-collection", "ZZZZ-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH") ||
+		f == FolderID("bernd", "photos", testKey) {
 		t.Fatal(f)
 	}
 	// two devices of one account, same folder name: the suffixes differ
 	tail := func(s string) string { return s[strings.LastIndex(s, "-")+1:] }
-	if tail(RepoFolderID("dora", "photos", testKey)) == tail(RepoFolderID("dora-pc", "photos", testKey)) {
-		t.Fatal("gleiche Endung")
-	}
-	if RealtimeFolderID("a", "x", testKey) == RepoFolderID("a", "x", testKey) {
-		t.Fatal("Echtzeit = Archiv")
+	if tail(FolderID("dora", "photos", testKey)) == tail(FolderID("dora-pc", "photos", testKey)) {
+		t.Fatal("same suffix")
 	}
 }

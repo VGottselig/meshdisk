@@ -1,0 +1,60 @@
+# MeshDisk public demo: a sample family group of five devices on one host.
+# bernd's web UI is the demo (read-only); the others only make the group real.
+# Start: ./up.sh   Tear down: docker compose down -v
+# Web UI: http://127.0.0.1:18182 (bernd, read-only). Publish it e.g. via a reverse proxy
+# (see docker-compose.override.example.yml).
+name: mdemo
+
+x-node: &node
+  image: meshdisk:demo
+  restart: unless-stopped
+  environment: &env
+    MESHDISK_INTERVAL: "15"
+    TZ: Europe/Berlin
+
+services:
+  anna:
+    <<: *node
+    build: ..
+    hostname: anna
+    ports: ["127.0.0.1:18181:22080"]
+    volumes: [c-anna:/config, h-anna:/data/hold, ./data/anna:/sources]
+    environment:
+      <<: *env
+      MESHDISK_ADDRESS: tcp://anna:22000
+      MESHDISK_FOUNDER: "1"
+      MESHDISK_GROUP_JSON: '{"name":"Family"}'
+  bernd:
+    <<: *node
+    hostname: bernd
+    depends_on: [anna]
+    ports: ["127.0.0.1:18182:22080"]
+    volumes: [c-bernd:/config, h-bernd:/data/hold, ./data/bernd:/sources]
+    environment:
+      <<: *env
+      MESHDISK_ADDRESS: tcp://bernd:22000
+      MESHDISK_READONLY: "${DEMO_READONLY:-1}"   # up.sh sets it to 0 while configuring
+  carla:
+    <<: *node
+    hostname: carla
+    depends_on: [anna]
+    ports: ["127.0.0.1:18183:22080"]
+    volumes: [c-carla:/config, h-carla:/data/hold, ./data/carla:/sources]
+    environment: { <<: *env, MESHDISK_ADDRESS: "tcp://carla:22000" }
+  dora:
+    <<: *node
+    hostname: dora
+    depends_on: [anna]
+    ports: ["127.0.0.1:18184:22080"]
+    volumes: [c-dora:/config, h-dora:/data/hold, ./data/dora:/sources]
+    environment: { <<: *env, MESHDISK_ADDRESS: "tcp://dora:22000" }
+  dora-pc:
+    <<: *node
+    hostname: dora-pc
+    depends_on: [dora]
+    ports: ["127.0.0.1:18185:22080"]
+    volumes: [c-dora-pc:/config, h-dora-pc:/data/hold, ./data/dora-pc:/sources]
+    environment: { <<: *env, MESHDISK_ADDRESS: "tcp://dora-pc:22000" }
+
+volumes: { c-anna: {}, c-bernd: {}, c-carla: {}, c-dora: {}, c-dora-pc: {},
+           h-anna: {}, h-bernd: {}, h-carla: {}, h-dora: {}, h-dora-pc: {} }

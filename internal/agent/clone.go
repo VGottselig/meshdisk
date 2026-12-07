@@ -292,18 +292,12 @@ func (a *Agent) CloneReset() error {
 	if a.StProcess == nil {
 		return uerr("Syncthing runs outside MeshDisk - reset it there")
 	}
-	if a.Backup.Running() {
-		return uerr("A backup is running - please wait a moment")
-	}
 	a.BecomeAccountDevice()
 	return nil
 }
 
 func (a *Agent) becomeAccountDevice() {
-	time.Sleep(time.Second)                          // the answer to the web UI still goes out
-	for i := 0; i < 600 && a.Backup.Running(); i++ { // let a running backup finish
-		time.Sleep(time.Second)
-	}
+	time.Sleep(time.Second) // the answer to the web UI still goes out
 	var names []string
 	for _, n := range a.ReadNodes() {
 		names = append(names, n.Name)

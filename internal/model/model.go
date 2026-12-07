@@ -12,16 +12,19 @@ type Replica struct {
 	Valid bool    `json:"valid"`
 }
 
+// Realtime: value of Repo.Mode. Holders keep versions only for such folders; repositories
+// without it come from the former archive mode of older versions.
+const Realtime = "realtime"
+
 // Repo: a backed-up folder of a device (without names and paths).
 type Repo struct {
-	Copies      int                `json:"copies"`
-	SizeGB      float64            `json:"size_gb"`
-	Replicas    map[string]Replica `json:"replicas"`
-	Mode        string             `json:"mode,omitempty"`
-	KeepDays    int                `json:"keep_days,omitempty"`
-	AdoptedFrom string             `json:"adopted_from,omitempty"`
-	Label       string             `json:"label,omitempty"` // tests/older versions only
-	Slug        string             `json:"slug,omitempty"`
+	Copies   int                `json:"copies"`
+	SizeGB   float64            `json:"size_gb"`
+	Replicas map[string]Replica `json:"replicas"`
+	Mode     string             `json:"mode,omitempty"`
+	KeepDays int                `json:"keep_days,omitempty"`
+	Label    string             `json:"label,omitempty"` // tests/older versions only
+	Slug     string             `json:"slug,omitempty"`
 }
 
 // Holding: a copy a device holds for others.
@@ -56,30 +59,30 @@ func (s *ShareEntry) UnmarshalJSON(b []byte) error {
 
 // Node: status entry of a device (nodes/<id>.json).
 type Node struct {
-	ID             string                `json:"id"`
-	Name           string                `json:"name,omitempty"`
-	AgentVersion   string                `json:"agent_version,omitempty"`
-	Heartbeat      string                `json:"heartbeat,omitempty"`
-	Instance       string                `json:"instance,omitempty"`
-	Started        string                `json:"started,omitempty"`
-	OfferedGB      float64               `json:"offered_gb"`
-	DonateGB       float64               `json:"donate_gb"`
-	Availability   string                `json:"availability,omitempty"`
-	Account        string                `json:"account,omitempty"`
-	AccountProof   string                `json:"account_proof,omitempty"`
-	AccountDevices []string              `json:"account_devices,omitempty"`
-	RecoveryCommit string                `json:"recovery_commit,omitempty"`
-	RecoveryTokens map[string]string     `json:"recovery_tokens,omitempty"`
-	Recovering     []string              `json:"recovering,omitempty"`
-	Retired        []string              `json:"retired,omitempty"`
-	LastBackup     *string               `json:"last_backup"`
-	Addresses      []string              `json:"addresses,omitempty"`
-	Repos          map[string]Repo       `json:"repos"`
-	Holding        map[string]Holding    `json:"holding"`
-	Leaving        bool                  `json:"leaving"`
-	Excluded       []string              `json:"excluded,omitempty"`
-	Shares         map[string]ShareEntry `json:"shares,omitempty"`
-	Warnings       []string              `json:"warnings,omitempty"`
+	ID             string            `json:"id"`
+	Name           string            `json:"name,omitempty"`
+	AgentVersion   string            `json:"agent_version,omitempty"`
+	Heartbeat      string            `json:"heartbeat,omitempty"`
+	Instance       string            `json:"instance,omitempty"`
+	Started        string            `json:"started,omitempty"`
+	OfferedGB      float64           `json:"offered_gb"`
+	DonateGB       float64           `json:"donate_gb"`
+	Availability   string            `json:"availability,omitempty"`
+	Account        string            `json:"account,omitempty"`
+	AccountProof   string            `json:"account_proof,omitempty"`
+	AccountDevices []string          `json:"account_devices,omitempty"`
+	RecoveryCommit string            `json:"recovery_commit,omitempty"`
+	RecoveryTokens map[string]string `json:"recovery_tokens,omitempty"`
+	Recovering     []string          `json:"recovering,omitempty"`
+	Retired        []string          `json:"retired,omitempty"`
+
+	Addresses []string              `json:"addresses,omitempty"`
+	Repos     map[string]Repo       `json:"repos"`
+	Holding   map[string]Holding    `json:"holding"`
+	Leaving   bool                  `json:"leaving"`
+	Excluded  []string              `json:"excluded,omitempty"`
+	Shares    map[string]ShareEntry `json:"shares,omitempty"`
+	Warnings  []string              `json:"warnings,omitempty"`
 }
 
 // DisplayName: name or short ID.

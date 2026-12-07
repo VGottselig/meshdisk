@@ -4,7 +4,6 @@
   ") and paste it above.": ") und fügst ihn oben ein.",
   "folder was copied. To keep things consistent, syncing and backups are paused here. Check which container is the right one:": "-Ordner kopiert wurde. Damit nichts durcheinanderkommt, sind Synchronisation und Backups hier angehalten. Prüfe, welcher Container der richtige ist:",
   ". New copies go to the location with the most free space.": ". Neue Kopien kommen auf den Ort mit dem meisten freien Platz.",
-  ": The members holding your copy keep deleted and overwritten versions. You see them here – decrypted only on this device. Restoring works as long as one of those members is reachable.": ": Die Mitglieder, die deine Kopie halten, behalten gelöschte und überschriebene Fassungen. Hier siehst du sie – entschlüsselt nur auf diesem Gerät. Zurückholen geht, solange ein solches Mitglied erreichbar ist.",
   "; mounting a whole disk is fine if you pick individual folders from it.": "; eine ganze Platte einzubinden ist in Ordnung, wenn du daraus einzelne Ordner auswählst.",
   "Address (optional)": "Adresse (optional)",
   "Address (optional, e.g. tcp://host:22000)": "Adresse (optional, z. B. tcp://host:22000)",
@@ -12,10 +11,7 @@
   "All good: every folder is fully stored with the others.": "Alles in Ordnung: alle Ordner liegen vollständig bei den anderen.",
   "The easiest way: create an invite code on your other device (": "Am einfachsten erzeugst du auf deinem anderen Gerät einen Einladungscode (",
   "Show": "Anzeigen",
-  "Archive": "Archiv",
-  "Mode": "Art",
   "On that device, add this device in Syncthing:": "Auf dem Gerät in Syncthing dieses Gerät hinzufügen:",
-  "Exclude (one pattern per line)": "Ausschließen (ein Muster pro Zeile)",
   "Bandwidth": "Bandbreite",
   "Held by": "Bei",
   "Join": "Beitreten",
@@ -24,9 +20,7 @@
   "This is the copy – continue as a separate device": "Das hier ist die Kopie – als eigenes Gerät weiter",
   "The right device:": "Das richtige Gerät:",
   "File": "Datei",
-  "File changed": "Datei geändert",
   "Search file": "Datei suchen",
-  "Files that exist in older snapshots but are missing from the latest one.": "Dateien, die in älteren Ständen noch vorhanden sind, im neuesten aber fehlen.",
   "Storage": "Speicher",
   "Of this, I donate for extra copies for everyone:": "Davon spende ich für zusätzliche Kopien aller:",
   "Your recovery key": "Dein Notfall-Schlüssel",
@@ -36,20 +30,14 @@
   "The settings were changed. Save?": "Die Einstellungen wurden geändert. Speichern?",
   "The copy:": "Die Kopie:",
   "Back up this folder": "Diesen Ordner sichern",
-  "Restore this folder": "Diesen Ordner wiederherstellen",
   "This device": "Dieses Gerät",
   "This device founds the group": "Dieses Gerät gründet die Gruppe",
   "This device is no longer in the group": "Dieses Gerät ist nicht mehr in der Gruppe",
   "This device is running twice": "Dieses Gerät läuft doppelt",
-  "Documents, paperwork – anything that changes often": "Dokumente, Unterlagen – was sich oft ändert",
   "You are the first one. You invite the others afterwards.": "Du bist der oder die Erste. Die anderen lädst du danach ein.",
-  "You enter your account's recovery key and then fetch the old device's backups from the other members. You pick the folders from the old backups – they continue on this device without re-uploading everything.": "Du gibst den Notfall-Schlüssel deines Kontos ein und holst danach die Sicherungen des alten Geräts von den anderen Mitgliedern zurück. Die Ordner wählst du dabei aus den alten Sicherungen – sie werden auf diesem Gerät weitergeführt, ohne alles neu hochzuladen.",
   "In the next step you enter your account's recovery key. Storage and quota of your devices are added up, and your backups never end up on your own devices – they are in the same house, after all.": "Du gibst im nächsten Schritt den Notfall-Schlüssel deines Kontos ein. Speicher und Kontingent deiner Geräte werden zusammengezählt, und deine Sicherungen landen nie auf deinen eigenen Geräten – die stehen ja im selben Haus.",
   "Browse": "Durchsuchen",
   "Real-time": "Echtzeit",
-  "Real-time (default)": "Echtzeit (Standard)",
-  "Real-time or archive?": "Echtzeit oder Archiv?",
-  "Real-time: every change goes to the others encrypted right away; they keep old versions – no extra space on your side. Archive: fixed snapshots on a schedule, compact – needs extra space on your side.": "Echtzeit: jede Änderung sofort verschlüsselt zu den anderen, alte Fassungen behalten sie – kein zusätzlicher Platz bei dir.\nArchiv: feste Stände nach Zeitplan, kompakt – braucht zusätzlich Platz bei dir.",
   "Own devices for sharing": "Eigene Geräte für Freigaben",
   "Replace a lost device": "Ein verlorenes Gerät ersetzen",
   "A second container is using the same device ID – usually because the": "Ein zweiter Container benutzt dieselbe Geräte-ID – meist, weil der",
@@ -65,22 +53,17 @@
   "Settings": "Einstellungen",
   "Settings → Recovery key": "Einstellungen → Notfall-Schlüssel",
   "Add": "Eintragen",
-  "Restore a single file": "Einzelne Datei zurückholen",
   "Remove from the group for good": "Endgültig aus der Gruppe entfernen",
-  "Start the first backup right away": "Erstes Backup gleich starten",
   "Advanced": "Erweitert",
   "Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.": "Erzeuge einen Einladungscode und schick ihn dem neuen Mitglied. Es fügt ihn bei sich ein und wird automatisch aufgenommen. Der Code gilt einmal und 7 Tage.",
   "A new recovery key is created for your account.": "Es wird ein neuer Notfall-Schlüssel für dein Konto erzeugt.",
   "Version": "Fassung",
-  "Fixed snapshots on a schedule as an encrypted archive": "Feste Stände nach Zeitplan als verschlüsseltes Archiv",
-  "Photos, videos, music – large collections that rarely change": "Fotos, Videos, Musik – große, selten geänderte Sammlungen",
   "Shares from your other devices": "Freigaben deiner anderen Geräte",
   "Share with": "Freigeben für",
   "Device ID (XXXXXXX-XXXXXXX-…)": "Geräte-ID (XXXXXXX-XXXXXXX-…)",
   "Device ID (pass on to get invited)": "Geräte-ID (zum Einladen weitergeben)",
   "Only what is added here is backed up – not everything that is mounted. You can choose folders under": "Gesichert wird nur, was hier hinzugefügt ist – nicht alles, was eingebunden ist. Wählbar sind Ordner unter",
   "Backed-up folders can additionally be shared with your own devices under": "Gesicherte Ordner lassen sich unter",
-  "Modified": "Geändert",
   "Changed and deleted files can be restored for this long.": "Geänderte und gelöschte Dateien lassen sich so lange wiederherstellen.",
   "Enter your account's recovery key. You'll find it in your password manager or on your other device under": "Gib den Notfall-Schlüssel deines Kontos ein. Du findest ihn in deinem Passwortmanager oder auf deinem anderen Gerät unter",
   "Give a member your device ID so they can invite you:": "Gib einem Mitglied deine Geräte-ID, damit es dich einlädt:",
@@ -88,7 +71,6 @@
   "Group": "Gruppe",
   "Leave group": "Gruppe verlassen",
   "Size": "Größe",
-  "Good for": "Gut für",
   "Download": "Herunterladen",
   "Notices": "Hinweise",
   "Upload": "Hochladen",
@@ -100,11 +82,9 @@
   "Saved in my password manager": "Ist im Passwortmanager gespeichert",
   "Yes": "Ja",
   "Yes, my first device": "Ja, mein erstes Gerät",
-  "Every change goes to the others encrypted right away; they keep deleted and overwritten versions": "Jede Änderung geht sofort verschlüsselt zu den anderen; gelöschte und überschriebene Fassungen behalten sie",
   "Every backed-up folder gets – if possible – at least one copy on a device that runs around the clock.": "Jeder gesicherte Ordner bekommt – wenn möglich – mindestens eine Kopie auf einem Gerät, das rund um die Uhr läuft.",
   "Someone in your family or circle of friends already uses MeshDisk.": "Jemand aus deiner Familie oder deinem Freundeskreis nutzt MeshDisk schon.",
   "Invite someone": "Jemanden einladen",
-  "Back up now": "Jetzt sichern",
   "Copies at others": "Kopien bei anderen",
   "Copy": "Kopieren",
   "Ask a member for an": "Lass dir von einem Mitglied einen",
@@ -113,7 +93,6 @@
   "Your backups are encrypted with this one key. If this device is lost, you can get your data back": "Mit diesem einen Schlüssel werden deine Sicherungen verschlüsselt. Wenn dieses Gerät verloren geht, kommst du",
   "Member": "Mitglied",
   "Members": "Mitglieder",
-  "After a total loss, fetch your old device's backups from the other members here. They are decrypted with your recovery key. Then you can restore files and continue the backup on this device – almost nothing needs to be uploaded again.": "Nach einem Totalverlust holst du hier die Sicherungen deines alten Geräts von den anderen Mitgliedern. Sie werden mit deinem Notfall-Schlüssel entschlüsselt. Danach kannst du Dateien wiederherstellen und die Sicherung auf diesem Gerät weiterführen – dabei muss fast nichts neu hochgeladen werden.",
   "Name": "Name",
   "Group name – visible to all members, e.g. “The Millers”": "Name der Gruppe – sehen alle Mitglieder, z. B. „Familie Müller“",
   "Device name": "Name des Geräts",
@@ -125,25 +104,20 @@
   "You invite new members later in the overview under “Members → Invite someone” with an invite code.": "Neue Mitglieder lädst du später in der Übersicht unter „Mitglieder → Jemanden einladen“ mit einem Einladungscode ein.",
   "Recovery key": "Notfall-Schlüssel",
   "Save your recovery key.": "Notfall-Schlüssel sichern.",
-  "Manually only": "Nur von Hand",
   "Or invite with the new member's device ID": "Oder mit der Geräte-ID des neuen Mitglieds einladen",
   "Without a code: join with device IDs": "Ohne Code: mit Geräte-IDs beitreten",
   "Without this key your data cannot be restored from the other hosts. It belongs in your password manager.": "Ohne diesen Schlüssel lassen sich deine Daten von den anderen Hosts nicht wiederherstellen. Er gehört in deinen Passwortmanager.",
   "Without it your data cannot be restored from the other hosts. Save it in your password manager.": "Ohne ihn lassen sich deine Daten von den anderen Hosts nicht wiederherstellen. Speichere ihn in deinem Passwortmanager.",
   "Folder": "Ordner",
   "Add folder": "Ordner hinzufügen",
-  "Folders in": "Ordner in",
   "Trash": "Papierkorb",
   "Trash: keep old versions for": "Papierkorb: alte Stände aufbewahren für",
-  "Space at the others": "Platz bei den anderen",
   "Around the clock": "Rund um die Uhr",
   "Shut down the other container (or reset it there as the copy) and keep this one running.": "Schalte den anderen Container ab (oder setze ihn dort als Kopie zurück) und lass dieses hier weiterlaufen.",
   "Close": "Schließen",
   "Show key": "Schlüssel anzeigen",
-  "Protection against deletion and malware": "Schutz vor Löschen und Schadsoftware",
   "Backup": "Sicherung",
   "Backups of your other devices": "Sicherungen deiner anderen Geräte",
-  "How it works": "So funktioniert es",
   "As long as you are alone, nothing is backed up at others yet.": "Solange du allein bist, wird noch nichts bei anderen gesichert.",
   "Storage for the group": "Speicher für die Gruppe",
   "Save": "Speichern",
@@ -151,16 +125,13 @@
   "Add storage location": "Speicherort hinzufügen",
   "Storage locations are volumes under": "Speicherorte sind Volumes unter",
   "Snapshot": "Stand",
-  "Snapshot from": "Stand vom",
   "Provide": "Stelle bereit",
   "hours": "Stunden",
   "Syncthing device ID (XXXXXXX-XXXXXXX-…)": "Syncthing-Geräte-ID (XXXXXXX-XXXXXXX-…)",
   "days": "Tage",
   "Enter this member's device ID above instead of a code.": "Trage oben statt eines Codes die Geräte-ID dieses Mitglieds ein.",
-  "Daily at": "Täglich um",
   "Other members see you under this name, e.g. your first name. Letters, digits, - and _.": "Unter diesem Namen sehen dich die anderen Mitglieder, z. B. dein Vorname. Buchstaben, Ziffern, - und _.",
   "Connect": "Verbinden",
-  "Versions of": "Versionen von",
   "Discard": "Verwerfen",
   "When does this device run?": "Wann läuft dieses Gerät?",
   "What you provide for the others determines your quota: your folders × copies must fit into it.": "Was du für die anderen bereitstellst, bestimmt dein Kontingent: deine Ordner × Kopien müssen hineinpassen.",
@@ -169,29 +140,20 @@
   "Next": "Weiter",
   "Other devices of your account": "Weitere Geräte deines Kontos",
   "Another device for my account": "Weiteres Gerät für mein Konto",
-  "How often to back up?": "Wie oft sichern?",
   "What should this device be called in the group?": "Wie soll dieses Gerät in der Gruppe heißen?",
-  "Restored files land in a new folder under": "Wiederhergestellte Dateien landen in einem neuen Ordner unter",
   "Restore": "Wiederherstellen",
   "Welcome to MeshDisk.": "Willkommen bei MeshDisk.",
   "Occasionally": "Zeitweise",
   "Last seen": "Zuletzt gesehen",
-  "Last backed up": "Zuletzt gesichert",
   "Back": "Zurück",
   "Summary": "Zusammenfassung",
   "State": "Zustand",
-  "Extra space on your side": "Zusätzlicher Platz bei dir",
   "check it, save, and accept it there.": "anhaken, speichern und dort annehmen.",
   "also limit within the local network": "auch im lokalen Netz begrenzen",
   "your recovery key,": "deinen Notfall-Schlüssel,",
   "the group,": "die Gruppe,",
   "one level up": "eine Ebene höher",
-  "about the folder size": "etwa die Ordnergröße",
-  "yes, even without a connection": "ja, auch ohne Verbindung",
-  "yes, as long as the retention lasts (trash period)": "ja, solange die Aufbewahrung läuft (Papierkorb-Frist)",
-  "yes, as long as a member holding your copy is reachable": "ja, solange ein Mitglied mit deiner Kopie erreichbar ist",
   "none": "keiner",
-  "compressed, duplicates stored once": "komprimiert, Doppeltes nur einmal",
   "deleted only": "nur gelöschte",
   "only with this key": "nur mit diesem Schlüssel",
   "(there under": "schicken (dort unter",
@@ -199,10 +161,8 @@
   "provides (used)": "stellt bereit (belegt)",
   "and": "und",
   "connecting …": "verbinde …",
-  "full size, plus every old version in full": "volle Größe, dazu jede alte Fassung ganz",
   "moves to": "wandert nach",
   "which folders are backed up and how many copies,": "welche Ordner gesichert werden und wie viele Kopien,",
-  "how often backups run,": "wie oft gesichert wird,",
   "how much storage you provide for the others.": "wie viel Speicher du für die anderen bereitstellst.",
   ". Nobody in the group can recover it.": "wieder an deine Daten. Niemand in der Gruppe kann ihn wiederherstellen.",
   "e.g. Family": "z. B. Familie",
@@ -220,7 +180,6 @@
   "✓ Key applied – this device now belongs to your account. Your other devices confirm it as soon as they are connected.": "✓ Schlüssel übernommen – dieses Gerät gehört jetzt zu deinem Konto. Die anderen Geräte deines Kontos bestätigen es, sobald sie verbunden sind.",
   "% · of": "% · von",
   "(size × copies)": "(Größe × Kopien)",
-  "(downloaded)": "(heruntergeladen)",
   "Cancel": "Abbrechen",
   "Put into": "Ablegen in",
   "The easiest way: get an invite code from another member (": "Am einfachsten lässt du dir von einem anderen Mitglied einen Einladungscode geben (",
@@ -228,8 +187,6 @@
   "This storage location holds copies for others. They will be moved to other locations or members. Continue?": "Auf diesem Speicherort liegen Kopien anderer. Sie werden auf andere Orte bzw. Mitglieder verschoben. Fortfahren?",
   "Leaving in progress: once your copies for others have been redistributed, you can remove yourself here for good.": "Austritt läuft: Sobald deine Kopien für andere umverteilt sind, kannst du dich hier endgültig entfernen.",
   "Cancel leaving": "Austritt zurücknehmen",
-  "Backup started …": "Backup gestartet …",
-  "Backup password (restic):": "Backup-Passwort (restic):",
   "Bandwidth: unlimited": "Bandbreite: unbegrenzt",
   "Stop": "Beenden",
   "User": "Benutzer",
@@ -238,14 +195,10 @@
   "Please save the key first and tick the box.": "Bitte erst den Schlüssel sichern und das Häkchen setzen.",
   "Derived from it:": "Daraus abgeleitet:",
   "The name is already fixed.": "Der Name ist schon festgelegt.",
-  "The trash is empty.": "Der Papierkorb ist leer.",
   "Currently no copies of other members.": "Derzeit keine Kopien anderer Mitglieder.",
   "Details for experts": "Details für Experten",
-  "Restore this version": "Diese Version wiederherstellen",
   "This folder is already backed up.": "Dieser Ordner wird schon gesichert.",
   "Mark this device as lost? The copies it held for others are redistributed right away. Its own backups stay with the others.": "Dieses Gerät als verloren markieren? Die Kopien, die es für andere gehalten hat, werden sofort neu verteilt. Seine eigenen Sicherungen bleiben bei den anderen erhalten.",
-  "This device gets a new device ID and a new name and continues as a separate device of your account (no folders, 0 GB). The previous config contents are moved to config/kopie-…. Continue?": "Dieses Gerät bekommt eine neue Geräte-ID und einen neuen Namen und macht als eigenes Gerät deines Kontos weiter (ohne Ordner, 0 GB). Der bisherige config-Inhalt wird nach config/kopie-… verschoben. Fortfahren?",
-  "Remove this device from the group for good? Your backups at the others are then deleted, and the device can only rejoin with a new device ID.": "Dieses Gerät endgültig aus der Gruppe entfernen? Deine Sicherungen bei den anderen werden dann gelöscht, und das Gerät kann nur mit neuer Geräte-ID wieder beitreten.",
   "You removed it for good after leaving.": "Du hast es nach dem Austritt endgültig entfernt.",
   "Another device of your account removed it for good.": "Ein anderes Gerät deines Kontos hat es endgültig entfernt.",
   "Invited, not yet connected:": "Eingeladen, noch nicht verbunden:",
@@ -260,25 +213,17 @@
   "Saved.": "Gespeichert.",
   "Saved. Now the member must invite you with your device ID.": "Gespeichert. Jetzt muss dich das Mitglied mit deiner Geräte-ID einladen.",
   "Enter the recovery key you used for the lost device – you'll find it in your password manager. Only with it can its backups be decrypted.": "Gib den Notfall-Schlüssel ein, den du für das verlorene Gerät verwendet hast – du findest ihn in deinem Passwortmanager. Nur damit lassen sich dessen Sicherungen entschlüsseln.",
-  "Really leave the group? Your copies at others will be removed.": "Gruppe wirklich verlassen? Deine Kopien bei anderen werden entfernt.",
-  "Delete the downloaded copy on this device? The copies at the others are kept.": "Heruntergeladene Kopie auf diesem Gerät löschen? Die Kopien bei den anderen bleiben erhalten.",
   "Download started – the holders release the copy as soon as they see your device.": "Herunterladen gestartet – die Halter geben die Kopie frei, sobald sie dein Gerät sehen.",
-  "Continue here": "Hier weiterführen",
-  "Continue here …": "Hier weiterführen …",
   "Is the other container shut down or reset? Otherwise the duplicate will be detected again right away.": "Ist der andere Container abgeschaltet oder zurückgesetzt? Sonst wird der Doppelbetrieb gleich wieder erkannt.",
   "No subfolders.": "Keine Unterordner.",
-  "No versions found.": "Keine Versionen gefunden.",
   "Account": "Konto",
   "Copies": "Kopien",
   "Redistribute the copies this device holds for others right away": "Kopien, die dieses Gerät für andere hält, sofort neu verteilen",
   "Copied ✓": "Kopiert ✓",
-  "Empty.": "Leer.",
   "Let's go": "Los geht’s",
-  "Running": "Läuft",
   "Selected – Ctrl+C": "Markiert – Strg+C",
   "“Next” founds the group.": "Mit „Weiter“ wird die Gruppe gegründet.",
   "Unsaved changes": "Nicht gespeicherte Änderungen",
-  "No backup yet.": "Noch kein Backup vorhanden.",
   "No folders selected yet – set them under": "Noch keine Ordner ausgewählt – unter",
   "No backups of a lost device found yet. They appear once this device is connected to the group and your recovery key matches.": "Noch keine Sicherungen eines verlorenen Geräts gefunden. Sie erscheinen, sobald dieses Gerät mit der Gruppe verbunden ist und dein Notfall-Schlüssel passt.",
   "No targets yet.": "Noch keine Ziele.",
@@ -290,12 +235,10 @@
   "Nothing selected yet.": "Noch nichts ausgewählt.",
   "No older versions yet – they appear once you change or delete something here.": "Noch keine älteren Fassungen – sie entstehen, sobald du hier etwas änderst oder löschst.",
   "Nothing found.": "Nichts gefunden.",
-  "Only archive folders are backed up on a schedule – real-time runs continuously": "Nur Ordner im Archiv werden nach Zeitplan gesichert – Echtzeit läuft laufend",
   "Folder ID": "Ordner-ID",
   "Folder password (Syncthing):": "Ordnerpasswort (Syncthing):",
   "Key applied.": "Schlüssel übernommen.",
   "Back up": "Sichern",
-  "Backing up …": "Sichert …",
   "Storage for others": "Speicher für andere",
   "Default": "Standard",
   "Syncthing UI (for troubleshooting only):": "Syncthing-Oberfläche (nur für Fehlersuche):",
@@ -306,10 +249,7 @@
   "Versions": "Versionen",
   "Waiting for confirmation from your other device …": "Warte auf Bestätigung durch dein anderes Gerät …",
   "Continue": "Weiterführen",
-  "How often": "Wie oft",
-  "Restored to": "Wiederhergestellt nach",
   "Restarting …": "Wird neu gestartet …",
-  "Where are the files on this device? Put them back there first (or copy them from elsewhere) and choose the folder. The next backup goes into the same repository – unchanged data is not transferred again.": "Wo liegen die Dateien auf diesem Gerät? Stelle sie zuerst dorthin zurück (oder kopiere sie von woanders hin) und wähle den Ordner. Die nächste Sicherung landet im selben Repository – unveränderte Daten werden nicht erneut übertragen.",
   "marked as lost": "als verloren markiert",
   "requested – waiting for the holder": "angefordert – wartet auf den Halter",
   "this device": "dieses Gerät",
@@ -320,23 +260,17 @@
   "now a member of another account – blocked": "jetzt Mitglied eines anderen Kontos – gesperrt",
   "no connection to the agent": "keine Verbindung zum Agenten",
   "loading versions …": "lade Fassungen …",
-  "loading snapshots …": "lade Stände …",
-  "loading …": "lade …",
   "new or empty folder, mounted writable": "neuer oder leerer Ordner, schreibbar eingebunden",
   "no longer available": "nicht mehr vorhanden",
   "not connected": "nicht verbunden",
   "mounted read-only (:ro) – changes from there do not come back": "nur lesbar eingebunden (:ro) – Änderungen von dort kommen nicht zurück",
   "send only": "nur senden",
-  "manually only": "nur von Hand",
   "excludes you": "schließt dich aus",
   "starting …": "startet …",
-  "looking for versions …": "suche Versionen …",
-  "looking for deleted files …": "suche gelöschte Dateien …",
   "leaving": "tritt aus",
   "encrypted, contents not visible": "verschlüsselt, Inhalt nicht einsehbar",
   "excluded by you": "von dir ausgeschlossen",
   "being replaced": "wird abgelöst",
-  "continued here": "wird hier weitergeführt",
   "transferring": "wird übertragen",
   "e.g. your first name": "z. B. dein Vorname",
   "too few members": "zu wenige Mitglieder",
@@ -357,9 +291,6 @@
   "partly": "teilweise",
   "New": "Neu",
   "Applied.": "Übernommen.",
-  "Transferred continuously": "Wird laufend übertragen",
-  "Last backup:": "Letztes Backup:",
-  "running …": "läuft …",
   "Device with Syncthing only": "Gerät nur mit Syncthing",
   "MeshDisk device of your account": "MeshDisk-Gerät deines Kontos",
   "Syncthing only": "nur Syncthing",
@@ -381,16 +312,10 @@
   "–": "–",
   "The files stay here but are no longer synced.": "Die Dateien bleiben hier liegen, werden aber nicht mehr abgeglichen.",
   "Best choose an empty folder as the target.": "Am besten einen leeren Ordner als Ziel wählen.",
-  "The folder is then transferred to the others anew; the previous backup with its old versions is deleted there once the new one is complete.": "Der Ordner wird dann neu zu den anderen übertragen; die bisherige Sicherung mit ihren alten Ständen wird dort gelöscht, sobald die neue vollständig ist.",
-  "Retention must be between 1 and 3650 days": "Aufbewahrung muss zwischen 1 und 3650 Tagen liegen",
   "Removed from the group - this device no longer takes part": "Aus der Gruppe entfernt - dieses Gerät nimmt nicht mehr teil",
-  "Backup is already running": "Backup läuft bereits",
-  "A backup is running - please wait a moment": "Backup läuft gerade - bitte kurz warten",
-  "Backup skipped: no folders selected": "Backup übersprungen: keine Ordner ausgewählt",
   "Bandwidth must not be negative": "Bandbreite darf nicht negativ sein",
   "Please enter a name for the device": "Bitte einen Namen für das Gerät angeben",
   "Please enter a name for the group": "Bitte einen Namen für die Gruppe eingeben",
-  "Please wait until the download has finished": "Bitte warten, bis das Herunterladen abgeschlossen ist",
   "Please confirm first that the recovery key is saved": "Bitte zuerst bestätigen, dass der Notfall-Schlüssel gesichert ist",
   "That is this device's own device ID": "Das ist die Geräte-ID dieses Geräts",
   "That is already a MeshDisk device of your account - it is already available": "Das ist schon ein MeshDisk-Gerät deines Kontos - es steht bereits zur Auswahl",
@@ -399,13 +324,11 @@
   "This version is not (or no longer) available at any holder": "Diese Fassung ist bei keinem Halter (mehr) vorhanden",
   "This share is not (or no longer) offered to you": "Diese Freigabe wird dir nicht (mehr) angeboten",
   "This backup does not belong to another device of your account": "Diese Sicherung gehört zu keinem anderen Gerät deines Kontos",
-  "This backup has not been downloaded yet": "Diese Sicherung wurde noch nicht heruntergeladen",
   "This device belongs to another member of the group - you can only share with your own devices": "Dieses Gerät gehört zu einem anderen Mitglied der Gruppe - freigeben lässt sich nur an deine eigenen Geräte",
   "This device is already connected to a group": "Dieses Gerät ist schon mit einer Gruppe verbunden",
   "This device is running twice: a second container uses the same device ID (copied config folder). Syncing and backups are paused.": "Dieses Gerät läuft doppelt: Ein zweiter Container benutzt dieselbe Geräte-ID (kopierter config-Ordner). Synchronisation und Backups sind angehalten.",
   "Duplicate resolved: this device keeps running": "Doppelbetrieb aufgelöst: dieses Gerät läuft weiter",
   "You can remove devices of your own account, not exclude them": "Eigene Geräte deines Kontos kannst du entfernen, nicht ausschließen",
-  "A real-time folder is already plain files after downloading - copy it where it belongs and then select it again under “What to back up”": "Ein Ordner in Echtzeit liegt nach dem Herunterladen schon als Dateien vor - dorthin kopieren, wo er hingehört, und ihn dann unter „Was sichern“ neu auswählen",
   "A second container with this device ID appeared - it continues as a separate device": "Ein zweiter Container mit dieser Geräte-ID ist dazugekommen - er macht als eigenes Gerät weiter",
   "Invite code created": "Einladungscode erzeugt",
   "Invite code is invalid or incomplete": "Einladungscode ist ungültig oder unvollständig",
@@ -415,11 +338,7 @@
   "First choose “Leave group” and wait until your copies for others are redistributed": "Erst „Gruppe verlassen“ wählen und warten, bis deine Kopien für andere umverteilt sind",
   "No duplicate was detected": "Es wurde kein Doppelbetrieb erkannt",
   "You can only share with your own devices (MeshDisk devices of your account or added devices with Syncthing only)": "Freigeben geht nur für deine eigenen Geräte (MeshDisk-Geräte deines Kontos oder eingetragene Geräte nur mit Syncthing)",
-  "Interval must be between 1 and 24 hours": "Intervall muss zwischen 1 und 24 Stunden liegen",
-  "Not a real-time folder": "Kein Ordner in Echtzeit",
-  "No archive folders selected - real-time folders are transferred continuously": "Keine Ordner im Archiv ausgewählt - Ordner in Echtzeit werden laufend übertragen",
   "No connection to the group - no copies are removed for now": "Keine Verbindung zur Gruppe - es werden vorerst keine Kopien entfernt",
-  "Last successful backup is older than scheduled": "Letztes erfolgreiches Backup ist älter als geplant",
   "At least one storage location is required (0 GB is allowed)": "Mindestens ein Speicherort ist nötig (0 GB ist erlaubt)",
   "Name missing": "Name fehlt",
   "Name: 1–24 characters, letters, digits, - and _ (no umlauts or spaces)": "Name: 1–24 Zeichen, Buchstaben, Ziffern, - und _ (keine Umlaute oder Leerzeichen)",
@@ -434,10 +353,7 @@
   "Syncthing runs outside MeshDisk - reset it there": "Syncthing läuft außerhalb von MeshDisk - dort zurücksetzen",
   "Syncthing does not start": "Syncthing startet nicht",
   "Starting Syncthing": "Syncthing wird gestartet",
-  "Time in HH:MM format": "Uhrzeit im Format HH:MM",
   "Unknown share": "Unbekannte Freigabe",
-  "Unknown folder": "Unbekannter Ordner",
-  "Unknown schedule": "Unbekannter Zeitplan",
   "Unknown device": "Unbekanntes Gerät",
   "Unknown member": "Unbekanntes Mitglied",
   "Invalid device ID": "Ungültige Geräte-ID",
@@ -476,13 +392,11 @@
   "currently not reachable": "derzeit nicht erreichbar",
   "hide": "ausblenden",
   "show": "anzeigen",
-  "top level": "oberste Ebene",
   "Every": "Alle",
   "Disk": "Datenträger",
   "Accept in Syncthing on": "Auf",
   "error": "Fehler",
   "current": "aktuell",
-  "(latest)": "(neuester)",
   "open": "öffnen",
   "user": "Benutzer",
   "real-time": "Echtzeit",
@@ -493,11 +407,8 @@
   "not connected yet": "noch nicht verbunden",
   "Runs": "Läuft",
   "next: fetch the old backups under": "als Nächstes: alte Sicherungen unter",
-  "and continue them": "holen und weiterführen",
-  "It no longer syncs or backs up anything at others. You can delete the container; your data in config, repo and hold stays untouched.": "Es synchronisiert und sichert nichts mehr bei anderen. Den Container kannst du löschen; deine Daten in config, repo und hold bleiben unangetastet.",
   "No invite code entered yet – this device will then not be connected to anyone. Continue anyway?": "Noch keinen Einladungscode eingegeben – dieses Gerät ist dann mit niemandem verbunden. Trotzdem weiter?",
   "This device gets a new device ID and a new name and continues as a separate device of your account (no folders, 0 GB). The previous config contents are moved to config/copy-…. Continue?": "Dieses Gerät bekommt eine neue Geräte-ID und einen neuen Namen und macht als eigenes Gerät deines Kontos weiter (ohne Ordner, 0 GB). Der bisherige config-Inhalt wird nach config/copy-… verschoben. Fortfahren?",
-  "Real-time: every change goes to the others encrypted right away, they keep old versions – no extra space on your side. Archive: fixed snapshots on a schedule, compact – needs extra space on your side.": "Echtzeit: jede Änderung sofort verschlüsselt zu den anderen, alte Fassungen behalten sie – kein zusätzlicher Platz bei dir. Archiv: feste Stände nach Zeitplan, kompakt – braucht zusätzlich Platz bei dir.",
   "Folder is mounted read-only": "Ordner ist nur lesbar eingebunden",
   "After setup you fetch its backups under": "Nach der Einrichtung holst du dessen Sicherungen unter",
   "After setup you download them under": "Nach der Einrichtung lädst du sie unter",
@@ -518,17 +429,222 @@
   "repository no longer in the group": "Repository nicht mehr in der Gruppe",
   "replica moved, new targets complete": "Replikat umgezogen, neue Ziele vollständig",
   "WARN: folder password missing - own repositories are not shared": "WARN: Ordnerpasswort fehlt - eigene Repositories werden nicht geteilt",
-  "Some files were not readable": "Einige Dateien waren nicht lesbar",
-  "Restore failed": "Wiederherstellen fehlgeschlagen",
   "Availability: always or irregular": "Verfügbarkeit: always oder irregular",
   "Bandwidth: number expected": "Bandbreite: Zahl erwartet",
   "Leaving marked: copies are being redistributed": "Austritt markiert: Kopien werden umverteilt",
-  "Leaving cancelled": "Austritt zurückgenommen"
+  "Leaving cancelled": "Austritt zurückgenommen",
+  "Settings → What to back up": "Einstellungen → Was gesichert wird",
+  "Status": "Status",
+  "downloaded": "heruntergeladen",
+  "Done": "Fertig",
+  "You enter your account's recovery key and then fetch the old device's backups from the other members – decrypted, as normal files. Afterwards you select the folders to back up again.": "Du gibst den Notfall-Schlüssel deines Kontos ein und holst dann die Sicherungen des alten Geräts von den anderen Mitgliedern – entschlüsselt, als normale Dateien. Danach wählst du die zu sichernden Ordner neu aus.",
+  "Every change goes to the others encrypted right away. They keep deleted and overwritten versions for the trash period – no extra space needed on your side.": "Jede Änderung geht sofort verschlüsselt zu den anderen. Sie behalten gelöschte und überschriebene Fassungen für die Dauer des Papierkorbs – bei dir wird kein zusätzlicher Platz gebraucht.",
+  ", then select the folders again": "holen, danach die Ordner neu auswählen",
+  "Trash period must be between 1 and 3650 days": "Papierkorb-Dauer muss zwischen 1 und 3650 Tagen liegen",
+  "Not a backed-up folder": "Kein gesicherter Ordner",
+  "This backup comes from the former archive mode and cannot be restored with this version": "Diese Sicherung stammt aus dem früheren Archiv-Modus und kann mit dieser Version nicht wiederhergestellt werden",
+  "After a total loss, fetch your old device's backups from the other members here. They are decrypted with your recovery key and land as normal files in a new folder": "Nach einem Totalverlust holst du hier die Sicherungen deines alten Geräts von den anderen Mitgliedern. Sie werden mit deinem Notfall-Schlüssel entschlüsselt und landen als normale Dateien in einem neuen Ordner",
+  "in a folder you choose. Then select the folders again under": "in einem Ordner deiner Wahl. Danach wählst du die Ordner erneut unter",
+  "The members holding your copy keep deleted and overwritten versions for the trash period. You see them here – decrypted only on this device. Restoring works as long as one of those members is reachable. You choose where to: the file lands in a new folder": "Die Mitglieder, die deine Kopie halten, behalten gelöschte und überschriebene Fassungen für die Dauer des Papierkorbs. Hier siehst du sie – entschlüsselt nur auf diesem Gerät. Zurückholen geht, solange ein solches Mitglied erreichbar ist. Du wählst das Ziel: Die Datei landet dort in einem neuen Ordner",
+  "there – nothing is overwritten.": "– es wird nichts überschrieben.",
+  "Where to?": "Wohin?",
+  "A new folder": "Im gewählten Ordner wird ein neuer Ordner",
+  "is created in the chosen folder – nothing is overwritten.": "angelegt – es wird nichts überschrieben.",
+  "Restore here": "Hierhin wiederherstellen",
+  "Restore to": "Wiederherstellen nach",
+  "Download to": "Herunterladen nach",
+  "Done – the files stay where they are.": "Fertig – die Dateien bleiben, wo sie sind.",
+  "Cancel the download? Files already fetched stay where they are, the copies at the others are kept.": "Download abbrechen? Bereits geholte Dateien bleiben, wo sie sind, die Kopien bei den anderen bleiben erhalten.",
+  "no target folder - please request the version again": "kein Zielordner - bitte die Version erneut anfordern",
+  "at": "bei",
+  "Me": "Ich",
+  "My folders": "Meine Ordner",
+  "Folders": "Ordner",
+  "Add or change folders": "Ordner hinzufügen oder ändern",
+  "complete": "vollständig",
+  "nobody": "niemandem",
+  "Show all": "Alle anzeigen",
+  "My data": "Meine Daten",
+  "old versions at the others": "alte Fassungen bei den anderen",
+  "Everything is protected": "Alles geschützt",
+  "Almost everything is protected": "Fast alles geschützt",
+  "Not backing up yet": "Noch keine Sicherung",
+  "Every folder is fully stored with the others": "Alle Ordner liegen vollständig bei den anderen",
+  "Every file is stored with the group as often as you set it.": "Jede Datei liegt so oft bei der Gruppe, wie du es eingestellt hast.",
+  "1 folder does not have all copies yet": "1 Ordner hat noch nicht alle Kopien",
+  "No folders selected yet": "Noch keine Ordner ausgewählt",
+  "Choose what to back up under": "Was gesichert wird, wählst du unter",
+  "Who backs up at whom": "Wer sichert bei wem",
+  "Click a member to see its connections.": "Klicke auf ein Mitglied, um seine Verbindungen zu sehen.",
+  "backs up at": "sichert bei",
+  "holds data of": "hält Daten von",
+  "holds copies of": "hält Kopien von",
+  "dashed: device offline, the copy waits": "gestrichelt: Gerät offline, die Kopie wartet",
+  "As soon as others join, you see here who keeps copies for whom.": "Sobald andere dabei sind, siehst du hier, wer für wen Kopien aufbewahrt.",
+  "Nothing is overwritten – a new folder": "Nichts wird überschrieben – am Ziel entsteht immer ein neuer Ordner",
+  "is always created at the target": "",
+  "Files and versions": "Dateien und Fassungen",
+  "You only see encrypted blocks – no file or folder names": "Du siehst nur verschlüsselte Blöcke – keine Datei- oder Ordnernamen",
+  "Change storage": "Speicher ändern",
+  "For whom": "Für wen",
+  "Individual backups (technical)": "Einzelne Sicherungen (technisch)",
+  "Applies to this device": "Gilt für dieses Gerät",
+  "Main menu": "Hauptmenü",
+  "· Your folders use currently at others": "· Deine Ordner belegen derzeit bei anderen",
+  "· All your devices use currently at others": "· Alle deine Geräte belegen derzeit bei anderen",
+  "invite code": "Einladungscode",
+  "Demo – read-only.": "Demo – nur zum Ansehen.",
+  "This is a sample group with made-up data; nothing can be changed here.": "Das ist eine Beispielgruppe mit erfundenen Daten; hier lässt sich nichts ändern.",
+  "Install MeshDisk": "Installiere MeshDisk",
+  "to back up with your own family and friends.": "und sichere mit deiner Familie und deinen Freunden.",
+  "Demo: read-only – install MeshDisk to try this yourself": "Demo: nur zum Ansehen – installiere MeshDisk, um das selbst auszuprobieren",
+  "Demo: the recovery key is not shown": "Demo: der Notfall-Schlüssel wird nicht angezeigt",
+  "Switching groups": "Gruppenwechsel",
+  "• your backups there are removed and uploaded again in the new group, • the copies you hold for the others are redistributed by them.": "• deine Sicherungen dort werden entfernt und in der neuen Gruppe neu hochgeladen,\n• die Kopien, die du für die anderen hältst, verteilen diese neu.",
+  "Switch groups?": "Gruppe wechseln?",
+  "That is the ID of this device": "Das ist die ID dieses Geräts",
+  "What leaving means": "Was Verlassen bedeutet",
+  "Your backups at the others are deleted right away – your folders are not backed up until you join another group.": "Deine Sicherungen bei den anderen werden sofort gelöscht – deine Ordner sind nicht gesichert, bis du einer anderen Gruppe beitrittst.",
+  "The copies you hold for the others are moved to other members first; that can take a while.": "Die Kopien, die du für die anderen hältst, werden zuerst auf andere Mitglieder verschoben; das kann dauern.",
+  "Then you remove this device for good, and you can join another group here.": "Danach entfernst du dieses Gerät endgültig und kannst hier einer anderen Gruppe beitreten.",
+  "All copies for others have been moved. Remove this device for good to finish – then you can join another group here.": "Alle Kopien für andere sind verschoben. Entferne dieses Gerät endgültig, um abzuschließen – danach kannst du hier einer anderen Gruppe beitreten.",
+  "Remove this device from the group for good? It can then join another group, but this group only with a new device ID.": "Dieses Gerät endgültig aus der Gruppe entfernen? Es kann dann einer anderen Gruppe beitreten, dieser hier nur mit neuer Geräte-ID.",
+  "Really leave the group?": "Gruppe wirklich verlassen?",
+  "It no longer syncs or backs up anything at others. You can join another group under Group → Join a group, or delete the container; your data in config and hold stays untouched.": "Es synchronisiert und sichert nichts mehr bei anderen. Unter Gruppe → Einer Gruppe beitreten kannst du einer anderen Gruppe beitreten oder den Container löschen; deine Daten in config und hold bleiben unangetastet.",
+  "Leaving the group": "Gruppe wird verlassen",
+  "Removed from the group by another device of your account": "Von einem anderen Gerät deines Kontos aus der Gruppe entfernt",
+  "You are in no group yet.": "Du bist noch in keiner Gruppe.",
+  "Your first invite code founds one – give it a name the others will see:": "Dein erster Einladungscode gründet eine – gib ihr einen Namen, den die anderen sehen:",
+  "Group name, e.g. The Millers": "Gruppenname, z. B. Familie Müller",
+  "Please enter a name for the group – your first invitation founds it": "Bitte einen Namen für die Gruppe eingeben – deine erste Einladung gründet sie",
+  "Live demo – join with your own device.": "Live-Demo – mach mit deinem eigenen Gerät mit.",
+  "Create an invite code under": "Erzeuge unter",
+  "Group → Members": "Gruppe → Mitglieder",
+  "on your device and paste the code in its setup wizard. The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night – don't back up anything important or private.": "auf deinem Gerät und füge den Code im Einrichtungsassistenten ein. Die Demo-Geräte (…_MD) stellen je 100 MB bereit, die anderen Mitglieder sehen deinen Gerätenamen, und jede Nacht wird alles zurückgesetzt – sichere nichts Wichtiges oder Privates.",
+  "Live demo: only invite codes can be created here": "Live-Demo: hier lassen sich nur Einladungscodes erzeugen",
+  ", then": "einen Einladungscode, dann",
+  "install MeshDisk": "installiere MeshDisk"
  },
  "patterns": [
   [
-   "Created from a copy of {1}: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/repo or /data/hold is not deleted by MeshDisk.",
-   "Entstanden aus einer Kopie von {1}: eigenes Gerät deines Kontos, noch ohne Ordner und mit 0 GB Speicher - bitte unter Einstellungen festlegen. Daten, die in /data/repo oder /data/hold mitkopiert wurden, löscht MeshDisk nicht."
+   "Leaving the group failed: {1}",
+   "Verlassen der Gruppe fehlgeschlagen: {1}"
+  ],
+  [
+   "Leaving “{1}” – telling the old group, then this device is in no group (at most 2 minutes).",
+   "Verlasse „{1}“ – die alte Gruppe wird informiert, danach ist dieses Gerät in keiner Gruppe (höchstens 2 Minuten)."
+  ],
+  [
+   "Left group “{1}” – this device is in no group now",
+   "Gruppe „{1}“ verlassen – dieses Gerät ist jetzt in keiner Gruppe"
+  ],
+  [
+   "Leaving in progress: {1} copy(ies) for others still to be moved.",
+   "Austritt läuft: noch {1} Kopie(n) für andere zu verschieben."
+  ],
+  [
+   "You are in the group “{1}”. Joining another group leaves it right away:",
+   "Du bist in der Gruppe „{1}“. Beim Beitritt zu einer anderen Gruppe verlässt du sie sofort:"
+  ],
+  [
+   "Leaving “{1}” – telling the old group, then joining the new one (at most 2 minutes).",
+   "Verlasse „{1}“ – die alte Gruppe wird informiert, dann folgt der Beitritt zur neuen (höchstens 2 Minuten)."
+  ],
+  [
+   "Leaving group “{1}” to join another group",
+   "Verlasse die Gruppe „{1}“, um einer anderen beizutreten"
+  ],
+  [
+   "Left group “{1}” – joining the new group via {2}",
+   "Gruppe „{1}“ verlassen – trete der neuen Gruppe über {2} bei"
+  ],
+  [
+   "Switching groups failed: {1}",
+   "Gruppenwechsel fehlgeschlagen: {1}"
+  ],
+  [
+   "Transferred continuously · old versions {1} days",
+   "Laufend übertragen · alte Fassungen {1} Tage"
+  ],
+  [
+   "Group “{1}” · {2} device(s) in {3} account(s)",
+   "Gruppe „{1}“ · {2} Gerät(e) in {3} Konto/Konten"
+  ],
+  [
+   "Group “{1}” · default {2} copies per folder",
+   "Gruppe „{1}“ · standardmäßig {2} Kopien pro Ordner"
+  ],
+  [
+   "group “{1}” · {2} member(s)",
+   "Gruppe „{1}“ · {2} Mitglied(er)"
+  ],
+  [
+   "{1} folder(s) · {2} · trash {3} days",
+   "{1} Ordner · {2} · Papierkorb {3} Tage"
+  ],
+  [
+   "{1} folders do not have all copies yet",
+   "{1} Ordner haben noch nicht alle Kopien"
+  ],
+  [
+   "Waiting for: {1}",
+   "Warten auf: {1}"
+  ],
+  [
+   "{1} backup(s) · {2}",
+   "{1} Sicherung(en) · {2}"
+  ],
+  [
+   "One account · {1} devices",
+   "Ein Konto · {1} Geräte"
+  ],
+  [
+   "of {1} GB provided",
+   "von {1} GB bereitgestellt"
+  ],
+  [
+   "provided on {1} storage location(s), of which {2} GB donated",
+   "bereitgestellt auf {1} Speicherort(en), davon {2} GB gespendet"
+  ],
+  [
+   "provided on {1} storage location(s)",
+   "bereitgestellt auf {1} Speicherort(en)"
+  ],
+  [
+   "{1} folder(s)",
+   "{1} Ordner"
+  ],
+  [
+   "{1} is not writable – mount the volume without :ro, and the folder must belong to user 1000 (or set user: in docker-compose.yml)",
+   "{1} ist nicht beschreibbar – das Volume ohne :ro einbinden, und der Ordner muss dem Nutzer 1000 gehören (oder user: in der docker-compose.yml setzen)"
+  ],
+  [
+   "Recovery: downloading {1} from {2} into {3}",
+   "Wiederherstellung: lade {1} von {2} nach {3}"
+  ],
+  [
+   "transferred continuously · trash {1} days",
+   "wird laufend übertragen · Papierkorb {1} Tage"
+  ],
+  [
+   "Old versions kept {1} days at the others",
+   "Alte Fassungen {1} Tage bei den anderen"
+  ],
+  [
+   "{1} still has {2} backup(s) that have not been fetched. Fetch them under “Restore” first, otherwise they would be lost.",
+   "{1} hat noch {2} Sicherung(en), die nicht geholt wurden. Erst unter „Wiederherstellen“ holen, sonst gingen sie verloren."
+  ],
+  [
+   "Recovery of {1} stopped, files already fetched stay in {2}",
+   "Wiederherstellung von {1} beendet, bereits geholte Dateien bleiben in {2}"
+  ],
+  [
+   "Created from a copy of {1}: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/hold is not deleted by MeshDisk.",
+   "Entstanden aus einer Kopie von {1}: eigenes Gerät deines Kontos, noch ohne Ordner und mit 0 GB Speicher - bitte unter Einstellungen festlegen. Daten, die in /data/hold mitkopiert wurden, löscht MeshDisk nicht."
+  ],
+  [
+   "{1}: storage location must be under {2}",
+   "{1}: Speicherort muss unter {2} liegen"
   ],
   [
    "Remove {1} from the group for good? The device can no longer take part afterwards (only with a new device ID). What it held for others is redistributed.",
@@ -541,10 +657,6 @@
   [
    "May be off for longer: offline only after {1}, lost after {2}. Never holds the only copy of a folder if a 24/7 device has room.",
    "Darf länger aus sein: offline erst nach {1}, verloren nach {2}. Bekommt nie als einziges Gerät die Kopie eines Ordners, wenn ein 24/7-Gerät Platz hat."
-  ],
-  [
-   "{1} still has {2} backup(s) that no device continues. Continue them under “Restore” first, otherwise they would be lost.",
-   "{1} hat noch {2} Sicherung(en), die kein Gerät weiterführt. Erst unter „Wiederherstellen“ weiterführen, sonst gingen sie verloren."
   ],
   [
    "Counts as offline after {1} without a sign of life, as lost after {2} – then the copies it holds are redistributed.",
@@ -575,10 +687,6 @@
    "{1} liegt im bereits gesicherten Ordner {2} – bitte nur einen von beiden wählen"
   ],
   [
-   "{1}: storage location must be under {2} and must not contain your own repository",
-   "{1}: Speicherort muss unter {2} liegen und darf nicht das eigene Repository enthalten"
-  ],
-  [
    "You still hold {1} copy(ies) for others - wait until they are redistributed",
    "Du hältst noch {1} Kopie(n) für andere - warte, bis sie umverteilt sind"
   ],
@@ -593,10 +701,6 @@
   [
    "Share {1}: {2} conflict file(s) - changed on two devices at the same time",
    "Freigabe {1}: {2} Konfliktdatei(en) - auf zwei Geräten gleichzeitig geändert"
-  ],
-  [
-   "Transferred continuously · old versions kept {1} days at the others",
-   "Wird laufend übertragen · alte Fassungen {1} Tage bei den anderen"
   ],
   [
    "{1} is mounted read-only – mount it without :ro for two-way sharing",
@@ -671,10 +775,6 @@
    "✓ Als Gerät deines Kontos bestätigt von: {1}"
   ],
   [
-   "Backup {1} adopted: continued from {2} from now on",
-   "Sicherung {1} übernommen: wird ab jetzt von {2} weitergeführt"
-  ],
-  [
    "{1}: {2} (mount the volume writable, without :ro)",
    "{1}: {2} (Volume schreibbar einbinden, ohne :ro)"
   ],
@@ -685,10 +785,6 @@
   [
    "Device {1} removed - it no longer gets shares",
    "Gerät {1} entfernt - es bekommt keine Freigaben mehr"
-  ],
-  [
-   "Recovery of {1} cancelled, local copy deleted",
-   "Wiederherstellung von {1} abgebrochen, lokale Kopie gelöscht"
   ],
   [
    "{1}: not removed while there is no connection",
@@ -705,10 +801,6 @@
   [
    "Turning into a separate device failed: {1}",
    "Umbau zum eigenen Gerät fehlgeschlagen: {1}"
-  ],
-  [
-   "The backup continues from {1} from now on.",
-   "Sicherung wird ab jetzt von {1} weitergeführt."
   ],
   [
    "of {1} GB provided on {2} storage location(s)",
@@ -831,10 +923,6 @@
    "Gerät {1} ({2}) für Freigaben eingetragen"
   ],
   [
-   "Recovery: downloading {1} from {2}",
-   "Wiederherstellung: lade {1} von {2}"
-  ],
-  [
    "{1} GB on {2} storage location(s)",
    "{1} GB auf {2} Speicherort(en)"
   ],
@@ -855,20 +943,8 @@
    "Ersetzt dieses Gerät {1}?"
   ],
   [
-   "Backup starting ({1} folders)",
-   "Backup startet ({1} Ordner)"
-  ],
-  [
-   "Backup repository {1} created",
-   "Backup-Repository {1} angelegt"
-  ],
-  [
    "Entry from {1} not accepted: {2}",
    "Eintrag von {1} nicht übernommen: {2}"
-  ],
-  [
-   "Restored: {1} (snapshot {2}) to {3}",
-   "Wiederhergestellt: {1} (Stand {2}) nach {3}"
   ],
   [
    "Syncthing not reachable: {1}",
@@ -903,16 +979,8 @@
    "Eigener Eintrag nicht geschrieben: {1}"
   ],
   [
-   "Backup {1}: {2} new, {3} changed",
-   "Backup {1}: {2} neu, {3} geändert"
-  ],
-  [
    "Device {1} ({2}) not added: {3}",
    "Gerät {1} ({2}) nicht eingetragen: {3}"
-  ],
-  [
-   "{1} · trash {2} days · next {3}",
-   "{1} · Papierkorb {2} Tage · nächstes {3}"
   ],
   [
    ", of which {1} GB donated",
@@ -923,20 +991,12 @@
    "· {1} bei anderen derzeit"
   ],
   [
-   "{1} files, {2} new, {3} changed",
-   "{1} Dateien, {2} neu, {3} geändert"
-  ],
-  [
    "(of which {1} GB donated)",
    "(davon {1} GB gespendet)"
   ],
   [
    "Offer “{1}”, folder ID {2}.",
    "Angebot „{1}“, Ordner-ID {2}."
-  ],
-  [
-   "{1} – from {2} (downloaded)",
-   "{1} – von {2} (heruntergeladen)"
   ],
   [
    "Status not created: {1}",
@@ -995,24 +1055,12 @@
    "gleicht ab · {1} fehlen"
   ],
   [
-   "Switch mode to “{1}”?",
-   "Art wechseln auf „{1}“?"
-  ],
-  [
-   "Backup scheduler: {1}",
-   "Backup-Planer: {1}"
-  ],
-  [
    "{1} is selected twice",
    "{1} ist doppelt ausgewählt"
   ],
   [
    "{1}: folder not found",
    "{1}: Ordner nicht gefunden"
-  ],
-  [
-   "Cleanup {1} failed: {2}",
-   "Aufräumen {1} fehlgeschlagen: {2}"
   ],
   [
    "Folder {1} removed: {2}",
@@ -1039,10 +1087,6 @@
    "Gruppe „{1}“ gegründet"
   ],
   [
-   "{1} ({2}) · real-time",
-   "{1} ({2}) · Echtzeit"
-  ],
-  [
    "Web UI on port {1}",
    "Oberfläche auf Port {1}"
   ],
@@ -1051,28 +1095,12 @@
    "{1} überschneidet sich mit {2}"
   ],
   [
-   "{1}: unknown mode {2}",
-   "{1}: unbekannte Art {2}"
-  ],
-  [
-   "restic {1} failed",
-   "restic {1} fehlgeschlagen"
-  ],
-  [
    "{1} · trash {2} days",
    "{1} · Papierkorb {2} Tage"
   ],
   [
    "{1} allowed again",
    "{1} wieder zugelassen"
-  ],
-  [
-   "· trash {1} days",
-   "· Papierkorb {1} Tage"
-  ],
-  [
-   "Last backup: {1}",
-   "Letztes Backup: {1}"
   ],
   [
    "account with {1}",
@@ -1091,10 +1119,6 @@
    "Einladung: {1}"
   ],
   [
-   "{1} · real-time",
-   "{1} · Echtzeit"
-  ],
-  [
    "Restoring {1} …",
    "Stelle {1} wieder her …"
   ],
@@ -1105,10 +1129,6 @@
   [
    "Valid until {1}",
    "Gültig bis {1}"
-  ],
-  [
-   "{1}× at others",
-   "{1}× bei anderen"
   ],
   [
    "{1} ({2} GB free)",
@@ -1141,10 +1161,6 @@
   [
    "Step {1} of {2}",
    "Schritt {1} von {2}"
-  ],
-  [
-   "daily at {1}",
-   "täglich um {1}"
   ],
   [
    "{1} days ago",
@@ -1187,10 +1203,6 @@
    "{1} Fehler"
   ],
   [
-   "· next {1}",
-   "· nächstes {1}"
-  ],
-  [
    "({1} data)",
    "({1} Daten)"
   ],
@@ -1229,6 +1241,14 @@
   [
    "{1} · me",
    "{1} · ich"
+  ],
+  [
+   "{1} of {2}",
+   "{1} von {2}"
+  ],
+  [
+   "{1} missing",
+   "{1} fehlen"
   ]
  ]
 }
