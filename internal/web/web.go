@@ -80,14 +80,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(401)
 		return
 	}
-	readOnly := s.A.S.ReadOnly || s.A.S.LiveDemo
 	switch {
-	case s.A.S.LiveDemo && r.Method == http.MethodPost && p != "/api/invite-code":
-		errJSON(w, 403, "Live demo: only invite codes can be created here")
-	case readOnly && r.Method == http.MethodPost && !s.A.S.LiveDemo:
-		errJSON(w, 403, "Demo: read-only – install MeshDisk to try this yourself")
-	case readOnly && p == "/api/secret":
-		errJSON(w, 403, "Demo: the recovery key is not shown")
 	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		s.get(w, r)
 	case r.Method == http.MethodPost:

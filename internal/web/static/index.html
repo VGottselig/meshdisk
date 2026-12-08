@@ -212,17 +212,6 @@
   </div>
 </nav>
 <main id="main">
-<div class="banner ok hidden" id="liveBanner" style="margin-bottom:20px">
-  <strong>Live demo – join with your own device.</strong>
-  Create an invite code under <a href="#group" data-go="group" data-anchor="membersCard">Group → Members</a>, then
-  <a href="https://meshdisk.com/#install">install MeshDisk</a> on your device and paste the code in its setup wizard.
-  The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night –
-  don't back up anything important or private.
-</div>
-<div class="banner ok hidden" id="demoBanner" style="margin-bottom:20px">
-  <strong>Demo – read-only.</strong> This is a sample group with made-up data; nothing can be changed here.
-  <a href="https://meshdisk.com">Install MeshDisk</a> to back up with your own family and friends.
-</div>
 
 <!-- ============================ Overview ============================ -->
 <div class="view" id="view-overview">
@@ -990,11 +979,9 @@ function render(s) {
   $("sideVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
 
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
-  $("demoBanner").classList.toggle("hidden", !s.read_only);
   document.querySelectorAll(".desktop-only").forEach(e => e.classList.toggle("hidden", !s.desktop));
   document.querySelectorAll(".docker-only").forEach(e => e.classList.toggle("hidden", !!s.desktop));
-  $("liveBanner").classList.toggle("hidden", !s.live_demo);
-  if (s.needs_setup && !s.read_only && !s.live_demo && !wz.active && !wz.finished) startWizard();
+  if (s.needs_setup && !wz.active && !wz.finished) startWizard();
   if (wz.active) renderWizardLive();
   $("cloneBanner").classList.toggle("hidden", !s.clone);
   const warns = s.warnings.filter(w => !(s.clone && w.startsWith("This device is running twice")));
@@ -1096,9 +1083,8 @@ function render(s) {
   // members: "Leave group" while in a group, "Join a group" only when not (or no longer) in one
   const inGroup = s.nodes.some(n => !n.me) && !s.removed_self;
   $("codeGroupBox").classList.toggle("hidden", !!s.has_group);
-  const demo = s.read_only || s.live_demo;   // demos: only inviting (live) or nothing
-  $("tabLeave").classList.toggle("hidden", !inGroup || demo);
-  $("tabJoin").classList.toggle("hidden", inGroup || demo);
+  $("tabLeave").classList.toggle("hidden", !inGroup);
+  $("tabJoin").classList.toggle("hidden", inGroup);
   document.querySelector('[data-tab="invite"]').classList.toggle("hidden", !!s.removed_self);  // removed: nothing to invite to
   const tabNow = document.querySelector("[data-tab].active")?.dataset.tab;
   if (s.removed_self && tabNow !== "join") selectTab("join");

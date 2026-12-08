@@ -205,8 +205,6 @@ type Settings struct {
 	StGUIPassword   string // set -> Syncthing GUI with login on all interfaces
 	GUIPort         int
 	GUIPassword     string // set -> own GUI with basic auth (user: admin)
-	ReadOnly        bool   // public demo: the web UI only shows, changes nothing
-	LiveDemo        bool   // public live demo: like ReadOnly, but visitors may create invite codes
 	Desktop         bool   // desktop app: folders anywhere, web UI only on this computer
 	GUIBind         string // address of the web UI ("" = all interfaces, as in the container)
 	Address         string
@@ -290,8 +288,6 @@ func FromEnv() (*Settings, error) {
 	s.StAPIKey = os.Getenv("MESHDISK_ST_APIKEY")
 	s.StGUIPassword = os.Getenv("MESHDISK_ST_GUI_PASSWORD")
 	s.GUIPassword = os.Getenv("MESHDISK_GUI_PASSWORD")
-	s.ReadOnly = Truthy(os.Getenv("MESHDISK_READONLY"))
-	s.LiveDemo = Truthy(os.Getenv("MESHDISK_LIVEDEMO"))
 	s.GUIBind = os.Getenv("MESHDISK_GUI_BIND")
 	if s.Desktop = desktop; s.Desktop {
 		// no Docker volumes: back up and store anywhere; nobody else on the network gets in
