@@ -4,9 +4,11 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/vgottselig/meshdisk/internal/agent"
@@ -17,10 +19,11 @@ import (
 	"github.com/vgottselig/meshdisk/internal/placement"
 	"github.com/vgottselig/meshdisk/internal/syncthing"
 	"github.com/vgottselig/meshdisk/internal/version"
+	"github.com/vgottselig/meshdisk/internal/web"
 )
 
 const usage = "Commands: run | id | join <id|code> [address] | invite <id> <name> [address] " +
-	"| leave | status | key [confirm] | health | version"
+	"| leave | status | key [confirm] | health | version | api GET|POST <path> [json]"
 
 func main() {
 	args := os.Args[1:]
@@ -58,6 +61,9 @@ func main() {
 		fail(cliAgent(s).Leave())
 	case "status":
 		status(s)
+	case "api": // live demo build: setup from inside the container (web.AdminAddr)
+		need(args, 2)
+		os.Exit(adminAPI(args[0], args[1], opt(args, 2)))
 	case "key":
 		fmt.Println(s.RecoveryKey)
 		if opt(args, 0) == "confirm" {
@@ -177,4 +183,28 @@ func status(s *config.Settings) {
 	for _, w := range pl.Warnings {
 		fmt.Println("WARN", w)
 	}
+}
+
+// adminAPI: one request to the unrestricted setup API of the running agent (live demo build),
+// e.g. "meshdisk api POST name '{"name":"anna_MD"}'". Prints the answer; exit code 1 on errors.
+func adminAPI(method, path, body string) int {
+	req, err := http.NewRequest(strings.ToUpper(method), "http://"+web.AdminAddr+"/api/"+strings.TrimPrefix(path, "/"),
+		strings.NewReader(body))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Println(strings.TrimSpace(string(out)))
+	if resp.StatusCode >= 300 {
+		return 1
+	}
+	return 0
 }

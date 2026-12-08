@@ -228,7 +228,8 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		"syncthing_version": stVersion,
 		"key_changeable":    a.KeyChangeable(),
 		"clone":             clone,
-		"syncthing_gui":     a.S.StGUIPassword != "",
+		"syncthing_gui":     false, // live demo build: never offered
+		"live_demo":         true,  // live demo build: the web UI is always the public demo
 		"desktop":           a.S.Desktop,
 		"home":              desktopHome(a.S.Desktop),
 		"lan_search":        a.lanSearching(),

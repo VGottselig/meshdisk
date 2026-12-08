@@ -1,0 +1,12 @@
+{
+ "exact": {
+  "Live demo – join with your own device.": "Live-Demo – mach mit deinem eigenen Gerät mit.",
+  "Live demo: only invite codes can be created here": "Live-Demo: hier lassen sich nur Einladungscodes erzeugen",
+  "Live demo: the recovery key is not shown": "Live-Demo: der Notfall-Schlüssel wird nicht angezeigt",
+  "Create an invite code under": "Erzeuge unter",
+  "Group → Members": "Gruppe → Mitglieder",
+  "on your device and paste the code in its setup wizard. The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night – don't back up anything important or private.": "auf deinem Gerät und füge den Code im Einrichtungsassistenten ein. Die Demo-Geräte (…_MD) stellen je 100 MB bereit, die anderen Mitglieder sehen deinen Gerätenamen, und jede Nacht wird alles zurückgesetzt – sichere nichts Wichtiges oder Privates.",
+  "install MeshDisk": "installiere MeshDisk"
+ },
+ "patterns": []
+}
