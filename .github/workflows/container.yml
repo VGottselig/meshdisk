@@ -43,8 +43,8 @@ jobs:
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk-desktop
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
 
-  # livedemo = main + the demo setups (demo/, livedemo/) and the demo switches in the code
-  # (MESHDISK_LIVEDEMO, MESHDISK_READONLY) with their tests. Kept on top of main automatically:
+  # livedemo = main + the live demo setup (livedemo/) and the live demo protection in the code
+  # (fixed, with its tests). Kept on top of main automatically:
   # rebase, then the tests of the branch; only if they pass, it is pushed. On a conflict or red
   # tests this job fails (mail from GitHub) and the branch stays as it was.
   livedemo:
