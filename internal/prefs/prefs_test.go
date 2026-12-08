@@ -294,3 +294,56 @@ func TestRestoreTargetAndNewFolder(t *testing.T) {
 		}
 	}
 }
+
+// Desktop: no roots – any folder can be backed up, restored into and used as storage.
+func TestDesktopAnyFolder(t *testing.T) {
+	r := setup(t)
+	p := NewWithRoots(r.s, "", "")
+	top, err := p.Browse("")
+	if err != nil || top["path"] != "" || top["parent"] != nil {
+		t.Fatal(top, err)
+	}
+	photos := filepath.Join(r.src, "Photos")
+	if _, err := p.Update(m("sources", []any{photos}), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Update(m("sources", []any{"relative/folder"}), nil); err == nil {
+		t.Fatal("relative path accepted")
+	}
+	if _, err := p.Update(m("storages", []any{m("path", filepath.Join(r.data, "hold2"), "offered_gb", 0)}), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.RestoreTarget(photos); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.StorageCandidates(true)) != 0 {
+		t.Fatal("candidates on the desktop")
+	}
+	b, err := p.Browse(photos)
+	if err != nil || b["parent"] != filepath.Dir(photos) {
+		t.Fatal(b, err)
+	}
+	if b, _ := p.Browse("/"); b["parent"] != "" { // from / back to the list of drives
+		t.Fatal(b)
+	}
+}
+
+func TestMissingSourcesRootExplained(t *testing.T) {
+	r := setup(t)
+	p := NewWithRoots(r.s, filepath.Join(r.tmp, "nonexistent"), r.data)
+	if _, err := p.Browse(""); err == nil || !strings.Contains(err.Error(), "desktop mode") {
+		t.Fatal(err)
+	}
+}
+
+func TestDesktopDefaultsToSometimesOff(t *testing.T) {
+	r := setup(t)
+	if a := NewWithRoots(r.s, r.src, r.data).Get().Availability; a != config.Always {
+		t.Fatal("container:", a)
+	}
+	s := *r.s
+	s.Desktop, s.ConfigDir = true, t.TempDir()
+	if a := NewWithRoots(&s, "", "").Get().Availability; a != config.Irregular {
+		t.Fatal("desktop:", a)
+	}
+}

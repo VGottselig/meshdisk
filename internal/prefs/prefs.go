@@ -71,11 +71,15 @@ type Data struct {
 }
 
 func defaults(s *config.Settings) Data {
+	avail := config.Always
+	if s.Desktop { // a Windows/Mac computer is usually off now and then
+		avail = config.Irregular
+	}
 	return Data{
 		Sources:      []Source{},
 		KeepDays:     30,
 		Storages:     []placement.Storage{{Path: s.HoldDir, OfferedGB: 0}},
-		Availability: "always",
+		Availability: avail,
 		ShareDevices: []ShareDevice{},
 		Received:     []Received{},
 	}
@@ -176,9 +180,8 @@ func New(s *config.Settings) *Prefs { return NewWithRoots(s, s.SourcesRoot, s.St
 
 // NewWithRoots: with custom roots (tests).
 func NewWithRoots(s *config.Settings, sourcesRoot, storageRoot string) *Prefs {
-	p := &Prefs{S: s, SourcesRoot: filepath.Clean(sourcesRoot),
-		StorageRoot: filepath.Clean(storageRoot),
-		path:        filepath.Join(s.ConfigDir, "settings.json"), data: defaults(s)}
+	p := &Prefs{S: s, SourcesRoot: cleanRoot(sourcesRoot), StorageRoot: cleanRoot(storageRoot),
+		path: filepath.Join(s.ConfigDir, "settings.json"), data: defaults(s)}
 	var raw jsonx.Map
 	if err := jsonx.ReadFile(p.path, &raw); err == nil && raw != nil {
 		_ = jsonx.Convert(migrate(raw, s), &p.data)
@@ -272,8 +275,8 @@ func (p *Prefs) sources(items []any) ([]Source, error) {
 		if seen[pth] {
 			return nil, fmt.Errorf("%s is selected twice", pth)
 		}
-		if !fsx.Inside(pth, p.SourcesRoot) {
-			return nil, fmt.Errorf("%s: only folders under %s are possible", pth, p.SourcesRoot)
+		if !p.inSources(pth) {
+			return nil, fmt.Errorf("%s: only folders under %s are possible", pth, p.sourcesName())
 		}
 		if fi, err := os.Stat(pth); err != nil || !fi.IsDir() {
 			return nil, fmt.Errorf("%s: folder not found", pth)
@@ -344,8 +347,11 @@ func (p *Prefs) storages(items []any, heldByPath map[string]float64) ([]placemen
 		if seen[pth] {
 			continue
 		}
-		if !fsx.Inside(pth, p.StorageRoot) {
+		if p.StorageRoot != "" && !fsx.Inside(pth, p.StorageRoot) {
 			return nil, fmt.Errorf("%s: storage location must be under %s", pth, p.StorageRoot)
+		}
+		if p.StorageRoot == "" && !filepath.IsAbs(pth) {
+			return nil, fmt.Errorf("%s: please choose a folder", pth)
 		}
 		if fi, err := os.Stat(pth); err != nil || !fi.IsDir() {
 			return nil, fmt.Errorf("%s: folder not found (volume mounted?)", pth)
@@ -477,17 +483,25 @@ type Dir struct {
 	Path string `json:"path"`
 }
 
-// Browse: subfolders of a folder below the sources root.
+// Browse: subfolders of a folder below the sources root. Without a root (desktop) the top
+// level lists the drives (Windows) or / and the home folder.
 func (p *Prefs) Browse(path string) (jsonx.Map, error) {
+	if path == "" && p.SourcesRoot == "" {
+		return jsonx.Map{"path": "", "parent": nil, "dirs": fsx.Roots()}, nil
+	}
 	if path == "" {
 		path = p.SourcesRoot
 	}
 	path = filepath.Clean(path)
-	if !fsx.Inside(path, p.SourcesRoot) {
+	if !p.inSources(path) {
 		return nil, errors.New("Path outside the allowed folders")
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
+		if os.IsNotExist(err) && path == p.SourcesRoot {
+			return nil, fmt.Errorf("Folder %s does not exist – mount your folders there (Docker) "+
+				"or start MeshDisk in desktop mode (MESHDISK_DESKTOP=1)", path)
+		}
 		return nil, fmt.Errorf("%s: %v", path, unwrapPathErr(err))
 	}
 	dirs := []Dir{}
@@ -500,10 +514,35 @@ func (p *Prefs) Browse(path string) (jsonx.Map, error) {
 		return strings.ToLower(dirs[i].Name) < strings.ToLower(dirs[j].Name)
 	})
 	var parent any
-	if path != p.SourcesRoot {
+	switch {
+	case p.SourcesRoot == "" && filepath.Dir(path) == path:
+		parent = "" // drive or / -> back to the list of drives
+	case path != p.SourcesRoot:
 		parent = filepath.Dir(path)
 	}
 	return jsonx.Map{"path": path, "parent": parent, "dirs": dirs}, nil
+}
+
+func cleanRoot(root string) string {
+	if root == "" {
+		return "" // desktop: no root, any folder
+	}
+	return filepath.Clean(root)
+}
+
+// inSources: may this folder be backed up / restored into? Desktop: any absolute path.
+func (p *Prefs) inSources(path string) bool {
+	if p.SourcesRoot == "" {
+		return filepath.IsAbs(path)
+	}
+	return fsx.Inside(path, p.SourcesRoot)
+}
+
+func (p *Prefs) sourcesName() string {
+	if p.SourcesRoot == "" {
+		return "a drive of this computer"
+	}
+	return p.SourcesRoot
 }
 
 func unwrapPathErr(err error) error {
@@ -568,8 +607,8 @@ func (p *Prefs) RemoveShareDevice(id string) error {
 // new or empty (otherwise foreign files would get mixed in).
 func (p *Prefs) ReceivedPath(path string) (string, error) {
 	pth := filepath.Clean(path)
-	if path == "" || !fsx.Inside(pth, p.SourcesRoot) || pth == p.SourcesRoot {
-		return "", fmt.Errorf("Please choose a folder under %s", p.SourcesRoot)
+	if path == "" || !p.inSources(pth) || pth == p.SourcesRoot || filepath.Dir(pth) == pth {
+		return "", fmt.Errorf("Please choose a folder under %s", p.sourcesName())
 	}
 	for _, x := range p.Get().Received {
 		if fsx.Inside(pth, x.Path) || fsx.Inside(x.Path, pth) {
@@ -618,13 +657,16 @@ func (p *Prefs) ForgetGroup() error {
 // root.
 func (p *Prefs) RestoreTarget(dir string) (string, error) {
 	pth := filepath.Clean(dir)
-	if dir == "" || !fsx.Inside(pth, p.SourcesRoot) {
-		return "", fmt.Errorf("Please choose a folder under %s", p.SourcesRoot)
+	if dir == "" || !p.inSources(pth) {
+		return "", fmt.Errorf("Please choose a folder under %s", p.sourcesName())
 	}
 	if fi, err := os.Stat(pth); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("%s: folder not found", pth)
 	}
 	if !fsx.Writable(pth) {
+		if p.SourcesRoot == "" {
+			return "", fmt.Errorf("%s is not writable – please choose another folder", pth)
+		}
 		return "", fmt.Errorf("%s is not writable – mount the volume without :ro, and the "+
 			"folder must belong to user 1000 (or set user: in docker-compose.yml)", pth)
 	}
@@ -694,6 +736,9 @@ type Candidate struct {
 // StorageCandidates: mounted volumes directly below the storage root.
 func (p *Prefs) StorageCandidates(mountsOnly bool) []Candidate {
 	out := []Candidate{}
+	if p.StorageRoot == "" { // desktop: storage locations are chosen freely
+		return out
+	}
 	entries, err := os.ReadDir(p.StorageRoot)
 	if err != nil {
 		return out

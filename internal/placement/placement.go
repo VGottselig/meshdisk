@@ -21,7 +21,7 @@ const (
 	Gone    = "gone"
 )
 
-// Availability: older nodes without a value count as 24/7 (stricter deadlines = more careful).
+// Availability: older nodes without a value count as always on (stricter deadlines = more careful).
 func Availability(n model.Node) string {
 	if n.Availability == config.Irregular {
 		return config.Irregular
@@ -230,7 +230,7 @@ type Placement struct {
 }
 
 // Compute: every folder of a member is a repository of its own with its own number of
-// copies. At least one copy goes – if possible – to a device running around the clock; the
+// copies. At least one copy goes – if possible – to an always-on device; the
 // rest by HRW rank. Never on a device of the same account (it would be in the same house),
 // and if possible every copy at a different account.
 func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
@@ -292,7 +292,7 @@ func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
 			return ranked[i] > ranked[j]
 		})
 		var targets []string
-		for _, c := range ranked { // first: the best-ranked 24/7 device with enough space
+		for _, c := range ranked { // first: the best-ranked always-on device with enough space
 			if Availability(nodes[c]) == config.Always && remaining[c] >= size {
 				targets = append(targets, c)
 				remaining[c] -= size
@@ -333,8 +333,8 @@ func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
 			return false
 		}
 		if len(targets) > 0 && !anyAlways(targets) && anyAlways(ranked) {
-			p.Warnings = append(p.Warnings, fmt.Sprintf("%s/%s: no 24/7 device with enough "+
-				"free space – all copies are on occasionally running devices", name, fid))
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s/%s: no always-on device with enough "+
+				"free space – all copies are on devices that are sometimes off", name, fid))
 		}
 		if len(targets) < r {
 			p.Warnings = append(p.Warnings, fmt.Sprintf("%s/%s: only %d of %d copies can be placed",

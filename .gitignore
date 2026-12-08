@@ -6,3 +6,5 @@ demo/data/
 demo/docker-compose.override.yml
 livedemo/data/
 livedemo/docker-compose.override.yml
+cmd/meshdisk-desktop/*.syso
+dist/

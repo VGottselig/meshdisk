@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"unicode"
@@ -39,7 +40,7 @@ type Group struct {
 	IrregularRebalanceS int    `json:"irregular_rebalance_s"`
 }
 
-// GroupDefaults: deadlines for devices running around the clock or only occasionally.
+// GroupDefaults: deadlines for always-on devices and devices that are sometimes off.
 func GroupDefaults() Group {
 	return Group{
 		Name:                "meshdisk",
@@ -206,6 +207,8 @@ type Settings struct {
 	GUIPassword     string // set -> own GUI with basic auth (user: admin)
 	ReadOnly        bool   // public demo: the web UI only shows, changes nothing
 	LiveDemo        bool   // public live demo: like ReadOnly, but visitors may create invite codes
+	Desktop         bool   // desktop app: folders anywhere, web UI only on this computer
+	GUIBind         string // address of the web UI ("" = all interfaces, as in the container)
 	Address         string
 	IntervalS       int
 	Founder         bool
@@ -238,10 +241,35 @@ func env(k, def string) string {
 	return def
 }
 
+// desktopMode: MESHDISK_DESKTOP, by default on Windows and macOS – there is no container with
+// /sources and /data.
+func desktopMode() bool {
+	if v := os.Getenv("MESHDISK_DESKTOP"); v != "" {
+		return Truthy(v)
+	}
+	return runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+}
+
+// DesktopBase: folder for configuration and storage on a desktop – %LOCALAPPDATA%\MeshDisk on
+// Windows, ~/Library/Application Support/MeshDisk on macOS, ~/.config/MeshDisk elsewhere.
+func DesktopBase() string {
+	if d := os.Getenv("LOCALAPPDATA"); runtime.GOOS == "windows" && d != "" {
+		return filepath.Join(d, "MeshDisk")
+	}
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "MeshDisk")
+	}
+	return "MeshDisk"
+}
+
 // FromEnv: environment variables only for operation (password, address, ports, paths).
 // What is backed up and how is stored in the configuration and set in the web UI.
 func FromEnv() (*Settings, error) {
+	desktop := desktopMode()
 	cfg := env("MESHDISK_CONFIG", "/config")
+	if desktop && os.Getenv("MESHDISK_CONFIG") == "" {
+		cfg = filepath.Join(DesktopBase(), "config")
+	}
 	// name: chosen in the wizard (agent-state.json), otherwise the host name as a suggestion
 	var st struct {
 		Name string `json:"name"`
@@ -252,6 +280,9 @@ func FromEnv() (*Settings, error) {
 		s.Name, s.NameSource = DefaultName(), "host"
 	}
 	s.ConfigDir = cfg
+	if desktop {
+		s.HoldDir = filepath.Join(DesktopBase(), "hold")
+	}
 	s.HoldDir = env("MESHDISK_HOLD_DIR", s.HoldDir)
 	s.SourcesRoot = env("MESHDISK_SOURCES_ROOT", s.SourcesRoot)
 	s.StorageRoot = env("MESHDISK_STORAGE_ROOT", s.StorageRoot)
@@ -261,6 +292,14 @@ func FromEnv() (*Settings, error) {
 	s.GUIPassword = os.Getenv("MESHDISK_GUI_PASSWORD")
 	s.ReadOnly = Truthy(os.Getenv("MESHDISK_READONLY"))
 	s.LiveDemo = Truthy(os.Getenv("MESHDISK_LIVEDEMO"))
+	s.GUIBind = os.Getenv("MESHDISK_GUI_BIND")
+	if s.Desktop = desktop; s.Desktop {
+		// no Docker volumes: back up and store anywhere; nobody else on the network gets in
+		s.SourcesRoot, s.StorageRoot = "", ""
+		if s.GUIBind == "" {
+			s.GUIBind = "127.0.0.1"
+		}
+	}
 	s.Address = os.Getenv("MESHDISK_ADDRESS")
 	s.SyncthingBin = env("MESHDISK_SYNCTHING", findBin("syncthing"))
 	var err error

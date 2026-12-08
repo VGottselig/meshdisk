@@ -54,7 +54,7 @@ func TestWarnsIfAlwaysOnHostIsFull(t *testing.T) {
 	ns := Nodes(N("a", Irregular()), N("b", Irregular()), N("c", Irregular()),
 		N("nas", Offered(1), Folders()))
 	p := Compute(ns, G, Now)
-	if !anyContains(p.Warnings, "no 24/7 device") {
+	if !anyContains(p.Warnings, "no always-on device") {
 		t.Fatal(p.Warnings)
 	}
 }

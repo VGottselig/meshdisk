@@ -554,7 +554,8 @@
       <div class="small" id="brHint" style="color:var(--warn); margin-bottom:6px"></div>
       <div id="brDirs"></div>
     </div>
-    <div class="small muted" style="margin-top:6px">Only what is added here is backed up – not everything that is mounted. You can choose folders under <code>/sources</code>; mounting a whole disk is fine if you pick individual folders from it.</div>
+    <div class="small muted docker-only" style="margin-top:6px">Only what is added here is backed up – not everything that is mounted. You can choose folders under <code>/sources</code>; mounting a whole disk is fine if you pick individual folders from it.</div>
+    <div class="small muted desktop-only hidden" style="margin-top:6px">Only what is added here is backed up. You can choose any folder on this computer.</div>
     <div class="small muted" style="margin-top:14px">Trash: keep old versions for</div>
     <div><input type="number" id="keepDays" min="1" max="3650" class="num"> days</div>
     <div class="small muted" style="margin-top:4px">Changed and deleted files can be restored for this long.</div>
@@ -567,25 +568,27 @@
       <thead><tr><th>Storage location</th><th>Disk</th><th>Provide</th><th></th></tr></thead>
       <tbody id="stoList"></tbody>
     </table>
-    <div style="display:flex; gap:8px; align-items:center; margin-top:10px">
+    <div style="display:flex; gap:8px; align-items:center; margin-top:10px" class="docker-only">
       <select id="stoAdd"></select>
       <button class="ghost small" id="stoAddBtn">Add storage location</button>
     </div>
-    <div class="small muted" style="margin-top:6px">Storage locations are volumes under <code>/data</code>, e.g.
+    <div style="margin-top:10px" class="desktop-only hidden"><button class="ghost small" id="stoPickBtn">Add folder …</button></div>
+    <div class="small muted desktop-only hidden" style="margin-top:6px">Storage locations are folders on any drive of this computer, e.g. <code>D:\MeshDisk</code> on a second disk. New copies go to the location with the most free space.</div>
+    <div class="small muted docker-only" style="margin-top:6px">Storage locations are volumes under <code>/data</code>, e.g.
       <code>-v /mnt/hdd1/meshdisk:/data/hold</code> and <code>-v /mnt/hdd2/meshdisk:/data/hold2</code>. New copies go to the location with the most free space.</div>
     <div style="margin-top:12px">Of this, I donate for extra copies for everyone: <input type="number" id="donate" min="0" class="num"> GB</div>
     <div class="quota" id="quotaText"></div>
   </section>
 
   <section class="card wide" data-step="storage" id="secAvail">
-    <h2>When does this device run?</h2>
+    <h2>Is this device always on?</h2>
     <label class="choice"><input type="radio" name="avail" value="always">
-      <div><strong>Around the clock</strong> – server, NAS, Raspberry Pi
+      <div><strong>Always on</strong> – server, NAS, Raspberry Pi
         <div class="small muted" id="avAlwaysTxt"></div></div></label>
     <label class="choice"><input type="radio" name="avail" value="irregular">
-      <div><strong>Occasionally</strong> – gaming PC, office PC, laptop
+      <div><strong>Sometimes off</strong> – gaming PC, office PC, laptop
         <div class="small muted" id="avIrrTxt"></div></div></label>
-    <div class="small muted">Every backed-up folder gets – if possible – at least one copy on a device that runs around the clock.</div>
+    <div class="small muted">Every backed-up folder gets – if possible – at least one copy on an always-on device.</div>
   </section>
 
   <section class="card wide" data-step="storage">
@@ -642,7 +645,7 @@
 
 <dialog id="pickDlg">
   <div><strong id="pickTitle">Where to?</strong></div>
-  <div class="small muted" style="margin-top:4px">A new folder <code>restored-…</code> is created in the chosen folder – nothing is overwritten.</div>
+  <div class="small muted" style="margin-top:4px" id="pickNote">A new folder <code>restored-…</code> is created in the chosen folder – nothing is overwritten.</div>
   <div class="browser" style="margin-top:10px">
     <div class="small" style="display:flex; gap:8px; align-items:center; margin-bottom:6px">
       <button class="ghost small" id="pickUp" title="one level up">↑</button>
@@ -946,7 +949,7 @@ function meshCard(nodes) {
   return `<svg viewBox="-40 -20 ${W + 80} ${W + 40}" role="img" aria-label="Who backs up at whom"><defs>${mk("out", "var(--accent)")}${mk("in", "#EA580C")}${mk("n", "var(--line)")}</defs>${lines}${circles}</svg>
     <div><h2 style="margin-bottom:4px">Who backs up at whom</h2><p class="small muted" style="margin-top:0">Click a member to see its connections.</p>
       <div class="row" style="border:0">${avatar(sel.name, true, true)}<div><h3>${esc(sel.name)}${sel.me ? ' <span class="chip ok">me</span>' : ""}</h3>
-        <div class="small muted">${sel.availability === "irregular" ? "runs occasionally" : "runs around the clock"}</div></div></div>
+        <div class="small muted">${sel.availability === "irregular" ? "sometimes off" : "always on"}</div></div></div>
       <div class="row">${arrow("var(--accent)")}<div><b>backs up at</b><div class="small muted">${esc(outs.join(", ")) || "nobody"}</div></div></div>
       <div class="row">${arrow("#EA580C")}<div><b>holds data of</b><div class="small muted">${esc(ins.join(", ")) || "nobody"}</div></div></div>
       <div class="row">${arrow("var(--muted)", true)}<div class="small muted">dashed: device offline, the copy waits</div></div></div>`;
@@ -962,7 +965,7 @@ function memberCard(n, scale) {
   const holds = n.holds.filter(h => h !== n.name);
   return `<div class="card member${n.me ? " me" : ""}">
     <div class="top">${avatar(n.name, true, true)}<div class="grow"><h3>${esc(n.name)}${n.me ? ' <span class="chip ok">me</span>' : ""}</h3>
-      <div class="small muted">${n.availability === "irregular" ? "runs occasionally" : "runs around the clock"}</div></div></div>
+      <div class="small muted">${n.availability === "irregular" ? "sometimes off" : "always on"}</div></div></div>
     <div class="avs"><span class="chip ${cls}">${label}${seen}</span>${!n.connected && n.state === "active" && !n.me ? '<span class="chip warn">not connected</span>' : ""}${n.leaving ? '<span class="chip warn">leaving</span>' : ""}${n.excluded ? '<span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? '<span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</div>
     ${holds.length ? `<div class="small"><span class="muted">holds copies of</span> ${holds.map(h => h === last.me.name ? `<span class="chip me">${esc(h)}</span>` : esc(h)).join(", ")}</div>` : ""}
     <div><div class="legend"><span><i class="sw prov"></i>provides (used)</span><span><i class="sw stor"></i>backs up at others</span></div>${storageBars(n, scale)}</div>
@@ -988,6 +991,8 @@ function render(s) {
 
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
   $("demoBanner").classList.toggle("hidden", !s.read_only);
+  document.querySelectorAll(".desktop-only").forEach(e => e.classList.toggle("hidden", !s.desktop));
+  document.querySelectorAll(".docker-only").forEach(e => e.classList.toggle("hidden", !!s.desktop));
   $("liveBanner").classList.toggle("hidden", !s.live_demo);
   if (s.needs_setup && !s.read_only && !s.live_demo && !wz.active && !wz.finished) startWizard();
   if (wz.active) renderWizardLive();
@@ -1369,7 +1374,8 @@ async function pickBrowse(path, fallback) {
   try {
     const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
     pick.cur = r; $("pickErr").textContent = "";
-    $("pickPath").textContent = r.path;
+    $("pickPath").textContent = r.path || tr("This computer");
+    $("pickYes").disabled = !r.path;   // the list of drives itself is no folder
     $("pickUp").disabled = !r.parent;
     $("pickDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
       : '<div class="small muted">No subfolders.</div>';
@@ -1379,9 +1385,13 @@ async function pickBrowse(path, fallback) {
     $("pickErr").textContent = e.message;
   }
 }
-async function pickFolder(start, title, then) {
+// opts: button (label) and note (hint below the title) – default: restore texts
+const pickNoteRestore = $("pickNote").innerHTML;
+async function pickFolder(start, title, then, opts = {}) {
   pick.then = then;
   $("pickTitle").textContent = title;
+  $("pickYes").textContent = opts.button || "Restore here";
+  $("pickNote").innerHTML = opts.note ? esc(opts.note) : pickNoteRestore;
   await pickBrowse(start, start ? "" : undefined);
   $("pickDlg").showModal();
 }
@@ -1421,7 +1431,7 @@ function loadForm() {
   document.querySelectorAll("[name=avail]").forEach(r => r.checked = r.value === form.availability);
   const g = last.group;
   $("avAlwaysTxt").textContent = `Counts as offline after ${dur(g.offline_warn_s)} without a sign of life, as lost after ${dur(g.offline_rebalance_s)} – then the copies it holds are redistributed.`;
-  $("avIrrTxt").textContent = `May be off for longer: offline only after ${dur(g.irregular_warn_s)}, lost after ${dur(g.irregular_rebalance_s)}. Never holds the only copy of a folder if a 24/7 device has room.`;
+  $("avIrrTxt").textContent = `May be off for longer: offline only after ${dur(g.irregular_warn_s)}, lost after ${dur(g.irregular_rebalance_s)}. Never holds the only copy of a folder if an always-on device has room.`;
   $("saveMsg").textContent = "";
   renderSources(); renderStorages(); loadCandidates();
   savedSnap = JSON.stringify(settingsBody()); markDirty();
@@ -1463,7 +1473,7 @@ async function browse(path) {
   try {
     const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
     brCur = r;
-    $("brPath").textContent = r.path;
+    $("brPath").textContent = r.path || tr("This computer");
     $("brUp").disabled = !r.parent;
     updateAddState();
     $("brDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
@@ -1472,7 +1482,12 @@ async function browse(path) {
   } catch (e) { $("brDirs").innerHTML = `<div class="small muted">${esc(e.message)}</div>`; }
 }
 $("brUp").onclick = () => brCur && brCur.parent && browse(brCur.parent);
-const within = (a, b) => a === b || a.startsWith(b.replace(/\/$/, "") + "/");
+// a lies in b (or is b) – with / and with \ (Windows), drive letters case-insensitive
+const within = (a, b) => {
+  const n = x => x.replace(/\\/g, "/").replace(/\/$/, "").replace(/^([a-z]):/, (m, d) => d.toUpperCase() + ":");
+  const x = n(a), y = n(b);
+  return x === y || x.startsWith(y + "/");
+};
 function addConflict(path) {
   for (const s of form.sources) {
     if (s.path === path) return "This folder is already backed up.";
@@ -1483,7 +1498,7 @@ function addConflict(path) {
 }
 function updateAddState() {
   if (!brCur || !form) return;
-  const c = addConflict(brCur.path);
+  const c = brCur.path ? addConflict(brCur.path) : "Choose a drive or folder first.";
   $("brAdd").disabled = !!c;
   $("brHint").textContent = c;
 }
@@ -1529,6 +1544,11 @@ async function loadCandidates() {
     $("stoAddBtn").disabled = !free.length;
   } catch (e) { /* ignore */ }
 }
+$("stoPickBtn").onclick = () => pickFolder("", "Storage location for the others", async (path) => {
+  if (form.storages.some(s => s.path === path)) throw new Error("This folder is already a storage location.");
+  cand[path] = await api("/api/disk?path=" + encodeURIComponent(path));   // free space for the slider
+  form.storages.push({ path, offered_gb: 0 }); renderStorages(); markDirty();
+}, { button: "Use this folder", note: "The encrypted copies of the others are stored in this folder." });
 $("stoAddBtn").onclick = () => {
   const p = $("stoAdd").value; if (!p) return;
   form.storages.push({ path: p, offered_gb: 0 }); renderStorages(); loadCandidates(); markDirty();
@@ -1676,7 +1696,7 @@ function renderSummary() {
     <tr><td class="muted">Device</td><td>${esc(last.me.name)}</td></tr>
     <tr><td class="muted">Group</td><td>“${esc(last.group.name)}” · ${others.length ? "connected to " + esc(others.join(", ")) : last.founder ? "founded, still alone" : "not connected yet"}</td></tr>
     <tr><td class="muted">Account</td><td>${last.account.devices.length ? "together with " + esc(last.account.devices.join(", ")) : wzMode() === "add" ? "another device – confirmation still pending" : wzMode() === "restore" ? "replacement for a lost device" : "own account"}</td></tr>
-    <tr><td class="muted">Runs</td><td>${availValue() === "always" ? "around the clock" : "occasionally"}</td></tr>
+    <tr><td class="muted">Device</td><td>${availValue() === "always" ? "always on" : "sometimes off"}</td></tr>
     <tr><td class="muted">Recovery key</td><td>${last.recovery_confirmed ? "✓ saved" : "not confirmed"}</td></tr>
     <tr><td class="muted">Back up</td><td>${form.sources.length ? form.sources.map(s => `<code>${esc(s.path)}</code> (${s.copies} copies)`).join("<br>") : wzMode() === "restore" ? "next: fetch the old backups under <em>Restore</em>, then select the folders again" : "no folders yet"}</td></tr>
     <tr><td class="muted">Trash</td><td>${esc($("keepDays").value)} days</td></tr>

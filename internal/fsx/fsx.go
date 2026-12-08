@@ -92,3 +92,9 @@ func DirBytes(path string) int64 {
 	})
 	return total
 }
+
+// Root: an entry at the top of the folder selection on a desktop.
+type Root struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}

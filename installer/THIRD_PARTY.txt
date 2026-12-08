@@ -1,0 +1,12 @@
+MeshDisk is free software under the GNU Affero General Public License v3.0 (LICENSE.txt).
+Source code: https://github.com/VGottselig/meshdisk
+
+Included unchanged:
+- Syncthing (syncthing.exe) – Mozilla Public License 2.0, full text in syncthing-LICENSE.txt
+  https://syncthing.net · source code: https://github.com/syncthing/syncthing
+
+Contained in MeshDisk.exe:
+- Go standard library, golang.org/x/crypto, golang.org/x/sys – BSD-3-Clause
+- miscreant.go – MIT
+- fyne.io/systray – Apache-2.0; github.com/godbus/dbus – BSD-2-Clause
+- Fonts Inter and Space Grotesk – SIL Open Font License 1.1

@@ -1,9 +1,9 @@
 # Testbed / demo
 
 5 devices, each **one container** with Syncthing (backend), agent and web UI: anna, bernd,
-carla, dora (24/7, "home server") and dora-pc (second device in dora's account, only backs up,
-provides 0 GB). Shortened deadlines: 24/7 devices offline after 60 s, redistribution after
-120 s; occasionally running devices after 300 s and 900 s.
+carla, dora (always on, "home server") and dora-pc (second device in dora's account, only backs up,
+provides 0 GB). Shortened deadlines: always-on devices offline after 60 s, redistribution after
+120 s; devices that are sometimes off after 300 s and 900 s.
 
 ```bash
 ./up.sh                         # build, join via join/invite, sample data

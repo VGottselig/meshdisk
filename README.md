@@ -47,6 +47,17 @@ mkdir -p data/{config,hold} && sudo chown -R 1000:1000 data
 docker compose up -d
 ```
 
+### Windows
+
+`MeshDisk-Setup.exe` from the [releases](https://github.com/VGottselig/meshdisk/releases)
+installs MeshDisk for the current user (no administrator rights) with Syncthing included.
+MeshDisk then runs in the background with an icon in the notification area: click it to open
+the web UI in the browser (only reachable from this computer), right-click for status,
+"Start with Windows" and "Quit". Folders to back up and storage locations can be anywhere on
+the computer. Settings, recovery key and the copies of others are in `%LOCALAPPDATA%\MeshDisk`
+and stay when uninstalling; the log is `%LOCALAPPDATA%\MeshDisk\meshdisk.log`. The installer is
+not signed yet, so Windows asks once ("More info" → "Run anyway").
+
 The image [`gottselig/meshdisk`](https://hub.docker.com/r/gottselig/meshdisk) on Docker Hub
 (amd64 and arm64) is published with every release: `:latest` or a fixed version `:X.Y.Z`. Update
 with `docker compose pull && docker compose up -d`. To build it yourself instead, clone the
@@ -203,8 +214,8 @@ Then in the browser:
 | Device | Web UI | Role |
 |---|---|---|
 | anna | http://localhost:18081 | founder, **not set up yet** – the setup wizard starts here |
-| bernd, carla | :18082, :18083 | back up documents and photos, run "occasionally" |
-| dora | :18084 | home server, runs 24/7 |
+| bernd, carla | :18082, :18083 | back up documents and photos, "sometimes off" |
+| dora | :18084 | home server, always on |
 | dora-pc | :18085 | second device in dora's account, only backs up |
 
 To try out: `docker compose stop dora` simulates a failure (redistribution after ~2 minutes),
@@ -272,7 +283,8 @@ the AGPL.
 
 The Docker image contains, unchanged:
 - [Syncthing](https://syncthing.net) – Mozilla Public License 2.0,
-  source code: <https://github.com/syncthing/syncthing>
+  source code: <https://github.com/syncthing/syncthing>; license text in
+  `/usr/share/licenses/syncthing/LICENSE` (image) and `syncthing-LICENSE.txt` (Windows app)
 
 The MeshDisk program also contains the Go standard library and `golang.org/x/crypto`,
 `golang.org/x/sys` (BSD-3-Clause) as well as `miscreant.go` (MIT). The web UI ships the fonts

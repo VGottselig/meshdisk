@@ -9,11 +9,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/vgottselig/meshdisk/internal/agent"
+	"github.com/vgottselig/meshdisk/internal/fsx"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
 )
 
@@ -134,6 +137,13 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	case "/api/rt/versions":
 		res, err := a.RTVersions(q.Get("folder"))
 		reply(w, res, err)
+	case "/api/disk": // desktop: size and free space of a chosen storage folder
+		pth := q.Get("path")
+		if fi, err := os.Stat(pth); pth == "" || err != nil || !fi.IsDir() {
+			errJSON(w, 400, "folder not found")
+			return
+		}
+		sendJSON(w, 200, fsx.Disk(pth))
 	case "/api/storage-candidates":
 		sendJSON(w, 200, map[string]any{"candidates": a.Prefs.StorageCandidates(true)})
 	default:
@@ -248,7 +258,8 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 
 // Serve starts the web UI in the background.
 func Serve(a *agent.Agent, port int, password string) (*http.Server, error) {
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: &Server{A: a, Password: password},
+	srv := &http.Server{Addr: net.JoinHostPort(a.S.GUIBind, strconv.Itoa(port)),
+		Handler:           &Server{A: a, Password: password},
 		ReadHeaderTimeout: 10 * time.Second}
 	ln, err := net.Listen("tcp", srv.Addr)
 	if err != nil {

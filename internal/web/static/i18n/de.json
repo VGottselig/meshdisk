@@ -82,7 +82,7 @@
   "Saved in my password manager": "Ist im Passwortmanager gespeichert",
   "Yes": "Ja",
   "Yes, my first device": "Ja, mein erstes Gerät",
-  "Every backed-up folder gets – if possible – at least one copy on a device that runs around the clock.": "Jeder gesicherte Ordner bekommt – wenn möglich – mindestens eine Kopie auf einem Gerät, das rund um die Uhr läuft.",
+  "Every backed-up folder gets – if possible – at least one copy on an always-on device.": "Jeder gesicherte Ordner bekommt – wenn möglich – mindestens eine Kopie auf einem Gerät, das immer an ist.",
   "Someone in your family or circle of friends already uses MeshDisk.": "Jemand aus deiner Familie oder deinem Freundeskreis nutzt MeshDisk schon.",
   "Invite someone": "Jemanden einladen",
   "Copies at others": "Kopien bei anderen",
@@ -112,7 +112,7 @@
   "Add folder": "Ordner hinzufügen",
   "Trash": "Papierkorb",
   "Trash: keep old versions for": "Papierkorb: alte Stände aufbewahren für",
-  "Around the clock": "Rund um die Uhr",
+  "Always on": "Immer an",
   "Shut down the other container (or reset it there as the copy) and keep this one running.": "Schalte den anderen Container ab (oder setze ihn dort als Kopie zurück) und lass dieses hier weiterlaufen.",
   "Close": "Schließen",
   "Show key": "Schlüssel anzeigen",
@@ -133,7 +133,7 @@
   "Other members see you under this name, e.g. your first name. Letters, digits, - and _.": "Unter diesem Namen sehen dich die anderen Mitglieder, z. B. dein Vorname. Buchstaben, Ziffern, - und _.",
   "Connect": "Verbinden",
   "Discard": "Verwerfen",
-  "When does this device run?": "Wann läuft dieses Gerät?",
+  "Is this device always on?": "Ist dieses Gerät immer an?",
   "What you provide for the others determines your quota: your folders × copies must fit into it.": "Was du für die anderen bereitstellst, bestimmt dein Kontingent: deine Ordner × Kopien müssen hineinpassen.",
   "What to back up": "Was sichern",
   "What to back up – and how many copies at others?": "Was sichern – und wie oft bei anderen?",
@@ -143,7 +143,7 @@
   "What should this device be called in the group?": "Wie soll dieses Gerät in der Gruppe heißen?",
   "Restore": "Wiederherstellen",
   "Welcome to MeshDisk.": "Willkommen bei MeshDisk.",
-  "Occasionally": "Zeitweise",
+  "Sometimes off": "Zeitweise aus",
   "Last seen": "Zuletzt gesehen",
   "Back": "Zurück",
   "Summary": "Zusammenfassung",
@@ -296,10 +296,8 @@
   "Syncthing only": "nur Syncthing",
   "MeshDisk · your account": "MeshDisk · dein Konto",
   "Add under “Own devices for sharing”": "Unter „Eigene Geräte für Freigaben“ eintragen",
-  "24/7": "24/7",
-  "occasionally": "zeitweise",
-  "runs occasionally": "läuft zeitweise",
-  "runs around the clock": "läuft rund um die Uhr",
+  "sometimes off": "zeitweise aus",
+  "always on": "immer an",
   "me": "ich",
   "Affects this device only": "Betrifft nur dieses Gerät",
   "Exclude for me": "Für mich ausschließen",
@@ -383,7 +381,6 @@
   "Accept": "Übernehmen",
   "Your account provides": "Dein Konto stellt bereit",
   "Provided": "Bereitgestellt",
-  "around the clock": "rund um die Uhr",
   "together with": "zusammen mit",
   "connected to": "verbunden mit",
   "no folders yet": "noch keine Ordner",
@@ -405,7 +402,6 @@
   "own account": "eigenes Konto",
   "founded, still alone": "gegründet, noch allein",
   "not connected yet": "noch nicht verbunden",
-  "Runs": "Läuft",
   "next: fetch the old backups under": "als Nächstes: alte Sicherungen unter",
   "No invite code entered yet – this device will then not be connected to anyone. Continue anyway?": "Noch keinen Einladungscode eingegeben – dieses Gerät ist dann mit niemandem verbunden. Trotzdem weiter?",
   "This device gets a new device ID and a new name and continues as a separate device of your account (no folders, 0 GB). The previous config contents are moved to config/copy-…. Continue?": "Dieses Gerät bekommt eine neue Geräte-ID und einen neuen Namen und macht als eigenes Gerät deines Kontos weiter (ohne Ordner, 0 GB). Der bisherige config-Inhalt wird nach config/copy-… verschoben. Fortfahren?",
@@ -523,9 +519,38 @@
   "on your device and paste the code in its setup wizard. The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night – don't back up anything important or private.": "auf deinem Gerät und füge den Code im Einrichtungsassistenten ein. Die Demo-Geräte (…_MD) stellen je 100 MB bereit, die anderen Mitglieder sehen deinen Gerätenamen, und jede Nacht wird alles zurückgesetzt – sichere nichts Wichtiges oder Privates.",
   "Live demo: only invite codes can be created here": "Live-Demo: hier lassen sich nur Einladungscodes erzeugen",
   ", then": "einen Einladungscode, dann",
-  "install MeshDisk": "installiere MeshDisk"
+  "install MeshDisk": "installiere MeshDisk",
+  "This computer": "Dieser Computer",
+  "Only what is added here is backed up. You can choose any folder on this computer.": "Gesichert wird nur, was hier hinzugefügt ist. Du kannst jeden Ordner auf diesem Computer wählen.",
+  "Add folder …": "Ordner hinzufügen …",
+  "Storage locations are folders on any drive of this computer, e.g.": "Speicherorte sind Ordner auf einem beliebigen Laufwerk dieses Computers, z. B.",
+  "on a second disk. New copies go to the location with the most free space.": "auf einer zweiten Platte. Neue Kopien kommen auf den Ort mit dem meisten freien Platz.",
+  "Choose a drive or folder first.": "Wähle zuerst ein Laufwerk oder einen Ordner.",
+  "Storage location for the others": "Speicherort für die anderen",
+  "Use this folder": "Diesen Ordner verwenden",
+  "The encrypted copies of the others are stored in this folder.": "In diesem Ordner werden die verschlüsselten Kopien der anderen gespeichert.",
+  "This folder is already a storage location.": "Dieser Ordner ist schon ein Speicherort.",
+  "a drive of this computer": "einem Laufwerk dieses Computers",
+  "folder not found": "Ordner nicht gefunden",
+  "Home": "Persönlicher Ordner"
  },
  "patterns": [
+  [
+   "Folder {1} does not exist – mount your folders there (Docker) or start MeshDisk in desktop mode (MESHDISK_DESKTOP=1)",
+   "Ordner {1} gibt es nicht – binde deine Ordner dort ein (Docker) oder starte MeshDisk im Desktop-Modus (MESHDISK_DESKTOP=1)"
+  ],
+  [
+   "Home ({1})",
+   "Persönlicher Ordner ({1})"
+  ],
+  [
+   "{1} is not writable – please choose another folder",
+   "{1} ist nicht beschreibbar – bitte einen anderen Ordner wählen"
+  ],
+  [
+   "{1}: please choose a folder",
+   "{1}: bitte einen Ordner wählen"
+  ],
   [
    "Leaving the group failed: {1}",
    "Verlassen der Gruppe fehlgeschlagen: {1}"
@@ -655,8 +680,8 @@
    "{1} für dieses Gerät ausschließen? Du verbindest dich nicht mehr mit {2}, hältst nichts für {3}, und deine Sicherungen landen nicht dort. Die anderen sehen das. Rücknehmbar."
   ],
   [
-   "May be off for longer: offline only after {1}, lost after {2}. Never holds the only copy of a folder if a 24/7 device has room.",
-   "Darf länger aus sein: offline erst nach {1}, verloren nach {2}. Bekommt nie als einziges Gerät die Kopie eines Ordners, wenn ein 24/7-Gerät Platz hat."
+   "May be off for longer: offline only after {1}, lost after {2}. Never holds the only copy of a folder if an always-on device has room.",
+   "Darf länger aus sein: offline erst nach {1}, verloren nach {2}. Bekommt nie als einziges Gerät die Kopie eines Ordners, wenn ein Gerät Platz hat, das immer an ist."
   ],
   [
    "Counts as offline after {1} without a sign of life, as lost after {2} – then the copies it holds are redistributed.",
@@ -675,8 +700,8 @@
    "Freigabe {1}: Ordner ist nur lesbar eingebunden (:ro) - Änderungen der anderen Geräte kommen nicht zurück"
   ],
   [
-   "{1}: no 24/7 device with enough free space – all copies are on occasionally running devices",
-   "{1}: kein 24/7-Gerät mit genug freiem Platz – alle Kopien liegen auf zeitweise laufenden Geräten"
+   "{1}: no always-on device with enough free space – all copies are on devices that are sometimes off",
+   "{1}: kein Gerät, das immer an ist, hat genug freien Platz – alle Kopien liegen auf Geräten, die zeitweise aus sind"
   ],
   [
    "No member lets this device in ({1} of {2} reject it) - this device ID already runs elsewhere",

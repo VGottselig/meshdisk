@@ -120,3 +120,23 @@ func TestFolderIDRevealsNoName(t *testing.T) {
 		t.Fatal("same suffix")
 	}
 }
+
+func TestDesktopModeFromEnv(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", "")
+	t.Setenv("MESHDISK_CONFIG", "")
+	t.Setenv("MESHDISK_DESKTOP", "1")
+	s, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Desktop || s.SourcesRoot != "" || s.StorageRoot != "" || s.GUIBind != "127.0.0.1" ||
+		!strings.HasPrefix(s.ConfigDir, DesktopBase()) || !strings.HasPrefix(s.HoldDir, DesktopBase()) {
+		t.Fatal(s.Desktop, s.SourcesRoot, s.GUIBind, s.ConfigDir, s.HoldDir)
+	}
+	t.Setenv("MESHDISK_DESKTOP", "0") // container defaults
+	t.Setenv("MESHDISK_CONFIG", t.TempDir())
+	if s, _ := FromEnv(); s.Desktop || s.SourcesRoot != "/sources" || s.GUIBind != "" {
+		t.Fatal(s.Desktop, s.SourcesRoot, s.GUIBind)
+	}
+}

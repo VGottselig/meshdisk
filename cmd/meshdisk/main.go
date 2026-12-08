@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/vgottselig/meshdisk/internal/agent"
+	"github.com/vgottselig/meshdisk/internal/app"
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/mesh"
 	"github.com/vgottselig/meshdisk/internal/model"
 	"github.com/vgottselig/meshdisk/internal/placement"
 	"github.com/vgottselig/meshdisk/internal/syncthing"
 	"github.com/vgottselig/meshdisk/internal/version"
-	"github.com/vgottselig/meshdisk/internal/web"
 )
 
 const usage = "Commands: run | id | join <id|code> [address] | invite <id> <name> [address] " +
@@ -125,27 +125,10 @@ func health() int {
 }
 
 func run(s *config.Settings) {
-	a := agent.New(s)
-	a.Restart = func() {
-		if err := agent.RestartSelf(); err != nil {
-			agent.Log("Restart failed: " + err.Error())
-			os.Exit(1)
-		}
-	}
-	agent.Log(fmt.Sprintf("MeshDisk %s starting as '%s'", version.Version, s.Name))
-	if s.ManageSyncthing {
-		a.StProcess = agent.NewProcess(s)
-		if err := a.StProcess.Start(); err != nil {
-			fail(err)
-		}
-	}
-	if _, err := web.Serve(a, s.GUIPort, s.GUIPassword); err != nil {
+	a, err := app.Start(s)
+	if err != nil {
 		fail(err)
 	}
-	if err := a.WaitForSyncthing(2 * time.Minute); err != nil {
-		fail(err)
-	}
-	a.ConfigureSyncthingGUI()
 	a.Loop()
 }
 

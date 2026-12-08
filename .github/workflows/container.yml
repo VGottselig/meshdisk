@@ -3,7 +3,9 @@
 #   push to main         -> tests + trial builds for Windows/macOS, nothing is published
 #   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
 #                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest,
-#                           the Docker Hub description comes from docs/DOCKERHUB.md
+#                           the Docker Hub description comes from docs/DOCKERHUB.md,
+#                           and the Windows installer MeshDisk-Setup.exe is attached to a
+#                           GitHub release
 #
 # Docker Hub credentials: repository secrets DOCKER_USER and DOCKER_PAT (access token; updating
 # the description needs the permission "Read, Write, Delete").
@@ -36,6 +38,7 @@ jobs:
       - run: go test -race ./...
       # also compiles for Windows and macOS (check that nothing is Linux-specific)
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk
+      - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk-desktop
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
 
   image:
@@ -129,3 +132,64 @@ jobs:
           run_worker_first = true
           TOML
           npx --yes wrangler@4 deploy
+
+  # Windows app: MeshDisk.exe (notification area, web UI in the browser) + Syncthing, packed into
+  # MeshDisk-Setup.exe. On tags attached to the GitHub release, by hand as a workflow artifact.
+  windows:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"
+          else v="$(git describe --tags --abbrev=0 | sed 's/^v//')-dev"; fi
+          echo "V=$v" >> "$GITHUB_ENV"
+      - name: MeshDisk.exe
+        shell: bash
+        run: |
+          # program icon as a Windows resource
+          go run github.com/akavel/rsrc@v0.10.2 -ico cmd/meshdisk-desktop/meshdisk.ico \
+            -o cmd/meshdisk-desktop/rsrc_windows_amd64.syso
+          mkdir -p dist/app
+          go build -trimpath -ldflags "-H windowsgui -s -w -X github.com/vgottselig/meshdisk/internal/version.Version=$V" \
+            -o dist/app/MeshDisk.exe ./cmd/meshdisk-desktop
+      - name: Syncthing for Windows (latest release)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/syncthing/syncthing/releases/latest |
+            jq -r '.assets[] | select(.name | test("^syncthing-windows-amd64-v[0-9.]+\\.zip$")) | .browser_download_url')
+          echo "Syncthing: $url"
+          curl -fsSL -o st.zip "$url"
+          unzip -q st.zip -d st
+          cp st/*/syncthing.exe dist/app/
+      # Code signing goes here once a certificate is available (e.g. SignPath Foundation):
+      # sign dist/app/MeshDisk.exe before and dist/MeshDisk-Setup.exe after the installer.
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=$env:V" installer\meshdisk.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeshDisk-Setup
+          path: dist/MeshDisk-Setup.exe
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MeshDisk-Setup.exe

@@ -136,15 +136,15 @@ The deadlines depend on how the device runs (set in the wizard or the settings, 
 
 | Availability | Examples | offline after | gone after |
 |---|---|---|---|
-| around the clock (`always`) | server, NAS, Raspberry Pi | 24 h | 7 days |
-| occasionally (`irregular`) | gaming PC, office PC, laptop | 7 days | 30 days |
+| always on (`always`) | server, NAS, Raspberry Pi | 24 h | 7 days |
+| sometimes off (`irregular`) | gaming PC, office PC, laptop | 7 days | 30 days |
 
 Nodes without a value count as `always` (shorter deadlines are the more careful assumption).
 
 ### Accounts with several devices
 
-A member can run several devices, e.g. the PC (backs up, runs occasionally) and a NAS
-(provides storage, runs 24/7). All devices of an account have the same recovery key; for the
+A member can run several devices, e.g. the PC (backs up, sometimes off) and a NAS
+(provides storage, always on). All devices of an account have the same recovery key; for the
 second device you choose "Another device for my account" in the wizard and enter it.
 
 - Node file: `account` (public account ID derived from the key), `account_proof` (HMAC over
@@ -207,8 +207,8 @@ score(F, H) = hash(F + "|" + H.id)
 ```
 
 The `replicas` hosts with the highest score get the replica, with one exception: at least one
-copy goes – if one has room – to the best-ranked device running around the clock. Otherwise all
-copies of a folder might be on devices that are off at the same time. If there is a 24/7 device
+copy goes – if one has room – to the best-ranked always-on device. Otherwise all
+copies of a folder might be on devices that are off at the same time. If there is an always-on device
 but none with enough room, the agent warns. Candidates:
 
 - active (or at least not "gone")

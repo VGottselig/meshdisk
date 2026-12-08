@@ -22,6 +22,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
 
 FROM alpine:3
 COPY --from=syncthing /bin/syncthing /usr/local/bin/syncthing
+# Syncthing is passed on unchanged under the MPL 2.0 – its license text goes with it
+COPY third_party/syncthing-LICENSE.txt /usr/share/licenses/syncthing/LICENSE
 RUN apk add --no-cache tzdata ca-certificates \
  && addgroup -g 1000 meshdisk && adduser -D -u 1000 -G meshdisk meshdisk \
  && mkdir -p /config /data/hold /data/hold2 /data/hold3 /sources \

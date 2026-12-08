@@ -55,6 +55,7 @@ func (p *Process) loop() {
 		cmd := exec.Command(p.S.SyncthingBin, "serve", "--no-browser")
 		cmd.Env = p.env()
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		hideWindow(cmd)
 		started := time.Now()
 		Log("Starting Syncthing")
 		err := cmd.Start()
@@ -111,5 +112,12 @@ func (p *Process) Stop(timeout time.Duration) {
 	case <-time.After(timeout):
 		_ = cmd.Process.Kill()
 		<-done
+	}
+}
+
+// Stop: end the Syncthing child process (desktop app: quit).
+func (a *Agent) Stop() {
+	if a.StProcess != nil {
+		a.StProcess.Stop(15 * time.Second)
 	}
 }
