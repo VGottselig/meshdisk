@@ -373,13 +373,12 @@
         <strong>What leaving means</strong>
         <ul>
           <li>Your backups at the others are deleted right away – your folders are not backed up until you join another group.</li>
-          <li>The copies you hold for the others are moved to other members first; that can take a while.</li>
-          <li>Then you remove this device for good, and you can join another group here.</li>
+          <li>The copies you hold for the others are deleted here. The others count on a device dropping out at any time and make new copies among themselves.</li>
+          <li>The others are told if one of them is reachable (at most 10 seconds). Then you can join another group here.</li>
           <li>This device then gets a new device ID. With it, anyone can invite it again – into this group as well.</li>
         </ul>
       </div>
-      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap"><button class="danger" id="leaveBtn">Leave group</button>
-        <button class="danger hidden" id="removeSelfBtn">Remove from the group for good</button></div>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap"><button class="danger" id="leaveBtn">Leave group</button></div>
       <div class="small muted" id="leaveInfo" style="margin-top:8px"></div>
     </div>
     <div id="tab-join" class="hidden">
@@ -988,9 +987,16 @@ function meshCard(nodes) {
       <div class="row">${arrow("var(--muted)", true)}<div class="small muted">dashed: device offline, the copy waits</div></div></div>`;
 }
 
+// joining: invite entered, no other member known yet -> name (or short ID) of the member
+function joiningTo(s) {
+  if (!s.join || s.join.phase === "leaving") return "";
+  return s.bootstrap?.[0]?.name || s.join.via;
+}
+
 // member card in the group view
 function memberCard(n, scale) {
-  const [label, cls] = STATE[n.state] || [n.state, ""];
+  // "active" only says: a sign of life in the last 24 h – "online" only while connected
+  const [label, cls] = n.state === "active" && !n.connected && !n.me ? ["not connected", "warn"] : STATE[n.state] || [n.state, ""];
   const seen = n.me ? "" : `<span> · </span><span>${ago(n.last_seen_s)}</span>`;   // separate texts: translated one by one
   const act = n.me ? "" : n.own_account
     ? `<button class="ghost small" data-rmdev="${n.id}" data-name="${esc(n.name)}" title="Remove own device from the group for good">Remove</button>`
@@ -999,7 +1005,7 @@ function memberCard(n, scale) {
   return `<div class="card member${n.me ? " me" : ""}">
     <div class="top">${avatar(n.name, true, true)}<div class="grow"><h3>${esc(n.name)}${n.me ? ' <span class="chip ok">me</span>' : ""}</h3>
       <div class="small muted">${n.availability === "irregular" ? "sometimes off" : "always on"}</div></div></div>
-    <div class="avs"><span class="chip ${cls}">${label}${seen}</span>${!n.connected && n.state === "active" && !n.me ? '<span class="chip warn">not connected</span>' : ""}${n.leaving ? '<span class="chip warn">leaving</span>' : ""}${n.excluded ? '<span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? '<span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</div>
+    <div class="avs"><span class="chip ${cls}">${label}${seen}</span>${n.leaving ? '<span class="chip warn">leaving</span>' : ""}${n.excluded ? '<span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? '<span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</div>
     ${holds.length ? `<div class="small"><span class="muted">holds copies of</span> ${holds.map(h => h === last.me.name ? `<span class="chip me">${esc(h)}</span>` : esc(h)).join(", ")}</div>` : ""}
     <div><div class="legend"><span><i class="sw prov"></i>provides (used)</span><span><i class="sw stor"></i>backs up at others</span></div>${storageBars(n, scale)}</div>
     ${act ? `<div class="acts">${act}</div>` : ""}</div>`;
@@ -1019,7 +1025,8 @@ function render(s) {
   const me = s.me, p = s.prefs;
   $("dot").style.background = s.warnings.length ? "var(--warn)" : "#22A06B";
   $("sideName").textContent = me.name;
-  $("sub").textContent = `group “${s.group.name}” · ${s.nodes.length} member(s)`;
+  const joining = joiningTo(s);
+  $("sub").textContent = joining ? `⏳ connecting to ${joining} …` : `group “${s.group.name}” · ${s.nodes.length} member(s)`;
   $("sideVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
   renderUpdate(s);
 
@@ -1092,7 +1099,8 @@ function render(s) {
     </div>`).join("") : '<div class="muted small">Currently no copies of other members.</div>';
 
   // group
-  $("groupInfo").textContent = `Group “${s.group.name}” · default ${s.group.replicas} copies per folder`;
+  $("groupInfo").textContent = joining ? `⏳ Connecting to ${joining} … this can take a few minutes.`
+    : `Group “${s.group.name}” · default ${s.group.replicas} copies per folder`;
   // leftovers: gone for more than 90 days -> hidden (expandable)
   const stale = n => !n.me && n.state === "gone" && (n.last_seen_s || 0) > 90 * 86400;
   const hiddenN = s.nodes.filter(stale).length;
@@ -1136,13 +1144,7 @@ function render(s) {
   if (s.removed_self && tabNow !== "join") selectTab("join");
   else if ((tabNow === "leave" && !inGroup) || (tabNow === "join" && inGroup)) selectTab("invite");
   else if (s.join && !inGroup && tabNow !== "join") selectTab("join");   // a running join shows its progress
-  $("leaveBtn").textContent = me.leaving ? "Cancel leaving" : "Leave group";
-  $("leaveBtn").dataset.leaving = me.leaving ? "1" : "";
-  $("leaveBtn").classList.toggle("hidden", me.can_remove_self);
-  $("removeSelfBtn").classList.toggle("hidden", !me.can_remove_self);
-  $("leaveInfo").textContent = !me.leaving ? ""
-    : me.can_remove_self ? "All copies for others have been moved. Remove this device for good to finish – then you can join another group here."
-    : `Leaving in progress: ${s.holding.length} copy(ies) for others still to be moved.`;
+  $("leaveBtn").disabled = !!s.switching;
   $("switchBanner").classList.toggle("hidden", !s.switching);
   if (s.switching) $("switchText").textContent = s.switching.id
     ? `Leaving “${s.switching.from}” – telling the old group, then joining the new one (at most 10 seconds).`
@@ -1150,7 +1152,7 @@ function render(s) {
   $("removedBanner").classList.toggle("hidden", !s.removed_self || !!s.switching);
   if (s.removed_self) $("removedText").innerHTML = `<span>${s.removed_self.removed_by   // separate texts: translated one by one
     ? "Another device of your account removed it for good."
-    : "You removed it for good after leaving."}</span> <span>It no longer syncs or backs up anything at others. You can join another group under Group → Join a group, or delete the container; your data in config and hold stays untouched.</span>`;
+    : "You left the group."}</span> <span>It no longer syncs or backs up anything at others. You can join another group under Group → Join a group, or delete the container; your data in config and hold stays untouched.</span>`;
   $("events").innerHTML = s.events.map(e => `<div><span class="muted">${new Date(e.t).toLocaleTimeString()}</span> ${esc(e.msg)}</div>`).join("");
   if (view === "restore") { fillRestoreFolders(); renderRtReqs(); }
   renderRecovery(s.recovery || []);
@@ -1423,16 +1425,9 @@ $("nodes").onclick = async e => {
     refresh();
   } catch (err) { $("memberMsg").textContent = err.message; }
 };
-$("removeSelfBtn").onclick = async () => {
-  if (!confirm("Remove this device from the group for good? It can then join another group, but this group only with a new device ID.")) return;
-  try { await api("/api/remove-self", {}); refresh(); } catch (e) { $("leaveInfo").textContent = e.message; }
-};
 $("leaveBtn").onclick = async () => {
-  const leaving = !$("leaveBtn").dataset.leaving;
-  if (leaving && !confirm("Really leave the group?\n\nYour backups at the others are deleted right away – your folders are not backed up until you join another group.")) return;
-  // leave at once (at most 10 seconds) – no waiting for the redistribution
-  try { await api("/api/leave", leaving ? { now: true } : { leaving }); refresh(); }
-  catch (e) { $("leaveInfo").textContent = e.message; }
+  if (!confirm("Really leave the group?\n\nYour backups at the others are deleted right away – your folders are not backed up until you join another group.")) return;
+  try { await api("/api/leave", {}); refresh(); } catch (e) { $("leaveInfo").textContent = e.message; }
 };
 
 // ----------------------------------------------------------- Restore

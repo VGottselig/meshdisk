@@ -21,24 +21,35 @@ import (
 
 // --- members: leaving, excluding, removing ---------------------------------------
 
-func TestRemoveSelfNeedsLeavingAndEmptyHolding(t *testing.T) {
+// Leaving does not wait for the copies held for others: the others may be gone for good.
+func TestLeaveRightAwayDespiteHeldCopies(t *testing.T) {
 	a, _ := newAgent(t, t.TempDir(), "a", "ME")
-	if a.RemoveSelf() == nil {
-		t.Fatal("removed without leaving")
-	}
-	st := LoadState(a.S)
-	st.Leaving = true
-	_ = SaveState(a.S, st)
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}, "B": {ID: "B"}} }
+	removed := 0
+	a.WriteRemoval = func(id, by, name string) error { removed++; return nil }
 	a.lastHolding = map[string]model.Holding{"f": {}}
-	if a.RemoveSelf() == nil {
-		t.Fatal("removed with held copies")
-	}
-	a.lastHolding = map[string]model.Holding{}
-	if err := a.RemoveSelf(); err != nil {
+	if err := a.Leave(); err != nil {
 		t.Fatal(err)
 	}
 	if sw := LoadState(a.S).Switching; sw == nil || sw.ID != "" { // leave only, no new group
 		t.Fatal(sw)
+	}
+	if err := a.Leave(); err != nil || removed != 1 { // a second click changes nothing
+		t.Fatal(err, removed)
+	}
+}
+
+// A device an older version left stuck in "leaving" leaves on the next run.
+func TestStuckLeavingFromOlderVersionLeaves(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "a", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{"ME": {ID: "ME"}, "B": {ID: "B"}} }
+	a.WriteRemoval = func(id, by, name string) error { return nil }
+	st := LoadState(a.S)
+	st.Leaving = true
+	_ = SaveState(a.S, st)
+	_ = a.RunOnce()
+	if st := LoadState(a.S); st.Leaving || st.Switching != nil {
+		t.Fatal(st) // nobody connected: left within the same run
 	}
 }
 
@@ -68,11 +79,11 @@ func TestLeavingLeavesNoTraces(t *testing.T) {
 	_ = os.MkdirAll(inbox, 0o755)
 	_ = os.MkdirAll(outbox, 0o755)
 	st := LoadState(a.S)
-	st.Leaving, st.Founder = true, true
+	st.Founder = true
 	st.InviteCodes = map[string]InviteCode{"c": {}}
 	st.RTRequests = map[string]RTRequest{"r": {}}
 	_ = SaveState(a.S, st)
-	if err := a.RemoveSelf(); err != nil {
+	if err := a.Leave(); err != nil {
 		t.Fatal(err)
 	}
 	a.Mesh.Trust.Data.Removed["ME"] = jsonx.Map{"removed": true}
@@ -948,13 +959,13 @@ func TestSwitchWaitsForRemovalAtOldMember(t *testing.T) {
 	}
 }
 
-func TestLeaveNowWithoutWaiting(t *testing.T) {
+func TestLeaveWithoutWaiting(t *testing.T) {
 	a, f := cloneAgent(t, t.TempDir())
-	if a.LeaveNow() == nil {
+	if a.Leave() == nil {
 		t.Fatal("left although in no group")
 	}
 	admitted(t, a)
-	if err := a.LeaveNow(); err != nil {
+	if err := a.Leave(); err != nil {
 		t.Fatal(err)
 	}
 	st := LoadState(a.S)

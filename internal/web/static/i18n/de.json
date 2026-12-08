@@ -53,7 +53,6 @@
   "Settings": "Einstellungen",
   "Settings → Recovery key": "Einstellungen → Notfall-Schlüssel",
   "Add": "Eintragen",
-  "Remove from the group for good": "Endgültig aus der Gruppe entfernen",
   "Advanced": "Erweitert",
   "Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.": "Erzeuge einen Einladungscode und schick ihn dem neuen Mitglied. Es fügt ihn bei sich ein und wird automatisch aufgenommen. Der Code gilt einmal und 7 Tage.",
   "A new recovery key is created for your account.": "Es wird ein neuer Notfall-Schlüssel für dein Konto erzeugt.",
@@ -186,8 +185,6 @@
   "The easiest way: get an invite code from another member (": "Am einfachsten lässt du dir von einem anderen Mitglied einen Einladungscode geben (",
   "Requested": "Angefordert",
   "This storage location holds copies for others. They will be moved to other locations or members. Continue?": "Auf diesem Speicherort liegen Kopien anderer. Sie werden auf andere Orte bzw. Mitglieder verschoben. Fortfahren?",
-  "Leaving in progress: once your copies for others have been redistributed, you can remove yourself here for good.": "Austritt läuft: Sobald deine Kopien für andere umverteilt sind, kannst du dich hier endgültig entfernen.",
-  "Cancel leaving": "Austritt zurücknehmen",
   "Bandwidth: unlimited": "Bandbreite: unbegrenzt",
   "Stop": "Beenden",
   "User": "Benutzer",
@@ -200,7 +197,6 @@
   "Details for experts": "Details für Experten",
   "This folder is already backed up.": "Dieser Ordner wird schon gesichert.",
   "Mark this device as lost? The copies it held for others are redistributed right away. Its own backups stay with the others.": "Dieses Gerät als verloren markieren? Die Kopien, die es für andere gehalten hat, werden sofort neu verteilt. Seine eigenen Sicherungen bleiben bei den anderen erhalten.",
-  "You removed it for good after leaving.": "Du hast es nach dem Austritt endgültig entfernt.",
   "Another device of your account removed it for good.": "Ein anderes Gerät deines Kontos hat es endgültig entfernt.",
   "Invited, not yet connected:": "Eingeladen, noch nicht verbunden:",
   "Invited.": "Eingeladen.",
@@ -246,7 +242,6 @@
   "The Syncthing UI is only reachable inside the container (set MESHDISK_ST_GUI_PASSWORD to expose it).": "Syncthing-Oberfläche ist nur im Container erreichbar (MESHDISK_ST_GUI_PASSWORD setzen, um sie freizugeben).",
   "Tip: about half of your connection's upload, e.g. 20 Mbit/s for a 40 Mbit/s upload.": "Tipp: etwa die Hälfte des Uploads deines Anschlusses, z. B. 20 Mbit/s bei 40 Mbit/s Upload.",
   "Connecting to the member – you'll be admitted automatically as soon as they are online.": "Verbinde mit dem Mitglied – du wirst automatisch aufgenommen, sobald es online ist.",
-  "Connection requested – wait until a member invites you with your device ID. You can already continue.": "Verbindung angefragt – warte, bis dich ein Mitglied mit deiner Geräte-ID einlädt. Du kannst schon weitermachen.",
   "Versions": "Versionen",
   "Waiting for confirmation from your other device …": "Warte auf Bestätigung durch dein anderes Gerät …",
   "Continue": "Weiterführen",
@@ -311,7 +306,6 @@
   "–": "–",
   "The files stay here but are no longer synced.": "Die Dateien bleiben hier liegen, werden aber nicht mehr abgeglichen.",
   "Best choose an empty folder as the target.": "Am besten einen leeren Ordner als Ziel wählen.",
-  "Removed from the group - this device no longer takes part": "Aus der Gruppe entfernt - dieses Gerät nimmt nicht mehr teil",
   "Bandwidth must not be negative": "Bandbreite darf nicht negativ sein",
   "Please enter a name for the device": "Bitte einen Namen für das Gerät angeben",
   "Please enter a name for the group": "Bitte einen Namen für die Gruppe eingeben",
@@ -334,7 +328,6 @@
   "Setup finished": "Einrichtung abgeschlossen",
   "Settings saved": "Einstellungen gespeichert",
   "You can only remove devices of your own account": "Entfernen kannst du nur Geräte deines eigenen Kontos",
-  "First choose “Leave group” and wait until your copies for others are redistributed": "Erst „Gruppe verlassen“ wählen und warten, bis deine Kopien für andere umverteilt sind",
   "No duplicate was detected": "Es wurde kein Doppelbetrieb erkannt",
   "You can only share with your own devices (MeshDisk devices of your account or added devices with Syncthing only)": "Freigeben geht nur für deine eigenen Geräte (MeshDisk-Geräte deines Kontos oder eingetragene Geräte nur mit Syncthing)",
   "No connection to the group - no copies are removed for now": "Keine Verbindung zur Gruppe - es werden vorerst keine Kopien entfernt",
@@ -428,8 +421,6 @@
   "WARN: folder password missing - own repositories are not shared": "WARN: Ordnerpasswort fehlt - eigene Repositories werden nicht geteilt",
   "Availability: always or irregular": "Verfügbarkeit: always oder irregular",
   "Bandwidth: number expected": "Bandbreite: Zahl erwartet",
-  "Leaving marked: copies are being redistributed": "Austritt markiert: Kopien werden umverteilt",
-  "Leaving cancelled": "Austritt zurückgenommen",
   "Settings → What to back up": "Einstellungen → Was gesichert wird",
   "Status": "Status",
   "downloaded": "heruntergeladen",
@@ -496,10 +487,6 @@
   "That is the ID of this device": "Das ist die ID dieses Geräts",
   "What leaving means": "Was Verlassen bedeutet",
   "Your backups at the others are deleted right away – your folders are not backed up until you join another group.": "Deine Sicherungen bei den anderen werden sofort gelöscht – deine Ordner sind nicht gesichert, bis du einer anderen Gruppe beitrittst.",
-  "The copies you hold for the others are moved to other members first; that can take a while.": "Die Kopien, die du für die anderen hältst, werden zuerst auf andere Mitglieder verschoben; das kann dauern.",
-  "Then you remove this device for good, and you can join another group here.": "Danach entfernst du dieses Gerät endgültig und kannst hier einer anderen Gruppe beitreten.",
-  "All copies for others have been moved. Remove this device for good to finish – then you can join another group here.": "Alle Kopien für andere sind verschoben. Entferne dieses Gerät endgültig, um abzuschließen – danach kannst du hier einer anderen Gruppe beitreten.",
-  "Remove this device from the group for good? It can then join another group, but this group only with a new device ID.": "Dieses Gerät endgültig aus der Gruppe entfernen? Es kann dann einer anderen Gruppe beitreten, dieser hier nur mit neuer Geräte-ID.",
   "Really leave the group?": "Gruppe wirklich verlassen?",
   "It no longer syncs or backs up anything at others. You can join another group under Group → Join a group, or delete the container; your data in config and hold stays untouched.": "Es synchronisiert und sichert nichts mehr bei anderen. Unter Gruppe → Einer Gruppe beitreten kannst du einer anderen Gruppe beitreten oder den Container löschen; deine Daten in config und hold bleiben unangetastet.",
   "Leaving the group": "Gruppe wird verlassen",
@@ -556,7 +543,10 @@
   "GitHub not reachable": "GitHub nicht erreichbar",
   "no release published yet": "noch keine Version veröffentlicht",
   "unexpected answer from GitHub": "unerwartete Antwort von GitHub",
-  "Update check not available": "Update-Prüfung nicht verfügbar"
+  "Update check not available": "Update-Prüfung nicht verfügbar",
+  "The copies you hold for the others are deleted here. The others count on a device dropping out at any time and make new copies among themselves.": "Die Kopien, die du für die anderen hältst, werden hier gelöscht. Die anderen rechnen jederzeit mit einem Ausfall und legen untereinander neue Kopien an.",
+  "The others are told if one of them is reachable (at most 10 seconds). Then you can join another group here.": "Die anderen werden informiert, wenn einer von ihnen erreichbar ist (höchstens 10 Sekunden). Danach kannst du hier einer anderen Gruppe beitreten.",
+  "You left the group.": "Du hast die Gruppe verlassen."
  },
  "patterns": [
   [
@@ -618,10 +608,6 @@
   [
    "Left group “{1}” – this device is in no group now",
    "Gruppe „{1}“ verlassen – dieses Gerät ist jetzt in keiner Gruppe"
-  ],
-  [
-   "Leaving in progress: {1} copy(ies) for others still to be moved.",
-   "Austritt läuft: noch {1} Kopie(n) für andere zu verschieben."
   ],
   [
    "You are in the group “{1}”. Joining another group leaves it right away:",
@@ -770,10 +756,6 @@
   [
    "{1} lies inside the already backed-up folder {2} – please choose only one of them",
    "{1} liegt im bereits gesicherten Ordner {2} – bitte nur einen von beiden wählen"
-  ],
-  [
-   "You still hold {1} copy(ies) for others - wait until they are redistributed",
-   "Du hältst noch {1} Kopie(n) für andere - warte, bis sie umverteilt sind"
   ],
   [
    "Remove {1}? It then gets no shares anymore; the files on the device stay.",
@@ -1334,6 +1316,14 @@
   [
    "{1} missing",
    "{1} fehlen"
+  ],
+  [
+   "⏳ connecting to {1} …",
+   "⏳ Verbindung zu {1} wird aufgebaut …"
+  ],
+  [
+   "⏳ Connecting to {1} … this can take a few minutes.",
+   "⏳ Verbindung zu {1} wird aufgebaut … das kann ein paar Minuten dauern."
   ]
  ]
 }

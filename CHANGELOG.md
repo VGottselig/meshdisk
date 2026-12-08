@@ -4,7 +4,7 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-09)
 
 ### New
 - **Windows app:** MeshDisk runs in the notification area – the icon shows the state at a
@@ -22,7 +22,8 @@ takes it as the release notes on GitHub.
 ### Changed
 - Joining a group only works with an invite code – inviting by device ID (with confirmation
   on both sides) is gone.
-- Leaving a group takes at most 10 seconds and no longer waits for the redistribution.
+- Leaving a group takes at most 10 seconds and no longer waits for the redistribution – the
+  others rebuild the copies among themselves, as after a failure. "Remove for good" is gone.
 - After leaving, the device gets a new device ID, so it can join the same group again later.
 - Every step of the setup wizard can be skipped; everything can be changed later.
 - Availability is called "Always on" / "Sometimes off".
@@ -32,6 +33,8 @@ takes it as the release notes on GitHub.
 - Syncthing always ends together with MeshDisk, even after a crash.
 - Joining again while a join is pending no longer leaves the current group.
 - Resetting a copied configuration moves it completely or not at all.
+- Leaving no longer hangs forever when the other members are gone.
+- Members show "online" only while connected, otherwise "not connected" with the last contact.
 
 ## 0.4.0 (2026-12-07)
 

@@ -341,9 +341,11 @@ Holders and the group must not be able to tell *what* someone backs up.
 5. First backup, distribution to the assigned hosts.
 
 ### Leaving
-1. Set `leaving: true`.
-2. The replicas the node holds are redistributed (first complete at the new host, then released).
-3. Then remove the device from the group.
+Right away, like a failure announced in advance: the device writes its removal entry, waits
+until one member has it (at most 10 seconds, not at all if nobody is connected), then
+disconnects and deletes everything of the group, including the copies it held for others.
+The copies are not moved first – the group has to cope with a device dropping out at any time
+anyway and redistributes them among the remaining members.
 
 ### Recovery (total loss)
 Procedure from the user's point of view (web UI *Restore → Backups of your other devices*):

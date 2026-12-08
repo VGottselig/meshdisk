@@ -76,7 +76,7 @@ type State struct {
 	CopiedFrom  *CopiedFrom           `json:"copied_from,omitempty"`
 	Recovering  map[string]Recovering `json:"recovering,omitempty"`
 	Retired     []string              `json:"retired,omitempty"`
-	Leaving     bool                  `json:"leaving,omitempty"`
+	Leaving     bool                  `json:"leaving,omitempty"` // older versions only: see Run
 	Removed     bool                  `json:"removed,omitempty"`
 	Excluded    map[string]string     `json:"excluded,omitempty"`
 	InviteCodes map[string]InviteCode `json:"invite_codes,omitempty"`

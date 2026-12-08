@@ -201,16 +201,8 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			result, _ = a.Updates.Check(ctx) // an error is part of the result
 			cancel()
 		}
-	case "/api/leave":
-		leaving := true
-		if v, ok := d["leaving"]; ok {
-			leaving = jsonx.Truthy(v)
-		}
-		if jsonx.Truthy(d["now"]) {
-			err = a.LeaveNow()
-		} else {
-			err = a.SetLeaving(leaving)
-		}
+	case "/api/leave", "/api/remove-self":
+		err = a.Leave()
 	case "/api/confirm-recovery":
 		err = a.ConfirmRecovery()
 	case "/api/recovery-key":
@@ -239,8 +231,6 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			on = jsonx.Truthy(v)
 		}
 		err = a.SetExcluded(str(d, "device_id"), on)
-	case "/api/remove-self":
-		err = a.RemoveSelf()
 	case "/api/remove-device":
 		err = a.RemoveDevice(str(d, "device_id"))
 	case "/api/clone/keep":

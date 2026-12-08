@@ -199,8 +199,8 @@ services:
   nobody can throw another member out of the group. What is possible:
   - **Exclude for me** (member list): you no longer connect to the device, hold nothing for it,
     and your backups do not go there. Affects only you, is visible to everyone and reversible.
-  - **Remove yourself:** first *Leave group*. Once your copies for others are redistributed,
-    "Remove from the group for good" appears under *Advanced*.
+  - **Leave:** *Leave group* takes effect right away. The others are told if one of them is
+    reachable; the copies you held for them are rebuilt among themselves, like after a failure.
   - **Remove own devices**, e.g. a lost one: only for devices of your account and only once
     their backups are continued by another device.
   - Devices gone for more than 90 days are hidden in the member list (expandable).
@@ -261,7 +261,7 @@ docker exec meshdisk meshdisk status             # group status
 docker exec meshdisk meshdisk key [confirm]      # show/confirm the recovery key
 docker exec meshdisk meshdisk invite <ID> <name> # invite someone
 docker exec meshdisk meshdisk join <ID|code>     # join a group
-docker exec meshdisk meshdisk leave              # leave the group in an orderly way
+docker exec meshdisk meshdisk leave              # leave the group right away
 docker exec meshdisk meshdisk version            # version number
 ```
 

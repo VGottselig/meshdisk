@@ -55,7 +55,7 @@ func main() {
 		need(args, 2)
 		fail(cliAgent(s).Invite(args[0], args[1], opt(args, 2)))
 	case "leave":
-		fail(cliAgent(s).SetLeaving(true))
+		fail(cliAgent(s).Leave())
 	case "status":
 		status(s)
 	case "key":

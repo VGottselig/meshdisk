@@ -571,6 +571,12 @@ func (a *Agent) RunOnce() error {
 	}
 	a.CheckClone()
 	a.CheckRejected()
+	if state := LoadState(s); state.Leaving && state.Switching == nil {
+		// marked "leaving" by an older version (waited for the copies to be moved): leave now
+		if err := a.startSwitch("", "", ""); err != nil {
+			a.Log("Leaving the group failed: " + err.Error())
+		}
+	}
 	if state := LoadState(s); state.Switching != nil && a.switchReady(state.Switching) {
 		a.finishSwitch(state)
 	} else if a.leftByOthers(state) {

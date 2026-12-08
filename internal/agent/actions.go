@@ -261,36 +261,23 @@ func (a *Agent) SetExcluded(deviceID string, on bool) error {
 	return nil
 }
 
-// RemoveSelf: remove the own entry for good after leaving.
-func (a *Agent) RemoveSelf() error {
-	state := LoadState(a.S)
-	if !state.Leaving {
-		return uerr("First choose “Leave group” and wait until your copies for others are " +
-			"redistributed")
+// Leave: leave the group right away. The others are told if someone is reachable (at most
+// 10 seconds, see switchReady); the copies held for them are not moved first – the group
+// has to cope with a device dropping out at any time anyway and redistributes on its own.
+func (a *Agent) Leave() error {
+	if LoadState(a.S).Switching != nil {
+		return nil // already on the way out
 	}
-	a.mu.Lock()
-	n := len(a.lastHolding)
-	a.mu.Unlock()
-	if n > 0 {
-		return uerr("You still hold %d copy(ies) for others - wait until they are redistributed", n)
+	if !a.InGroup() {
+		return uerr("This device is in no group")
 	}
-	if err := a.WriteRemoval(a.Me, a.Me, a.S.Name); err != nil {
-		return err
-	}
-	_ = a.ST.Scan(config.MeshFolderID, "removed") // don't wait for the file system watcher
-	state.Switching = &Switching{From: a.Mesh.ReadGroup().Name, Since: model.ISO(model.Now())}
-	if err := SaveState(a.S, state); err != nil {
-		return err
-	}
-	a.Log("Removed from the group - this device no longer takes part")
-	a.Wake()
-	return nil
+	return a.startSwitch("", "", "")
 }
 
 // RemoveDevice: remove another device of the own account for good (e.g. a lost one).
 func (a *Agent) RemoveDevice(deviceID string) error {
 	if deviceID == a.Me {
-		return a.RemoveSelf()
+		return a.Leave()
 	}
 	nodes := a.ReadNodes()
 	if !contains(a.MyAccountDevices(nodes), deviceID) {
@@ -640,31 +627,6 @@ func (a *Agent) leftByOthers(state State) bool {
 	}
 	a.finishSwitch(state)
 	return true
-}
-
-// LeaveNow: leave right away (within switchWait) without waiting for the redistribution. The
-// copies held for others are removed; the group places them again elsewhere.
-func (a *Agent) LeaveNow() error {
-	if !a.InGroup() {
-		return uerr("This device is in no group")
-	}
-	return a.startSwitch("", "", "")
-}
-
-// SetLeaving: mark leaving or cancel it.
-func (a *Agent) SetLeaving(leaving bool) error {
-	state := LoadState(a.S)
-	state.Leaving = leaving
-	if err := SaveState(a.S, state); err != nil {
-		return err
-	}
-	if leaving {
-		a.Log("Leaving marked: copies are being redistributed")
-	} else {
-		a.Log("Leaving cancelled")
-	}
-	a.Wake()
-	return nil
 }
 
 var allowedPrefs = map[string]bool{"sources": true, "keep_days": true, "storages": true,

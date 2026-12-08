@@ -3,7 +3,7 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
-## 0.5.0 (noch nicht veröffentlicht)
+## 0.5.0 (2026-12-09)
 
 ### Neu
 - **Windows-App:** MeshDisk läuft im Infobereich – das Symbol zeigt den Zustand auf einen
@@ -22,7 +22,8 @@ Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 - Einer Gruppe beitreten geht nur noch mit Einladungscode – das Einladen per Geräte-ID (mit
   Bestätigung auf beiden Seiten) entfällt.
 - Eine Gruppe verlassen dauert höchstens 10 Sekunden und wartet nicht mehr auf die
-  Umverteilung.
+  Umverteilung – die anderen legen die Kopien untereinander neu an, wie nach einem Ausfall.
+  „Endgültig entfernen“ entfällt.
 - Nach dem Verlassen bekommt das Gerät eine neue Geräte-ID und kann später wieder derselben
   Gruppe beitreten.
 - Jeder Schritt der Einrichtung lässt sich überspringen; alles ist nachträglich änderbar.
@@ -33,6 +34,9 @@ Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 - Syncthing endet immer zusammen mit MeshDisk, auch nach einem Absturz.
 - Erneut beitreten, während ein Beitritt läuft, verlässt nicht mehr die aktuelle Gruppe.
 - Eine kopierte Konfiguration zurückzusetzen verschiebt sie ganz oder gar nicht.
+- Das Verlassen hängt nicht mehr endlos, wenn die anderen Mitglieder weg sind.
+- Mitglieder stehen nur noch auf „online“, solange sie verbunden sind, sonst „nicht verbunden“
+  mit dem letzten Kontakt.
 
 ## 0.4.0 (2026-12-07)
 
