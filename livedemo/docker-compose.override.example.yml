@@ -1,0 +1,15 @@
+# Example: publish anna_MD's live demo web UI through an existing Traefik (network "web").
+# Copy to docker-compose.override.yml and adjust the host name and network.
+services:
+  anna:
+    networks: [default, web]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.meshdisk-livedemo.rule=Host(`livedemo.example.com`)
+      - traefik.http.routers.meshdisk-livedemo.entrypoints=websecure
+      - traefik.http.routers.meshdisk-livedemo.tls.certresolver=le
+      - traefik.http.services.meshdisk-livedemo.loadbalancer.server.port=22080
+networks:
+  web:
+    external: true
