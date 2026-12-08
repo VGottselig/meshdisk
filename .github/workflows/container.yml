@@ -43,8 +43,10 @@ jobs:
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk-desktop
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
 
-  # livedemo = main + the demo folders (demo/, livedemo/). Kept on top of main automatically;
-  # on a conflict this job fails (mail from GitHub) and the branch stays as it was.
+  # livedemo = main + the demo setups (demo/, livedemo/) and the demo switches in the code
+  # (MESHDISK_LIVEDEMO, MESHDISK_READONLY) with their tests. Kept on top of main automatically:
+  # rebase, then the tests of the branch; only if they pass, it is pushed. On a conflict or red
+  # tests this job fails (mail from GitHub) and the branch stays as it was.
   livedemo:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -55,7 +57,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Rebase livedemo onto main
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Rebase livedemo onto main, test
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -65,6 +70,8 @@ jobs:
             echo "livedemo already contains main"; exit 0
           fi
           git rebase "$GITHUB_SHA"
+          go vet ./...
+          go test ./...
           git push --force-with-lease=livedemo:origin/livedemo origin livedemo
 
   image:
