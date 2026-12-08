@@ -83,6 +83,9 @@ type State struct {
 	Clone       *Clone                `json:"clone,omitempty"`
 	RTRequests  map[string]RTRequest  `json:"rt_requests,omitempty"`
 	Switching   *Switching            `json:"switching,omitempty"`
+
+	// JoinRequested: when the current join was asked for (to judge rejections of this code only)
+	JoinRequested string `json:"join_requested,omitempty"`
 }
 
 // Setup: set up? A missing value counts as set up (as before).

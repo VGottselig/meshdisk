@@ -211,7 +211,10 @@ func (m *Mesh) acceptNodes(raw map[string]jsonx.Map) map[string]jsonx.Map {
 
 // EnsureLayout creates the subfolders and .stignore.
 func (m *Mesh) EnsureLayout() error {
-	for _, d := range []string{"nodes", "invites", "removed", "versions", "requests"} {
+	// .stfolder: Syncthing's marker. The group folder always lives in our own config folder, so
+	// a missing marker never means "disk not mounted" – recreate it, or the folder stays in the
+	// error state "folder marker missing" and the member list never arrives.
+	for _, d := range []string{"nodes", "invites", "removed", "versions", "requests", ".stfolder"} {
 		if err := os.MkdirAll(filepath.Join(m.Dir, d), 0o755); err != nil {
 			return err
 		}

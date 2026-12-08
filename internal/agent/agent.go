@@ -35,7 +35,7 @@ const (
 	accountTag     = "[meshdisk-account:"
 	inviteTag      = "[meshdisk-invite:"
 	inviteDays     = 7
-	switchWait     = 2 * time.Minute // switching groups: wait at most this long for the removal to arrive
+	switchWait     = 10 * time.Second // leaving/switching: wait at most this long for the removal to arrive
 	cloneText      = "This device is running twice: a second container uses the same device ID (copied config folder). Syncing and backups are paused."
 	copiedTextTmpl = "Created from a copy of %s: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/hold is not deleted by MeshDisk."
 )
@@ -47,6 +47,10 @@ var (
 	stateText  = map[string]string{placement.Active: "is online", placement.Offline: "is offline",
 		placement.Gone: "has been unreachable for a long time - copies are being redistributed"}
 )
+
+// remoteCloseRE: the other side closes the connection – while joining: the inviter does not let
+// me in (code used already or expired).
+var remoteCloseRE = regexp.MustCompile(`(?:Failed to exchange Hello messages|Lost device connection) \(.*device=([A-Z2-7]{7}).*\(remote\): closing`)
 
 // UserError: error shown in the web UI (HTTP 400).
 type UserError struct{ Msg string }
@@ -112,6 +116,7 @@ type Agent struct {
 	cloneOriginalLogged bool
 	everConnected       bool                      // connected to anyone since the start?
 	rejected            map[string]map[int64]bool // short ID -> times of rejected hellos
+	joinRejected        map[string]map[int64]bool // short ID -> times the other side closed (joining)
 	cloneSeen           map[[2]string]bool        // (other instance, heartbeat) under my ID
 	Clone               *Clone
 	peerInstances       map[string][]string
@@ -156,6 +161,7 @@ func NewWithAPI(s *config.Settings, api st.API) *Agent {
 		instance:      randHex(6),
 		started:       model.Now(),
 		rejected:      map[string]map[int64]bool{},
+		joinRejected:  map[string]map[int64]bool{},
 		cloneSeen:     map[[2]string]bool{},
 		peerInstances: map[string][]string{},
 		peerDoubled:   map[string]time.Time{},
@@ -679,6 +685,9 @@ func (a *Agent) RunOnce() error {
 	if !s.ReadSecrets().Confirmed() {
 		warnings = append(warnings, "Recovery key not yet confirmed as saved in a password manager")
 	}
+	if w := a.JoinRejectedWarning(); w != "" {
+		warnings = append([]string{w}, warnings...)
+	}
 	warnings = append(warnings, a.BackupWarnings()...)
 	shares := a.ShareRows(nodes)
 	warnings = append(warnings, a.ShareWarnings(shares, nodes)...)
@@ -837,9 +846,13 @@ func (a *Agent) Loop() {
 				}
 			}
 		}()
+		wait := time.Duration(a.S.IntervalS) * time.Second
+		if LoadState(a.S).Switching != nil {
+			wait = 2 * time.Second // leaving: done within switchWait, not at the next interval
+		}
 		select {
 		case <-a.wake:
-		case <-time.After(time.Duration(a.S.IntervalS) * time.Second):
+		case <-time.After(wait):
 		}
 	}
 }

@@ -69,12 +69,21 @@ func PrepareAccountDevice(s *config.Settings, p prefs.Data, oldID string, names 
 	if err != nil {
 		return "", "", err
 	}
+	// all or nothing: a half-moved folder (e.g. mesh moved, syncthing still locked) would leave
+	// Syncthing with a group folder whose marker is gone
+	var moved []string
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), "copy-") {
-			if err := os.Rename(filepath.Join(cfg, e.Name()), filepath.Join(archive, e.Name())); err != nil {
-				return "", "", err
-			}
+		if strings.HasPrefix(e.Name(), "copy-") {
+			continue
 		}
+		if err := renameRetry(filepath.Join(cfg, e.Name()), filepath.Join(archive, e.Name())); err != nil {
+			for i := len(moved) - 1; i >= 0; i-- {
+				_ = renameRetry(filepath.Join(archive, moved[i]), filepath.Join(cfg, moved[i]))
+			}
+			_ = os.Remove(archive) // only if empty
+			return "", "", err
+		}
+		moved = append(moved, e.Name())
 	}
 	p.Sources = []prefs.Source{}
 	storages := []placement.Storage{}
@@ -92,6 +101,19 @@ func PrepareAccountDevice(s *config.Settings, p prefs.Data, oldID string, names 
 		Bootstrap:  []reconcile.Bootstrap{{ID: oldID}},
 		CopiedFrom: &CopiedFrom{ID: oldID, Name: s.Name, Archive: archive}})
 	return newName, archive, err
+}
+
+// renameRetry: Windows keeps files locked for a moment after a process ended – try for up to
+// 10 seconds.
+func renameRetry(from, to string) error {
+	var err error
+	for i := 0; i < 20; i++ {
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return err
 }
 
 func (a *Agent) cloneMargin() float64 { return maxF(30, 2*float64(a.S.IntervalS)) }
@@ -182,17 +204,27 @@ func parseSTTime(s string) (time.Time, error) { return time.Parse(time.RFC3339Na
 // a while by all reachable members – at least two, or the only one – is the copy according
 // to the rule "whoever is already running stays".
 func (a *Agent) CheckRejected() {
-	if a.cloneActive() || a.everConnected || a.Me == "" {
+	if a.cloneActive() || a.Me == "" {
+		return
+	}
+	joining := !a.wasMember()
+	if a.everConnected && !joining {
 		return
 	}
 	msgs, _ := a.ST.LogMessages()
 	for _, m := range msgs {
-		hit := helloRE.FindStringSubmatch(st.S(m, "message"))
-		if hit == nil {
-			continue
-		}
 		when, err := parseSTTime(st.S(m, "when"))
 		if err != nil {
+			continue
+		}
+		if rc := remoteCloseRE.FindStringSubmatch(st.S(m, "message")); rc != nil && !when.Before(a.started) {
+			if a.joinRejected[rc[1]] == nil {
+				a.joinRejected[rc[1]] = map[int64]bool{}
+			}
+			a.joinRejected[rc[1]][when.UnixNano()] = true
+		}
+		hit := helloRE.FindStringSubmatch(st.S(m, "message"))
+		if hit == nil || a.everConnected {
 			continue
 		}
 		if !when.Before(a.started) {
@@ -201,6 +233,9 @@ func (a *Agent) CheckRejected() {
 			}
 			a.rejected[hit[1]][when.UnixNano()] = true
 		}
+	}
+	if joining || a.everConnected {
+		return // joining: rejections are collected for JoinRejectedWarning, no proof of a copy
 	}
 	ext := map[string]bool{}
 	for _, x := range a.Prefs.Get().ShareDevices {
@@ -251,6 +286,58 @@ func (a *Agent) CheckRejected() {
 		a.setClone(&Clone{Since: model.ISO(model.Now()), Other: []string{}}, true)
 		a.HoldClone()
 	}
+}
+
+// wasMember: has this device ever been admitted to a group with others? The member list only
+// arrives after admission. While joining, the inviter rejects the device until it is admitted –
+// that is no proof of a copy.
+func (a *Agent) wasMember() bool {
+	for id := range a.ReadNodes() {
+		if id != a.Me {
+			return true
+		}
+	}
+	return false
+}
+
+// JoinRejectedWarning: the device asked to join, but the inviter keeps closing the connection –
+// usually the invite code was used already or has expired. Without this the user sees nothing.
+func (a *Agent) JoinRejectedWarning() string {
+	if a.wasMember() {
+		return ""
+	}
+	state := LoadState(a.S)
+	since := int64(0)
+	if t, err := model.ParseISO(state.JoinRequested); err == nil {
+		since = t.UnixNano()
+	}
+	for _, b := range state.Bootstrap {
+		var ts []int64
+		for t := range a.joinRejected[model.Short(b.ID)] {
+			if t >= since {
+				ts = append(ts, t)
+			}
+		}
+		if len(ts) < 3 {
+			continue
+		}
+		var lo, hi int64
+		first := true
+		for _, t := range ts {
+			if first || t < lo {
+				lo = t
+			}
+			if first || t > hi {
+				hi = t
+			}
+			first = false
+		}
+		if float64(hi-lo)/1e9 >= 20 {
+			return "The invitation was not accepted – the code was probably used already or has expired. " +
+				"Ask for a new invite code and enter it again."
+		}
+	}
+	return ""
 }
 
 // HoldClone: keep all connections paused while running twice.
@@ -311,7 +398,12 @@ func (a *Agent) becomeAccountDevice() {
 	}
 	newName, archive, err := PrepareAccountDevice(a.S, a.Prefs.Get(), oldID, names)
 	if err != nil {
+		// nothing was moved (rolled back): keep the old state, paused, and let the user decide
 		a.Log("Turning into a separate device failed: " + err.Error())
+		a.setClone(&Clone{Since: model.ISO(model.Now()), Other: []string{}}, true)
+		if a.Restart != nil {
+			a.Restart()
+		}
 		return
 	}
 	Log(fmt.Sprintf("Copy of %s: old state in %s, restarting as separate device '%s'",

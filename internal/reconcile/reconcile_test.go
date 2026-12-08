@@ -455,3 +455,45 @@ func contains(list []string, x string) bool {
 	}
 	return false
 }
+
+// A leaving holder lets go once enough complete copies exist at members that stay, even if a
+// new target never comes online. Without leaving, it waits for the targets as before.
+func TestLeavingReleasesWhenEnoughCopiesElsewhere(t *testing.T) {
+	fid := config.RepoPrefix + "carla-x"
+	full := model.Replica{Pct: 100, Valid: true}
+	nodes := func(leaving bool) model.Nodes {
+		return model.Nodes{
+			"ME": {ID: "ME", Leaving: leaving},
+			"CARLA": {ID: "CARLA", Repos: map[string]model.Repo{fid: {Copies: 2, Replicas: map[string]model.Replica{
+				"ME": full, "BERND": full, "DORA": full, "OLD": {}}}}},
+			"BERND": {ID: "BERND"}, "DORA": {ID: "DORA"}, "OLD": {ID: "OLD"},
+		}
+	}
+	run := func(ns model.Nodes, tgts []string) Plan {
+		in := base("ME", ns, placement.Placement{Targets: map[string][]string{fid: tgts},
+			Owners: map[string]string{fid: "CARLA"}})
+		in.StFolders = map[string]jsonx.Map{fid: {"id": fid, "type": Encrypted, "path": "/data/hold/" + fid}}
+		return Make(in)
+	}
+	released := func(p Plan) bool {
+		for _, r := range p.Remove {
+			if r.ID == fid {
+				return true
+			}
+		}
+		return false
+	}
+	if released(run(nodes(false), []string{"BERND", "OLD"})) {
+		t.Fatal("not leaving: must wait for the new target")
+	}
+	if !released(run(nodes(true), []string{"BERND", "OLD"})) {
+		t.Fatal("leaving: BERND and DORA hold 2 of 2 complete copies – release")
+	}
+	ns := nodes(true)
+	d := ns["DORA"]
+	d.Leaving = true // a leaver does not count: only 1 copy stays
+	ns["DORA"] = d
+	if released(run(ns, []string{"BERND", "OLD"})) {
+		t.Fatal("leaving: DORA leaves too, only BERND stays")
+	}
+}

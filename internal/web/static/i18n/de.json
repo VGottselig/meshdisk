@@ -1,4 +1,6 @@
 {
+  "The invitation was not accepted – the code was probably used already or has expired. Ask for a new invite code and enter it again.": "Die Einladung wurde nicht angenommen – der Code wurde wahrscheinlich schon benutzt oder ist abgelaufen. Lass dir einen neuen Einladungscode geben und gib ihn erneut ein.",
+  "This device is in no group": "Dieses Gerät ist in keiner Gruppe",
  "exact": {
   ") and paste it here:": ") und füge ihn hier ein:",
   ") and paste it above.": ") und fügst ihn oben ein.",
@@ -146,6 +148,8 @@
   "Sometimes off": "Zeitweise aus",
   "Last seen": "Zuletzt gesehen",
   "Back": "Zurück",
+  "Skip": "Überspringen",
+  "Continue without saving this step – everything can be changed later in the settings": "Ohne Speichern weiter – alles lässt sich später in den Einstellungen ändern",
   "Summary": "Zusammenfassung",
   "State": "Zustand",
   "check it, save, and accept it there.": "anhaken, speichern und dort annehmen.",
@@ -544,8 +548,8 @@
    "Verlassen der Gruppe fehlgeschlagen: {1}"
   ],
   [
-   "Leaving “{1}” – telling the old group, then this device is in no group (at most 2 minutes).",
-   "Verlasse „{1}“ – die alte Gruppe wird informiert, danach ist dieses Gerät in keiner Gruppe (höchstens 2 Minuten)."
+   "Leaving “{1}” – telling the old group, then this device is in no group (at most 10 seconds).",
+   "Verlasse „{1}“ – die alte Gruppe wird informiert, danach ist dieses Gerät in keiner Gruppe (höchstens 10 Sekunden)."
   ],
   [
    "Left group “{1}” – this device is in no group now",
@@ -560,8 +564,12 @@
    "Du bist in der Gruppe „{1}“. Beim Beitritt zu einer anderen Gruppe verlässt du sie sofort:"
   ],
   [
-   "Leaving “{1}” – telling the old group, then joining the new one (at most 2 minutes).",
-   "Verlasse „{1}“ – die alte Gruppe wird informiert, dann folgt der Beitritt zur neuen (höchstens 2 Minuten)."
+   "Leaving “{1}” – telling the old group, then joining the new one (at most 10 seconds).",
+   "Verlasse „{1}“ – die alte Gruppe wird informiert, dann folgt der Beitritt zur neuen (höchstens 10 Sekunden)."
+  ],
+  [
+   "Leaving group “{1}”",
+   "Verlasse die Gruppe „{1}“"
   ],
   [
    "Leaving group “{1}” to join another group",

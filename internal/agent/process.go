@@ -59,6 +59,9 @@ func (p *Process) loop() {
 		started := time.Now()
 		Log("Starting Syncthing")
 		err := cmd.Start()
+		if err == nil {
+			bindToMeshDisk(cmd.Process) // Windows: Syncthing ends with MeshDisk, even on a crash
+		}
 		done := make(chan struct{})
 		p.cmd, p.done = cmd, done
 		p.mu.Unlock()

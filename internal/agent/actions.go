@@ -365,10 +365,13 @@ func (a *Agent) Join(deviceID, address string) error {
 	if deviceID == a.myID() {
 		return uerr("That is the ID of this device")
 	}
-	if a.InGroup() {
+	state := LoadState(a.S)
+	// only a group I was admitted to (or founded) has to be left – a join that never got
+	// through (e.g. a code used already) is simply replaced
+	if a.wasMember() || state.Removed || state.Founder {
 		return a.startSwitch(deviceID, strings.TrimSpace(address), secret)
 	}
-	state := LoadState(a.S)
+	state.JoinRequested = model.ISO(model.Now()) // rejections before this belong to an older code
 	if secret != "" {
 		state.JoinCode = secret
 	}
@@ -423,13 +426,17 @@ func (a *Agent) startSwitch(deviceID, address, secret string) error {
 	if err := SaveState(a.S, state); err != nil {
 		return err
 	}
-	a.Log("Leaving group “" + from + "” to join another group")
+	if deviceID == "" {
+		a.Log("Leaving group “" + from + "”")
+	} else {
+		a.Log("Leaving group “" + from + "” to join another group")
+	}
 	a.Wake()
 	return nil
 }
 
 // switchReady: may the device disconnect from the old group? As soon as one old member has my
-// removal entry (Syncthing lists it in the file's availability), at the latest after 2 minutes,
+// removal entry (Syncthing lists it in the file's availability), at the latest after 10 seconds,
 // right away if no old member is connected.
 func (a *Agent) switchReady(sw *Switching) bool {
 	if t, err := model.ParseISO(sw.Since); err != nil || model.Now().Sub(t) > switchWait {
@@ -536,6 +543,15 @@ func (a *Agent) leftByOthers(state State) bool {
 	}
 	a.finishSwitch(state)
 	return true
+}
+
+// LeaveNow: leave right away (within switchWait) without waiting for the redistribution. The
+// copies held for others are removed; the group places them again elsewhere.
+func (a *Agent) LeaveNow() error {
+	if !a.InGroup() {
+		return uerr("This device is in no group")
+	}
+	return a.startSwitch("", "", "")
 }
 
 // SetLeaving: mark leaving or cancel it.

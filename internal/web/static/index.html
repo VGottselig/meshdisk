@@ -611,6 +611,7 @@
   <div class="savebar wz-only" id="wzNav">
     <span class="msg" id="wzMsg"></span>
     <button class="ghost" id="wzBack">Back</button>
+    <button class="ghost" id="wzSkip" title="Continue without saving this step – everything can be changed later in the settings">Skip</button>
     <button id="wzNext">Next</button>
   </div>
 
@@ -1098,8 +1099,8 @@ function render(s) {
     : `Leaving in progress: ${s.holding.length} copy(ies) for others still to be moved.`;
   $("switchBanner").classList.toggle("hidden", !s.switching);
   if (s.switching) $("switchText").textContent = s.switching.id
-    ? `Leaving “${s.switching.from}” – telling the old group, then joining the new one (at most 2 minutes).`
-    : `Leaving “${s.switching.from}” – telling the old group, then this device is in no group (at most 2 minutes).`;
+    ? `Leaving “${s.switching.from}” – telling the old group, then joining the new one (at most 10 seconds).`
+    : `Leaving “${s.switching.from}” – telling the old group, then this device is in no group (at most 10 seconds).`;
   $("removedBanner").classList.toggle("hidden", !s.removed_self || !!s.switching);
   if (s.removed_self) $("removedText").innerHTML = `<span>${s.removed_self.removed_by   // separate texts: translated one by one
     ? "Another device of your account removed it for good."
@@ -1305,7 +1306,9 @@ $("removeSelfBtn").onclick = async () => {
 $("leaveBtn").onclick = async () => {
   const leaving = !$("leaveBtn").dataset.leaving;
   if (leaving && !confirm("Really leave the group?\n\nYour backups at the others are deleted right away – your folders are not backed up until you join another group.")) return;
-  await api("/api/leave", { leaving }); refresh();
+  // leave at once (at most 10 seconds) – no waiting for the redistribution
+  try { await api("/api/leave", leaving ? { now: true } : { leaving }); refresh(); }
+  catch (e) { $("leaveInfo").textContent = e.message; }
 };
 
 // ----------------------------------------------------------- Restore
@@ -1362,7 +1365,7 @@ async function pickBrowse(path, fallback) {
     pick.cur = r; $("pickErr").textContent = "";
     $("pickPath").textContent = r.path || tr("This computer");
     $("pickYes").disabled = !r.path;   // the list of drives itself is no folder
-    $("pickUp").disabled = !r.parent;
+    $("pickUp").disabled = r.parent == null;
     $("pickDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
       : '<div class="small muted">No subfolders.</div>';
     $("pickDirs").querySelectorAll("[data-p]").forEach(el => el.onclick = () => pickBrowse(el.dataset.p));
@@ -1381,7 +1384,7 @@ async function pickFolder(start, title, then, opts = {}) {
   await pickBrowse(start, start ? "" : undefined);
   $("pickDlg").showModal();
 }
-$("pickUp").onclick = () => pick.cur && pick.cur.parent && pickBrowse(pick.cur.parent);
+$("pickUp").onclick = () => pick.cur && pick.cur.parent != null && pickBrowse(pick.cur.parent);
 $("pickNo").onclick = () => $("pickDlg").close();
 $("pickYes").onclick = async () => {
   if (!pick.cur) return;
@@ -1460,14 +1463,14 @@ async function browse(path) {
     const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
     brCur = r;
     $("brPath").textContent = r.path || tr("This computer");
-    $("brUp").disabled = !r.parent;
+    $("brUp").disabled = r.parent == null;
     updateAddState();
     $("brDirs").innerHTML = r.dirs.length ? r.dirs.map(d => `<div class="dir" data-p="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join("")
       : '<div class="small muted">No subfolders.</div>';
     $("brDirs").querySelectorAll("[data-p]").forEach(el => el.onclick = () => browse(el.dataset.p));
   } catch (e) { $("brDirs").innerHTML = `<div class="small muted">${esc(e.message)}</div>`; }
 }
-$("brUp").onclick = () => brCur && brCur.parent && browse(brCur.parent);
+$("brUp").onclick = () => brCur && brCur.parent != null && browse(brCur.parent);
 // a lies in b (or is b) – with / and with \ (Windows), drive letters case-insensitive
 const within = (a, b) => {
   const n = x => x.replace(/\\/g, "/").replace(/\/$/, "").replace(/^([a-z]):/, (m, d) => d.toUpperCase() + ":");
@@ -1609,6 +1612,7 @@ async function gotoStep(i) {
   $("wzCount").textContent = `Step ${i + 1} of ${STEPS.length}`;
   $("wzSteps").innerHTML = STEPS.map((_, k) => `<div class="${k <= i ? "done" : ""}"></div>`).join("");
   $("wzBack").classList.toggle("hidden", i === 0);
+  $("wzSkip").classList.toggle("hidden", step === "done");
   $("wzNext").textContent = step === "done" ? "Finish setup" : step === "welcome" ? "Let's go" : "Next";
   $("wzMsg").textContent = "";
   applyWizardLayout();
@@ -1739,6 +1743,12 @@ $("wzNext").onclick = async () => {
   finally { $("wzNext").disabled = false; }
 };
 $("wzBack").onclick = () => gotoStep(Math.max(0, wz.i - 1));
+// skip: go on without saving or checking this step – everything can be set later
+$("wzSkip").onclick = async () => {
+  if (wzSteps()[wz.i] === "done") return;
+  await refresh(); loadForm();   // drop unsaved changes of the skipped step
+  gotoStep(wz.i + 1);
+};
 // the number of steps depends on the mode ("Replace" skips "What to back up")
 document.querySelectorAll("[name=wzGroup]").forEach(r => r.onchange = renderWizardLive);
 document.querySelectorAll("[name=wzMode]").forEach(r => r.onchange = () => {

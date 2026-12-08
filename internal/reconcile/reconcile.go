@@ -458,11 +458,26 @@ func Make(in Input) Plan {
 			continue
 		}
 		ownerNode := in.Nodes[in.Owners[fid]]
-		complete := len(tgts) > 0
-		for _, t := range tgts {
-			complete = complete && placement.ReplicaComplete(ownerNode, fid, t)
+		// released once the new targets are complete. When leaving, also once enough complete
+		// copies exist at members that stay: they keep theirs (a holder that is no target only
+		// lets go once the targets are complete; leavers are not counted), so the copies never
+		// drop below the wanted number. A new target that is offline for good (e.g. an old
+		// installation) must not block leaving forever.
+		need := ownerNode.Repos[fid].Copies
+		if need <= 0 {
+			need = len(tgts)
 		}
-		if complete {
+		allTargets := len(tgts) > 0
+		for _, t := range tgts {
+			allTargets = allTargets && placement.ReplicaComplete(ownerNode, fid, t)
+		}
+		elsewhere := 0
+		for h := range ownerNode.Repos[fid].Replicas {
+			if n, ok := in.Nodes[h]; ok && h != in.Me && !n.Leaving && placement.ReplicaComplete(ownerNode, fid, h) {
+				elsewhere++
+			}
+		}
+		if allTargets || (in.Nodes[in.Me].Leaving && need > 0 && elsewhere >= need) {
 			p.Remove = append(p.Remove, Removal{fid, deletable(st.S(f, "path")),
 				"replica moved, new targets complete"})
 		} else {

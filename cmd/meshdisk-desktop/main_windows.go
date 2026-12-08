@@ -113,11 +113,18 @@ func onReady() {
 		}
 	}()
 	go func() {
+		icons := stateIcons(icon)
+		systray.SetIcon(icons[lvlBusy])
 		<-started
+		shown := level(-1)
 		for {
-			text := status()
+			text, l := status()
 			state.SetTitle(text)
 			systray.SetTooltip("MeshDisk – " + text)
+			if l != shown { // the dot shows the state at a glance
+				systray.SetIcon(icons[l])
+				shown = l
+			}
 			time.Sleep(10 * time.Second)
 		}
 	}()
@@ -131,18 +138,18 @@ func onExit() {
 	os.Exit(0)
 }
 
-// status: one line for the menu and the tooltip.
-func status() string {
+// status: one line for the menu and the tooltip, and the level for the icon's dot.
+func status() (string, level) {
 	s := ag.Snapshot()
 	if !jsonx.Truthy(s["ready"]) {
-		return "Starting …"
+		return "Starting …", lvlBusy
 	}
 	if w, _ := s["warnings"].([]any); len(w) > 0 {
-		return fmt.Sprintf("%d notice(s) – open for details", len(w))
+		return fmt.Sprintf("%d notice(s) – open for details", len(w)), lvlProblem
 	}
 	folders, _ := s["folders"].([]any)
 	if len(folders) == 0 {
-		return "No folders backed up yet"
+		return "No folders backed up yet", lvlNone
 	}
 	have, need := 0, 0
 	for _, x := range folders {
@@ -164,9 +171,9 @@ func status() string {
 		have += done
 	}
 	if have >= need {
-		return "Everything is protected"
+		return "Everything is protected", lvlOK
 	}
-	return fmt.Sprintf("%d of %d copies at others", have, need)
+	return fmt.Sprintf("%d of %d copies at others", have, need), lvlBusy
 }
 
 // running: does a MeshDisk already answer on this computer?

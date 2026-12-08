@@ -184,7 +184,11 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		if v, ok := d["leaving"]; ok {
 			leaving = jsonx.Truthy(v)
 		}
-		err = a.SetLeaving(leaving)
+		if jsonx.Truthy(d["now"]) {
+			err = a.LeaveNow()
+		} else {
+			err = a.SetLeaving(leaving)
+		}
 	case "/api/confirm-recovery":
 		err = a.ConfirmRecovery()
 	case "/api/recovery-key":

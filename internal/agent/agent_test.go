@@ -410,8 +410,43 @@ func helloLogs(start time.Time, peers []string, n int, step time.Duration) []jso
 	return out
 }
 
+// admitted: this device was already admitted – the member list contains another device.
+func admitted(t *testing.T, a *Agent) {
+	_ = a.Mesh.EnsureLayout()
+	if err := a.Mesh.WriteNodeMap(jsonx.Map{"id": "BBBBBBBX", "name": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := a.ReadNodes()["BBBBBBBX"]; !ok {
+		t.Fatal("member not readable")
+	}
+}
+
+func TestRejectedWhileJoiningIsNoCopy(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir()) // not admitted yet: the inviter rejects until it admits me
+	a.StProcess = &Process{}
+	called := 0
+	a.BecomeAccountDevice = func() { called++ }
+	f.devices = map[string]jsonx.Map{"ME": {}, "BBBBBBBX": {}}
+	f.logs = helloLogs(a.started, []string{"BBBBBBB"}, 5, time.Minute)
+	a.CheckRejected()
+	if called != 0 || a.Clone != nil {
+		t.Fatal(called, a.Clone)
+	}
+}
+
+func TestEnsureLayoutRestoresFolderMarker(t *testing.T) {
+	a, _ := cloneAgent(t, t.TempDir())
+	_ = a.Mesh.EnsureLayout()
+	_ = os.RemoveAll(filepath.Join(a.S.MeshDir(), ".stfolder"))
+	_ = a.Mesh.EnsureLayout()
+	if fi, err := os.Stat(filepath.Join(a.S.MeshDir(), ".stfolder")); err != nil || !fi.IsDir() {
+		t.Fatal("marker not restored", err)
+	}
+}
+
 func TestRejectedByEveryoneMeansCopy(t *testing.T) {
 	a, f := cloneAgent(t, t.TempDir())
+	admitted(t, a)
 	a.StProcess = &Process{}
 	called := 0
 	a.BecomeAccountDevice = func() { called++ }
@@ -436,6 +471,7 @@ func TestRejectedByEveryoneMeansCopy(t *testing.T) {
 
 func TestConnectedOnceIsNeverACopy(t *testing.T) {
 	a, f := cloneAgent(t, t.TempDir())
+	admitted(t, a)
 	called := 0
 	a.BecomeAccountDevice = func() { called++ }
 	a.everConnected = true
@@ -449,6 +485,7 @@ func TestConnectedOnceIsNeverACopy(t *testing.T) {
 
 func TestOldRejectionsBeforeStartDoNotCount(t *testing.T) {
 	a, f := cloneAgent(t, t.TempDir())
+	admitted(t, a)
 	called := 0
 	a.BecomeAccountDevice = func() { called++ }
 	f.devices = map[string]jsonx.Map{"ME": {}, "BBBBBBBX": {}}
@@ -907,5 +944,65 @@ func TestSwitchWaitsForRemovalAtOldMember(t *testing.T) {
 	sw.Since = model.ISO(model.Now().Add(-3 * time.Minute))
 	if !a.switchReady(sw) {
 		t.Fatal("no timeout")
+	}
+}
+
+func TestLeaveNowWithoutWaiting(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	if a.LeaveNow() == nil {
+		t.Fatal("left although in no group")
+	}
+	admitted(t, a)
+	if err := a.LeaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	st := LoadState(a.S)
+	if st.Switching == nil || st.Switching.ID != "" {
+		t.Fatal(st.Switching)
+	}
+	f.connections = map[string]jsonx.Map{"BBBBBBBX": {"connected": true}}
+	if a.switchReady(st.Switching) { // a member is connected and has no removal yet: wait …
+		t.Fatal("ready right away")
+	}
+	st.Switching.Since = model.ISO(model.Now().Add(-switchWait - time.Second))
+	if !a.switchReady(st.Switching) { // … but at most switchWait (10 s)
+		t.Fatal("waits longer than switchWait")
+	}
+}
+
+func TestUsedCodeIsReportedAndRejoinDoesNotLeave(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	inviter := strings.Repeat("B", 56)
+	if err := a.Join(inviter, ""); err != nil {
+		t.Fatal(err)
+	}
+	a.started = model.Now().Add(-10 * time.Minute) // the join was a while ago …
+	st := LoadState(a.S)
+	st.JoinRequested = model.ISO(model.Now().Add(-5 * time.Minute))
+	_ = SaveState(a.S, st)
+	f.devices = map[string]jsonx.Map{"ME": {}, inviter: {}}
+	a.everConnected = true // the connection comes about, then the inviter closes it
+	f.logs = nil
+	for i := 0; i < 3; i++ {
+		f.logs = append(f.logs, jsonx.Map{"when": model.Now().Add(-4*time.Minute + time.Duration(i)*15*time.Second).Format(time.RFC3339Nano),
+			"message": `Lost device connection (kind=primary device=BBBBBBB connection="x" error="reading length: Application error 0x0 (remote): closing" log.pkg=model)`})
+	}
+	a.CheckRejected()
+	if a.JoinRejectedWarning() == "" {
+		t.Fatal("no warning although the inviter rejects the join")
+	}
+	if a.Clone != nil {
+		t.Fatal("joining device taken for a copy")
+	}
+	other := strings.Repeat("C", 56)
+	if err := a.Join(other, ""); err != nil { // a new code: replaces the pending join, no leaving
+		t.Fatal(err)
+	}
+	st = LoadState(a.S)
+	if st.Switching != nil || len(st.Bootstrap) != 2 || st.Bootstrap[1].ID != other {
+		t.Fatal(st.Switching, st.Bootstrap)
+	}
+	if a.JoinRejectedWarning() != "" { // rejections of the old code do not count for the new one
+		t.Fatal("old rejections still reported")
 	}
 }

@@ -7,7 +7,12 @@ import (
 	"os/exec"
 )
 
-func terminate(p *os.Process) { _ = p.Kill() }
+// terminate: end Syncthing with its child processes (Windows: the monitor process starts the
+// real Syncthing as a child, which would otherwise keep running and keep its files open).
+func terminate(p *os.Process) {
+	killTree(p.Pid)
+	_ = p.Kill()
+}
 
 // RestartSelf starts the program again and ends the running process.
 func RestartSelf() error {
