@@ -103,6 +103,7 @@ type Agent struct {
 	events      []Event
 	connected   map[string]bool
 	lastHolding map[string]model.Holding
+	members     map[string]string // device ID -> name at the last cycle (log joins/leaves)
 
 	// detect duplicate operation: every process writes its own instance ID into its node file
 	instance            string
@@ -346,6 +347,28 @@ func contains(list []string, x string) bool {
 	return false
 }
 
+// logMembers: one log line on every device when a device enters or leaves the group – also when
+// another member invited it. The first cycle only records the current members.
+func (a *Agent) logMembers(nodes model.Nodes) {
+	now := make(map[string]string, len(nodes))
+	for id, n := range nodes {
+		now[id] = n.DisplayName()
+	}
+	if a.members != nil {
+		for _, id := range sortedKeysV(now) {
+			if _, ok := a.members[id]; !ok && id != a.Me {
+				a.Log(fmt.Sprintf("%s (%s) joined the group – now %d devices", now[id], model.Short(id), len(now)))
+			}
+		}
+		for _, id := range sortedKeysV(a.members) {
+			if _, ok := now[id]; !ok && id != a.Me {
+				a.Log(fmt.Sprintf("%s (%s) left the group – now %d devices", a.members[id], model.Short(id), len(now)))
+			}
+		}
+	}
+	a.members = now
+}
+
 func nodeName(nodes model.Nodes, id string) string {
 	if n, ok := nodes[id]; ok && n.Name != "" {
 		return n.Name
@@ -575,6 +598,7 @@ func (a *Agent) RunOnce() error {
 	}
 
 	group, nodes, invites := mesh.ReadGroup(), a.ReadNodes(), a.ReadInvites()
+	a.logMembers(nodes)
 	if r, ok := mesh.Removed()[a.Me]; ok {
 		removedSelf = true
 		a.removedSelf = r
