@@ -25,7 +25,8 @@ devices" encryption, file versions at the holders) and MeshDisk itself: a single
 (agent and web UI) that can also be built for Windows and macOS.
 Website: [meshdisk.com](https://meshdisk.com) (source in `website/`, deployed with every release).
 Live demo – join with your own device, reset every night: [livedemo.meshdisk.com](https://livedemo.meshdisk.com)
-(source in `livedemo/`); a read-only sample group is in `demo/`.
+(source in the branch [`livedemo`](https://github.com/VGottselig/meshdisk/tree/livedemo), kept on top of
+`main` automatically).
 Image: [`gottselig/meshdisk`](https://hub.docker.com/r/gottselig/meshdisk) on Docker Hub.
 Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 

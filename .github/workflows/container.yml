@@ -1,6 +1,8 @@
 # Tests on every push; releases only for version tags.
 #
-#   push to main         -> tests + trial builds for Windows/macOS, nothing is published
+#   push to main         -> tests + trial builds for Windows/macOS, nothing is published;
+#                           then the branch livedemo is rebased onto main (the live demo
+#                           itself is only updated on request, see livedemo/README.md there)
 #   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
 #                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest,
 #                           the Docker Hub description comes from docs/DOCKERHUB.md,
@@ -40,6 +42,30 @@ jobs:
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk-desktop
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
+
+  # livedemo = main + the demo folders (demo/, livedemo/). Kept on top of main automatically;
+  # on a conflict this job fails (mail from GitHub) and the branch stays as it was.
+  livedemo:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebase livedemo onto main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git fetch origin livedemo
+          git checkout -B livedemo origin/livedemo
+          if git merge-base --is-ancestor "$GITHUB_SHA" livedemo; then
+            echo "livedemo already contains main"; exit 0
+          fi
+          git rebase "$GITHUB_SHA"
+          git push --force-with-lease=livedemo:origin/livedemo origin livedemo
 
   image:
     needs: test
