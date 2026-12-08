@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -19,7 +20,7 @@ func server(t *testing.T, pw string) *Server {
 	if err := s.LoadSecrets(); err != nil {
 		t.Fatal(err)
 	}
-	return &Server{A: agent.New(s), Password: pw}
+	return &Server{A: agent.New(s), Password: pw, Admin: true} // setup API: unrestricted
 }
 
 func do(s *Server, method, path, ctype, body string, auth bool) *httptest.ResponseRecorder {
@@ -98,6 +99,53 @@ func TestFontsServed(t *testing.T) {
 	}
 	if w := do(s, "GET", "/fonts/../web.go", "", "", false); w.Code != 404 {
 		t.Fatal(w.Code)
+	}
+}
+
+func public(t *testing.T) *Server {
+	s := server(t, "")
+	s.Admin = false
+	return s
+}
+
+func TestPublicOnlyInviteCodes(t *testing.T) {
+	s := public(t)
+	for _, path := range []string{"/api/name", "/api/join", "/api/leave", "/api/settings", "/api/exclude",
+		"/api/setup/finish", "/api/confirm-recovery"} {
+		for _, m := range []string{"POST", "PUT", "DELETE", "PATCH"} {
+			if w := do(s, m, path, "application/json", `{}`, false); w.Code != 403 {
+				t.Fatal(m, path, w.Code)
+			}
+		}
+	}
+	if w := do(s, "GET", "/api/secret", "", "", false); w.Code != 403 ||
+		strings.Contains(w.Body.String(), s.A.S.RecoveryKey) {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "GET", "/api/status", "", "", false); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	// invite codes pass the filter (here they fail later: no Syncthing in the test)
+	if w := do(s, "POST", "/api/invite-code", "application/json", `{}`, false); w.Code == 403 {
+		t.Fatal(w.Body.String())
+	}
+}
+
+func TestZeroServerIsProtected(t *testing.T) {
+	s := &Server{A: server(t, "").A} // nothing set: must be the public demo
+	if w := do(s, "POST", "/api/name", "application/json", `{"name":"x"}`, false); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestSetupAPIOnlyOnLoopback(t *testing.T) {
+	host, _, err := net.SplitHostPort(AdminAddr)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		t.Fatal(AdminAddr)
+	}
+	s := server(t, "") // Admin: everything allowed
+	if w := do(s, "POST", "/api/name", "application/json", `{"name":"anna_MD"}`, false); w.Code == 403 {
+		t.Fatal(w.Body.String())
 	}
 }
 

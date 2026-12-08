@@ -495,7 +495,13 @@
   "Your first invite code founds one – give it a name the others will see:": "Dein erster Einladungscode gründet eine – gib ihr einen Namen, den die anderen sehen:",
   "Group name, e.g. The Millers": "Gruppenname, z. B. Familie Müller",
   "Please enter a name for the group – your first invitation founds it": "Bitte einen Namen für die Gruppe eingeben – deine erste Einladung gründet sie",
+  "Live demo – join with your own device.": "Live-Demo – mach mit deinem eigenen Gerät mit.",
+  "Create an invite code under": "Erzeuge unter",
+  "Group → Members": "Gruppe → Mitglieder",
+  "on your device and paste the code in its setup wizard. The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night – don't back up anything important or private.": "auf deinem Gerät und füge den Code im Einrichtungsassistenten ein. Die Demo-Geräte (…_MD) stellen je 100 MB bereit, die anderen Mitglieder sehen deinen Gerätenamen, und jede Nacht wird alles zurückgesetzt – sichere nichts Wichtiges oder Privates.",
+  "Live demo: only invite codes can be created here": "Live-Demo: hier lassen sich nur Einladungscodes erzeugen",
   ", then": "einen Einladungscode, dann",
+  "install MeshDisk": "installiere MeshDisk",
   "This computer": "Dieser Computer",
   "Only what is added here is backed up. You can choose any folder on this computer.": "Gesichert wird nur, was hier hinzugefügt ist. Du kannst jeden Ordner auf diesem Computer wählen.",
   "Add folder …": "Ordner hinzufügen …",
@@ -546,7 +552,8 @@
   "Update check not available": "Update-Prüfung nicht verfügbar",
   "The copies you hold for the others are deleted here. The others count on a device dropping out at any time and make new copies among themselves.": "Die Kopien, die du für die anderen hältst, werden hier gelöscht. Die anderen rechnen jederzeit mit einem Ausfall und legen untereinander neue Kopien an.",
   "The others are told if one of them is reachable (at most 10 seconds). Then you can join another group here.": "Die anderen werden informiert, wenn einer von ihnen erreichbar ist (höchstens 10 Sekunden). Danach kannst du hier einer anderen Gruppe beitreten.",
-  "You left the group.": "Du hast die Gruppe verlassen."
+  "You left the group.": "Du hast die Gruppe verlassen.",
+  "Live demo: the recovery key is not shown": "Live-Demo: der Notfall-Schlüssel wird nicht angezeigt"
  },
  "patterns": [
   [

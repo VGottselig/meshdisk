@@ -237,6 +237,13 @@
   </div>
 </nav>
 <main id="main">
+<div class="banner ok hidden" id="liveBanner" style="margin-bottom:20px">
+  <strong>Live demo – join with your own device.</strong>
+  Create an invite code under <a href="#group" data-go="group" data-anchor="membersCard">Group → Members</a>, then
+  <a href="https://meshdisk.com/#install">install MeshDisk</a> on your device and paste the code in its setup wizard.
+  The demo devices (…_MD) provide 100 MB each, the other members see your device name, and everything is reset every night –
+  don't back up anything important or private.
+</div>
 
 <!-- ============================ Overview ============================ -->
 <div class="view" id="view-overview">
@@ -1033,7 +1040,8 @@ function render(s) {
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
   document.querySelectorAll(".desktop-only").forEach(e => e.classList.toggle("hidden", !s.desktop));
   document.querySelectorAll(".docker-only").forEach(e => e.classList.toggle("hidden", !!s.desktop));
-  if (s.needs_setup && !wz.active && !wz.finished) startWizard();
+  $("liveBanner").classList.toggle("hidden", !s.live_demo);
+  if (s.needs_setup && !s.live_demo && !wz.active && !wz.finished) startWizard();
   if (wz.active) renderWizardLive();
   renderJoin();
   $("cloneBanner").classList.toggle("hidden", !s.clone);
@@ -1137,8 +1145,9 @@ function render(s) {
   // members: "Leave group" while in a group, "Join a group" only when not (or no longer) in one
   const inGroup = s.nodes.some(n => !n.me) && !s.removed_self;
   $("codeGroupBox").classList.toggle("hidden", !!s.has_group);
-  $("tabLeave").classList.toggle("hidden", !inGroup);
-  $("tabJoin").classList.toggle("hidden", inGroup);
+  const demo = s.live_demo;   // live demo: only inviting
+  $("tabLeave").classList.toggle("hidden", !inGroup || demo);
+  $("tabJoin").classList.toggle("hidden", inGroup || demo);
   document.querySelector('[data-tab="invite"]').classList.toggle("hidden", !!s.removed_self);  // removed: nothing to invite to
   const tabNow = document.querySelector("[data-tab].active")?.dataset.tab;
   if (s.removed_self && tabNow !== "join") selectTab("join");

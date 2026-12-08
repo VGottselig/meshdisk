@@ -30,7 +30,15 @@ var static embed.FS
 type Server struct {
 	A        *agent.Agent
 	Password string // set -> basic auth (user admin)
+	// Live demo build: every web UI is the public demo – visitors may only create invite codes,
+	// the recovery key is never shown. Fixed in the code, no setting can switch it off. Only
+	// the setup listener (AdminAddr, loopback inside the container) has Admin set.
+	Admin bool
 }
+
+// AdminAddr: unrestricted web API for setting up the demo devices, reachable only from inside
+// the container ("meshdisk api …" via docker compose exec), never published.
+const AdminAddr = "127.0.0.1:22081"
 
 func (s *Server) authorized(r *http.Request) bool {
 	if s.Password == "" {
@@ -84,6 +92,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case !s.Admin && r.Method != http.MethodGet && r.Method != http.MethodHead && p != "/api/invite-code":
+		errJSON(w, 403, "Live demo: only invite codes can be created here")
+	case !s.Admin && p == "/api/secret":
+		errJSON(w, 403, "Live demo: the recovery key is not shown")
 	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		s.get(w, r)
 	case r.Method == http.MethodPost:
@@ -275,7 +287,14 @@ func Serve(a *agent.Agent, port int, password string) (*http.Server, error) {
 		return nil, err
 	}
 	go func() { _ = srv.Serve(ln) }()
-	msg := fmt.Sprintf("Web UI on port %d", port)
+	admin := &http.Server{Addr: AdminAddr, Handler: &Server{A: a, Admin: true},
+		ReadHeaderTimeout: 10 * time.Second}
+	aln, err := net.Listen("tcp", AdminAddr)
+	if err != nil {
+		return nil, err
+	}
+	go func() { _ = admin.Serve(aln) }()
+	msg := fmt.Sprintf("Web UI on port %d (live demo: only invite codes), setup API on %s", port, AdminAddr)
 	if password != "" {
 		msg += " (with password)"
 	}
