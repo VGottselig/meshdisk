@@ -37,7 +37,7 @@ Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Installation
 
-**Windows and Linux desktop:** download the app from the
+**Download for Windows and Linux:** get the app from the
 [latest release](https://github.com/VGottselig/meshdisk/releases/latest), Syncthing is included.
 
 - Windows: [MeshDisk-Setup.exe](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe)
@@ -50,7 +50,7 @@ Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 
 The app sits in the tray and opens the web interface in the browser.
 
-**Docker (NAS, server, Raspberry Pi):** every member runs **one container** on a machine that is on as often as possible (NAS, home
+**Docker install (NAS, server, Raspberry Pi):** every member runs **one container** on a machine that is on as often as possible (NAS, home
 server, Raspberry Pi or your own PC). Requirement: Docker with Compose.
 
 ```bash

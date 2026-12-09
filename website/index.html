@@ -35,7 +35,7 @@
     <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="8" y1="10" x2="56" y2="54"><stop offset="0" stop-color="#26B6DB"/><stop offset="1" stop-color="#0882C8"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><g fill="#000"><circle cx="14" cy="48" r="8"/><circle cx="14" cy="16" r="8"/><circle cx="32" cy="38" r="8"/><circle cx="50" cy="16" r="8"/><circle cx="50" cy="48" r="8"/></g></mask></defs><path d="M14 48 L14 16 L32 38 L50 16 L50 48" fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round" mask="url(#m)"/><g fill="none" stroke="url(#g)" stroke-width="4"><circle cx="14" cy="48" r="6"/><circle cx="14" cy="16" r="6"/><circle cx="32" cy="38" r="6"/><circle cx="50" cy="16" r="6"/><circle cx="50" cy="48" r="6"/></g></svg>MeshDisk</a>
     <nav>
       <a href="#how">How it works</a>
-      <a href="#install">Install</a>
+      <a href="#install">Download</a>
       <a href="#faq">Questions</a>
       <a href="https://livedemo.meshdisk.com/?lang=en">Live demo</a>
       <a href="https://github.com/VGottselig/meshdisk">GitHub</a>
@@ -47,7 +47,7 @@
     <p>MeshDisk runs on a NAS, a Raspberry Pi or a PC in each home. Everyone sets aside some disk space,
       and in return keeps encrypted copies of the others' folders. If your disk dies or your laptop is
       stolen, you get your files back from them. It is free and needs no cloud account.</p>
-    <a class="btn" href="#install">Install MeshDisk</a>
+    <a class="btn" href="#install">Download MeshDisk</a>
     <a class="demo" href="https://livedemo.meshdisk.com/?lang=en">or try the live demo, where you can join a test group</a>
   </div>
 </div>
@@ -113,18 +113,18 @@
 
 <section class="dark" id="install">
   <div class="in">
-    <h2>Install</h2>
-    <h3>Windows</h3>
+    <h2>Download</h2>
+    <h3>Download for Windows</h3>
     <p>Download, install, done: MeshDisk runs in the notification area and opens in your browser. Syncthing is included.</p>
     <p><a class="btn" href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe">Download for Windows</a>
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.msix">MSIX package</a> · <a href="https://github.com/VGottselig/meshdisk/releases/latest">all downloads</a></p>
-    <h3>Linux desktop (Ubuntu, Debian, Raspberry Pi OS)</h3>
+    <h3>Download for Linux (Ubuntu, Debian, Raspberry Pi OS)</h3>
     <p>The same app for Linux as a .deb package, Syncthing included:
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_amd64.deb">meshdisk_amd64.deb</a> (PC) ·
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_arm64.deb">meshdisk_arm64.deb</a> (Raspberry Pi, 64-bit) ·
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_armhf.deb">meshdisk_armhf.deb</a> (Raspberry Pi, 32-bit)</p>
 <pre><code>sudo apt install ./meshdisk_amd64.deb</code></pre>
-    <h3>Docker (NAS, server, Raspberry Pi)</h3>
+    <h3>Docker install (NAS, server, Raspberry Pi)</h3>
     <p>You need Docker with Compose. Make a folder, save this as <code>docker-compose.yml</code>, and change the path
       mounted at <code>/sources</code>, for example to your home folder:</p>
 <pre><code>services:

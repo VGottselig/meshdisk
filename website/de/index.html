@@ -35,7 +35,7 @@
     <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="8" y1="10" x2="56" y2="54"><stop offset="0" stop-color="#26B6DB"/><stop offset="1" stop-color="#0882C8"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><g fill="#000"><circle cx="14" cy="48" r="8"/><circle cx="14" cy="16" r="8"/><circle cx="32" cy="38" r="8"/><circle cx="50" cy="16" r="8"/><circle cx="50" cy="48" r="8"/></g></mask></defs><path d="M14 48 L14 16 L32 38 L50 16 L50 48" fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="round" mask="url(#m)"/><g fill="none" stroke="url(#g)" stroke-width="4"><circle cx="14" cy="48" r="6"/><circle cx="14" cy="16" r="6"/><circle cx="32" cy="38" r="6"/><circle cx="50" cy="16" r="6"/><circle cx="50" cy="48" r="6"/></g></svg>MeshDisk</a>
     <nav>
       <a href="#how">So funktioniert’s</a>
-      <a href="#install">Installation</a>
+      <a href="#install">Download</a>
       <a href="#faq">Fragen</a>
       <a href="https://livedemo.meshdisk.com/?lang=de">Live-Demo</a>
       <a href="https://github.com/VGottselig/meshdisk">GitHub</a>
@@ -48,7 +48,7 @@
       Speicherplatz bereit und bewahrt dafür verschlüsselte Kopien der Ordner der anderen auf. Geht deine
       Festplatte kaputt oder wird dein Laptop gestohlen, holst du deine Dateien von ihnen zurück. Das ist
       kostenlos und braucht kein Cloud-Konto.</p>
-    <a class="btn" href="#install">MeshDisk installieren</a>
+    <a class="btn" href="#install">MeshDisk herunterladen</a>
     <a class="demo" href="https://livedemo.meshdisk.com/?lang=de">oder die Live-Demo ausprobieren und einer Testgruppe beitreten</a>
   </div>
 </div>
@@ -114,18 +114,18 @@
 
 <section class="dark" id="install">
   <div class="in">
-    <h2>Installation</h2>
-    <h3>Windows</h3>
+    <h2>Download</h2>
+    <h3>Download für Windows</h3>
     <p>Herunterladen, installieren, fertig: MeshDisk läuft im Infobereich und öffnet sich im Browser. Syncthing ist dabei.</p>
     <p><a class="btn" href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe">Für Windows herunterladen</a>
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.msix">MSIX-Paket</a> · <a href="https://github.com/VGottselig/meshdisk/releases/latest">alle Downloads</a></p>
-    <h3>Linux-Desktop (Ubuntu, Debian, Raspberry Pi OS)</h3>
+    <h3>Download für Linux (Ubuntu, Debian, Raspberry Pi OS)</h3>
     <p>Dieselbe App für Linux als .deb-Paket, Syncthing ist dabei:
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_amd64.deb">meshdisk_amd64.deb</a> (PC) ·
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_arm64.deb">meshdisk_arm64.deb</a> (Raspberry Pi, 64-Bit) ·
       <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_armhf.deb">meshdisk_armhf.deb</a> (Raspberry Pi, 32-Bit)</p>
 <pre><code>sudo apt install ./meshdisk_amd64.deb</code></pre>
-    <h3>Docker (NAS, Server, Raspberry Pi)</h3>
+    <h3>Docker-Installation (NAS, Server, Raspberry Pi)</h3>
     <p>Du brauchst Docker mit Compose. Lege einen Ordner an, speichere das hier als <code>docker-compose.yml</code> und
       passe den Pfad an, der unter <code>/sources</code> eingebunden wird, z. B. dein Home-Verzeichnis:</p>
 <pre><code>services:
