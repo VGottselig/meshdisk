@@ -3,7 +3,7 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
-## 0.5.2 (noch nicht veröffentlicht)
+## 0.5.2 (2026-12-09)
 
 ### Neu
 - **Portable Version für Windows:** `MeshDisk-portable.zip` – irgendwo entpacken, zum Beispiel

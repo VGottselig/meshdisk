@@ -4,7 +4,7 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
-## 0.5.2 (unreleased)
+## 0.5.2 (2026-12-09)
 
 ### New
 - **Portable version for Windows:** `MeshDisk-portable.zip` – unpack anywhere, for example on a
