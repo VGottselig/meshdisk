@@ -20,7 +20,19 @@ const (
 	autostartLabel = "Start with Windows"
 )
 
-func dataDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "MeshDisk") }
+// dataDir: %LOCALAPPDATA%\MeshDisk – or, for the portable version (portable.txt next to the
+// program), the folder data next to it. MESHDISK_PORTABLE tells the web UI which download
+// fits for an update.
+func dataDir() string {
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		if fi, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil && !fi.IsDir() {
+			_ = os.Setenv("MESHDISK_PORTABLE", "1")
+			return filepath.Join(dir, "data")
+		}
+	}
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), "MeshDisk")
+}
 
 // trayIcons: the Windows notification area takes .ico.
 func trayIcons(ico []byte) map[level][]byte { return stateIcons(ico) }

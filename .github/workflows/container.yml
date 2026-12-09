@@ -231,6 +231,16 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc "/DAppVersion=$env:V" installer\meshdisk.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          # portable.txt next to MeshDisk.exe: the data stays in the folder "data" next to it
+          $p = "dist\portable\MeshDisk"
+          New-Item -ItemType Directory -Force $p | Out-Null
+          Copy-Item dist\app\MeshDisk.exe, dist\app\syncthing.exe, installer\portable.txt, `
+            installer\THIRD_PARTY.txt, third_party\syncthing-LICENSE.txt $p
+          Copy-Item LICENSE "$p\LICENSE.txt"
+          Compress-Archive -Path $p -DestinationPath dist\MeshDisk-portable.zip
       - name: MSIX package
         shell: pwsh
         env:
@@ -251,6 +261,7 @@ jobs:
           name: MeshDisk-Setup
           path: |
             dist/MeshDisk-Setup.exe
+            dist/MeshDisk-portable.zip
             dist/MeshDisk.msix
             dist/MeshDisk.cer
       - name: GitHub release
@@ -260,6 +271,7 @@ jobs:
           body_path: dist/release-notes.md
           files: |
             dist/MeshDisk-Setup.exe
+            dist/MeshDisk-portable.zip
             dist/MeshDisk.msix
             dist/MeshDisk.cer
 

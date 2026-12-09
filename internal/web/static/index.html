@@ -1233,7 +1233,7 @@ function md(text) {
 }
 function updDownload(s) {
   const p = s.platform || {};
-  if (p.os === "windows") return "MeshDisk-Setup.exe";
+  if (p.os === "windows") return p.portable ? "MeshDisk-portable.zip" : "MeshDisk-Setup.exe";
   const deb = { amd64: "amd64", arm64: "arm64", arm: "armhf" }[p.arch];
   if (p.os === "linux" && s.desktop && deb) return `meshdisk_${deb}.deb`;
   return "";

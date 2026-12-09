@@ -3,6 +3,18 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.5.2 (noch nicht veröffentlicht)
+
+### Neu
+- **Portable Version für Windows:** `MeshDisk-portable.zip` – irgendwo entpacken, zum Beispiel
+  auf einen USB-Stick, und `MeshDisk.exe` starten. Die Daten bleiben im Ordner `data` daneben,
+  nichts wird installiert. Ein verfügbares Update verweist wieder auf die Zip.
+
+### Geändert
+- **Downloads:** Website und README erklären, wofür `MeshDisk.cer` da ist – Windows installiert
+  das MSIX-Paket erst, wenn diesem Zertifikat vertraut wird.
+- **Pipeline:** Alle GitHub Actions laufen auf Node 24.
+
 ## 0.5.1 (2026-12-09)
 
 ### Behoben

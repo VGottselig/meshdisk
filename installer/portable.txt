@@ -1,0 +1,21 @@
+MeshDisk – portable version
+
+This file makes MeshDisk portable: as long as portable.txt is next to MeshDisk.exe, MeshDisk
+keeps its configuration, its log and what it holds for others in the folder "data" next to
+the program, not in %LOCALAPPDATA%\MeshDisk. Copy or move the whole folder, never only the
+program. Start MeshDisk.exe; the icon appears in the notification area.
+
+For an update, download MeshDisk-portable.zip again and replace MeshDisk.exe and
+syncthing.exe – keep the folder "data".
+
+---
+
+MeshDisk – portable Version
+
+Diese Datei macht MeshDisk portabel: Solange portable.txt neben MeshDisk.exe liegt, speichert
+MeshDisk Einstellungen, Protokoll und das, was es für andere aufbewahrt, im Ordner "data"
+neben dem Programm, nicht in %LOCALAPPDATA%\MeshDisk. Kopiere oder verschiebe immer den ganzen
+Ordner, nie nur das Programm. Starte MeshDisk.exe; das Symbol erscheint im Infobereich.
+
+Für ein Update MeshDisk-portable.zip neu herunterladen und MeshDisk.exe und syncthing.exe
+ersetzen – den Ordner "data" behalten.

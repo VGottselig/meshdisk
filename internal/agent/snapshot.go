@@ -3,6 +3,7 @@ package agent
 // Status for the web UI.
 
 import (
+	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -257,7 +258,8 @@ func (a *Agent) Snapshot() jsonx.Map {
 	if a.Updates != nil {
 		snap["update"] = a.Updates.Info()
 	}
-	snap["platform"] = jsonx.Map{"os": runtime.GOOS, "arch": runtime.GOARCH}
+	snap["platform"] = jsonx.Map{"os": runtime.GOOS, "arch": runtime.GOARCH,
+		"portable": os.Getenv("MESHDISK_PORTABLE") == "1"}
 	if _, ok := snap["prefs"]; !ok {
 		return snap
 	}

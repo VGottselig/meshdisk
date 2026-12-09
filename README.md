@@ -41,7 +41,11 @@ Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 [latest release](https://github.com/VGottselig/meshdisk/releases/latest), Syncthing is included.
 
 - Windows: [MeshDisk-Setup.exe](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe)
+  (installer), [MeshDisk-portable.zip](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-portable.zip)
+  (portable: unpack anywhere, the data stays in the folder `data` next to `MeshDisk.exe`)
   or the [MSIX package](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.msix)
+  (Windows installs it only once [MeshDisk.cer](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.cer)
+  is trusted: open it, "Install Certificate", Local Machine, store "Trusted People")
 - Linux (Ubuntu, Debian, Raspberry Pi OS):
   [meshdisk_amd64.deb](https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_amd64.deb) ·
   [meshdisk_arm64.deb](https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_arm64.deb) ·
