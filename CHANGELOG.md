@@ -4,6 +4,13 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
+## 0.5.1 (2026-12-09)
+
+### Fixed
+- **Windows download:** `MeshDisk-Setup.exe` and the MSIX package are part of the release
+  again – in 0.5.0 they were missing because the Windows build failed.
+- **Release notes:** every release shows its changelog entry, even if one of the builds fails.
+
 ## 0.5.0 (2026-12-09)
 
 ### New

@@ -3,6 +3,14 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.5.1 (2026-12-09)
+
+### Behoben
+- **Windows-Download:** `MeshDisk-Setup.exe` und das MSIX-Paket gehören wieder zum Release –
+  in 0.5.0 fehlten sie, weil der Windows-Build fehlgeschlagen war.
+- **Release-Notizen:** Jedes Release zeigt seinen Changelog-Eintrag, auch wenn einer der
+  Builds scheitert.
+
 ## 0.5.0 (2026-12-09)
 
 ### Neu
