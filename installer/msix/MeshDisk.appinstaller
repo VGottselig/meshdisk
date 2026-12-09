@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Installs MeshDisk.msix and keeps it up to date: Windows checks this file (Uri) at every start
+     and in the background, and installs a newer version without asking. Filled in by the
+     website job for the latest release and served as https://meshdisk.com/MeshDisk.appinstaller.
+     __VERSION__: four numbers as in the package (0.5.2 -> 0.5.2.0), __TAG__: v0.5.2.
+     Publisher: the subject of the signing certificate – must match the package exactly. -->
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"
+  Uri="https://meshdisk.com/MeshDisk.appinstaller" Version="__VERSION__">
+  <MainPackage Name="MeshDisk" Publisher="CN=MeshDisk" Version="__VERSION__"
+    ProcessorArchitecture="x64"
+    Uri="https://github.com/VGottselig/meshdisk/releases/download/__TAG__/MeshDisk.msix" />
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="12" ShowPrompt="false" UpdateBlocksActivation="false" />
+    <AutomaticBackgroundTask />
+  </UpdateSettings>
+</AppInstaller>

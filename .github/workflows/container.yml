@@ -148,6 +148,14 @@ jobs:
           find _site \( -name '*.html' -o -name '*.xml' \) -exec sed -i \
             "s|{{VERSION}}|${v:-dev}|g; s|{{DOCKER_IMAGE}}|${img}|g; s|{{DATE}}|$(date -u +%F)|g" {} +
           echo "version ${v:-dev}"
+          # MSIX with automatic updates: the .appinstaller always points to the latest release
+          # (by hand: the last tag); Windows installs it as soon as the release has its MSIX
+          if [ -n "$v" ]; then
+            mv="$(echo "$v" | sed 's/[^0-9.].*$//').0.0.0"; mv=$(echo "$mv" | cut -d. -f1-4)
+            sed "s|__VERSION__|$mv|g; s|__TAG__|v$v|g" installer/msix/MeshDisk.appinstaller \
+              > _site/MeshDisk.appinstaller
+            grep -E 'Version=|Uri=' _site/MeshDisk.appinstaller
+          fi
       - name: Cloudflare account
         run: |
           api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$@"; }

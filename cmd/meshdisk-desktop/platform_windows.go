@@ -38,7 +38,12 @@ func dataDir() string {
 func trayIcons(ico []byte) map[level][]byte { return stateIcons(ico) }
 
 // firstRun: the installer sets the autostart (or the MSIX package's startup task does).
-func firstRun() {}
+// MESHDISK_MSIX tells the web UI that an update comes as MeshDisk.msix, not as the installer.
+func firstRun() {
+	if packaged() {
+		_ = os.Setenv("MESHDISK_MSIX", "1")
+	}
+}
 
 // autostartSettings: MSIX package – the registry value has no effect there; the package's
 // startup task does it, switched in the Windows settings (Apps → Startup).

@@ -3,6 +3,17 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.5.3 (noch nicht veröffentlicht)
+
+### Neu
+- **MSIX aktualisiert sich selbst:** Von `https://meshdisk.com/MeshDisk.appinstaller` aus
+  installiert, sucht Windows bei jedem Start und im Hintergrund nach einem neuen MeshDisk und
+  installiert es selbst.
+
+### Behoben
+- **Update-Hinweis:** Beim MSIX-Paket bietet der Download-Button `MeshDisk.msix` an statt des
+  Installers, der MeshDisk ein zweites Mal installiert hätte.
+
 ## 0.5.2 (2026-12-09)
 
 ### Neu

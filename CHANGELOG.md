@@ -4,6 +4,16 @@ What changed in each MeshDisk version. The app shows this list under Settings â†
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here â€“ the pipeline
 takes it as the release notes on GitHub.
 
+## 0.5.3 (unreleased)
+
+### New
+- **MSIX updates itself:** installed from `https://meshdisk.com/MeshDisk.appinstaller`, Windows
+  checks for a new MeshDisk at every start and in the background and installs it on its own.
+
+### Fixed
+- **Update notice:** with the MSIX package the download button offers `MeshDisk.msix` instead of
+  the installer, which would have installed MeshDisk a second time.
+
 ## 0.5.2 (2026-12-09)
 
 ### New
