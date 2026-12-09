@@ -219,7 +219,8 @@ jobs:
             jq -r '.assets[] | select(.name | test("^syncthing-windows-amd64-v[0-9.]+\\.zip$")) | .browser_download_url')
           echo "Syncthing: $url"
           curl -fsSL -o st.zip "$url"
-          unzip -q st.zip -d st
+          # the Windows runner no longer ships unzip
+          pwsh -NoProfile -Command 'Expand-Archive st.zip -DestinationPath st'
           cp st/*/syncthing.exe dist/app/
       # Code signing goes here once a certificate is available (e.g. SignPath Foundation):
       # sign dist/app/MeshDisk.exe before and dist/MeshDisk-Setup.exe after the installer.
