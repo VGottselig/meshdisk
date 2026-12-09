@@ -313,8 +313,13 @@ jobs:
         with:
           name: meshdisk-${{ matrix.arch }}-deb
           path: dist/meshdisk_${{ matrix.arch }}.deb
+      # every release job sets the notes, so the changelog is there even if another job fails
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: sh installer/release-notes.sh "$V" > dist/release-notes.md
       - name: GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: dist/release-notes.md
           files: dist/meshdisk_${{ matrix.arch }}.deb
