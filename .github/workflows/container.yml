@@ -184,6 +184,8 @@ jobs:
           not_found_handling = "404-page"
           run_worker_first = true
           TOML
+          # Last-Modified of MeshDisk.appinstaller (see website-worker/worker.js)
+          printf '[vars]\nDEPLOYED = "%s"\n' "$(date -u '+%a, %d %b %Y %H:%M:%S GMT')" >> wrangler.toml
           npx --yes wrangler@4 deploy
 
   # Windows app: MeshDisk.exe (notification area, web UI in the browser) + Syncthing, packed into
