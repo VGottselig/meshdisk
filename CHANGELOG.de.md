@@ -15,6 +15,15 @@ Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
   das MSIX-Paket erst, wenn diesem Zertifikat vertraut wird.
 - **Pipeline:** Alle GitHub Actions laufen auf Node 24.
 
+### Behoben
+- **Einrichtung:** Wer den Schritt Notfall-Schlüssel überspringt, kann die Einrichtung trotzdem
+  abschließen („Bitte zuerst bestätigen, dass der Notfall-Schlüssel gesichert ist“ kommt nicht
+  mehr). Das Banner erinnert weiter daran, bis er gesichert ist.
+- **MSIX-Paket:** nutzt denselben Datenordner `%LOCALAPPDATA%\MeshDisk` wie `MeshDisk-Setup.exe`
+  statt eines eigenen Paketordners – es startet nicht mehr als neues Gerät, und beim
+  Deinstallieren bleibt erhalten, was MeshDisk für andere aufbewahrt. Braucht Windows 10 1903
+  oder neuer.
+
 ## 0.5.1 (2026-12-09)
 
 ### Behoben

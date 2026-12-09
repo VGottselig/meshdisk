@@ -7,8 +7,9 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap desktop desktop2 rescap">
+  IgnorableNamespaces="uap desktop desktop2 desktop6 rescap">
 
   <Identity Name="MeshDisk" Publisher="__PUBLISHER__" Version="__VERSION__" ProcessorArchitecture="x64" />
 
@@ -17,10 +18,13 @@
     <PublisherDisplayName>MeshDisk</PublisherDisplayName>
     <Logo>assets\StoreLogo.png</Logo>
     <Description>Encrypted backup and sync among family and friends – no cloud, no central server.</Description>
+    <!-- no redirection of %LOCALAPPDATA%\MeshDisk into the package: the same data as with
+         MeshDisk-Setup.exe, and uninstalling the package keeps what it holds for others -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>
@@ -63,5 +67,6 @@
     <Capability Name="internetClientServer" />
     <Capability Name="privateNetworkClientServer" />
     <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>

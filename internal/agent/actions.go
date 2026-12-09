@@ -746,10 +746,11 @@ func (a *Agent) SetRecoveryKey(key string) error {
 	return nil
 }
 
-// FinishSetup: finish the setup.
+// FinishSetup: finish the setup. Every step can be skipped – also confirming the recovery key;
+// the banner in the web UI keeps asking for it until it is confirmed.
 func (a *Agent) FinishSetup() error {
 	if !a.S.ReadSecrets().Confirmed() {
-		return uerr("Please confirm first that the recovery key is saved")
+		a.Log("Recovery key not confirmed as saved yet")
 	}
 	state := LoadState(a.S)
 	state.SetupDone = boolp(true)

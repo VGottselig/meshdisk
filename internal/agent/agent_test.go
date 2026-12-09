@@ -1053,3 +1053,21 @@ func TestJoinProgressAndCancel(t *testing.T) {
 		t.Fatal("progress after cancelling")
 	}
 }
+
+// Every step can be skipped: setup finishes without confirming the recovery key, which then
+// stays unconfirmed (the web UI keeps reminding).
+func TestFinishSetupWithoutRecoveryConfirmation(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "A", "AAA")
+	if a.S.ReadSecrets().Confirmed() {
+		t.Fatal("a new device starts with an unconfirmed recovery key")
+	}
+	if err := a.FinishSetup(); err != nil {
+		t.Fatalf("FinishSetup without confirmation: %v", err)
+	}
+	if !LoadState(a.S).Setup() {
+		t.Fatal("setup not marked as done")
+	}
+	if a.S.ReadSecrets().Confirmed() {
+		t.Fatal("finishing the setup must not confirm the recovery key")
+	}
+}

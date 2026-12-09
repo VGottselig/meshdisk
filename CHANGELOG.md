@@ -16,6 +16,13 @@ takes it as the release notes on GitHub.
   MSIX package only once this certificate is trusted.
 - **Pipeline:** all GitHub Actions run on Node 24.
 
+### Fixed
+- **Setup:** skipping the recovery key step no longer blocks finishing the setup ("Please
+  confirm first that the recovery key is saved"). The banner keeps reminding until it is saved.
+- **MSIX package:** uses the same data folder `%LOCALAPPDATA%\MeshDisk` as `MeshDisk-Setup.exe`
+  instead of a separate package folder – it no longer starts as a new device, and uninstalling
+  it keeps what MeshDisk holds for others. Needs Windows 10 1903 or later.
+
 ## 0.5.1 (2026-12-09)
 
 ### Fixed
