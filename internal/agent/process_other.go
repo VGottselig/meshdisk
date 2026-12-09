@@ -5,6 +5,7 @@ package agent
 import (
 	"os"
 	"os/exec"
+	"strconv"
 )
 
 // terminate: end Syncthing with its child processes (Windows: the monitor process starts the
@@ -22,6 +23,8 @@ func RestartSelf() error {
 	}
 	cmd := exec.Command(exe, os.Args[1:]...)
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = os.Stdout, os.Stderr, os.Stdin
+	// the new process waits until this one has ended – otherwise it finds it still running
+	cmd.Env = append(os.Environ(), WaitPIDEnv+"="+strconv.Itoa(os.Getpid()))
 	if err := cmd.Start(); err != nil {
 		return err
 	}

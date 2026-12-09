@@ -59,7 +59,7 @@ All options are explained in the commented
 - `latest` – the latest release
 - `X.Y.Z` – a fixed version
 
-Platforms: `linux/amd64`, `linux/arm64`.
+Platforms: `linux/amd64`, `linux/arm64`, `linux/arm/v7`.
 
 ## Ports and volumes
 

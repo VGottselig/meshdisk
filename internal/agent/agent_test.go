@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1004,5 +1005,40 @@ func TestUsedCodeIsReportedAndRejoinDoesNotLeave(t *testing.T) {
 	}
 	if a.JoinRejectedWarning() != "" { // rejections of the old code do not count for the new one
 		t.Fatal("old rejections still reported")
+	}
+}
+
+func TestJoinProgressAndCancel(t *testing.T) {
+	a, f := cloneAgent(t, t.TempDir())
+	if a.joinStatus(a.ReadNodes(), LoadState(a.S), nil) != nil {
+		t.Fatal("progress without a join")
+	}
+	if err := a.CancelJoin(); err == nil {
+		t.Fatal("cancelled a join that does not exist")
+	}
+	inviter := strings.Repeat("B", 56)
+	if err := a.Join(inviter, ""); err != nil {
+		t.Fatal(err)
+	}
+	j := a.joinStatus(a.ReadNodes(), LoadState(a.S), map[string]bool{})
+	if j == nil || j["phase"] != "connecting" || j["since"] == "" {
+		t.Fatal(j)
+	}
+	j = a.joinStatus(a.ReadNodes(), LoadState(a.S), map[string]bool{inviter: true})
+	if j == nil || j["phase"] != "admitting" {
+		t.Fatal(j)
+	}
+	if err := a.CancelJoin(); err != nil {
+		t.Fatal(err)
+	}
+	st := LoadState(a.S)
+	if len(st.Bootstrap) != 0 || st.JoinCode != "" || st.JoinRequested != "" || st.Switching != nil {
+		t.Fatal(st)
+	}
+	if !slices.Contains(f.deletedDevices, inviter) {
+		t.Fatal("inviter still configured in Syncthing")
+	}
+	if a.joinStatus(a.ReadNodes(), st, nil) != nil {
+		t.Fatal("progress after cancelling")
 	}
 }

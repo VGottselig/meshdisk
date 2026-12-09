@@ -4,6 +4,7 @@ package agent
 
 import (
 	"path/filepath"
+	"runtime"
 	"sort"
 
 	"github.com/vgottselig/meshdisk/internal/config"
@@ -230,6 +231,7 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		"desktop":           a.S.Desktop,
 		"has_group":         a.Mesh.HasGroup() || len(state.Bootstrap) > 0,
 		"switching":         state.Switching,
+		"join":              a.joinStatus(nodes, state, connected),
 		"events":            events,
 		"recovery":          recovery,
 		"shares":            shares,
@@ -253,6 +255,10 @@ func (a *Agent) Snapshot() jsonx.Map {
 	a.mu.Lock()
 	snap := jsonx.Clone(a.snapshot)
 	a.mu.Unlock()
+	if a.Updates != nil {
+		snap["update"] = a.Updates.Info()
+	}
+	snap["platform"] = jsonx.Map{"os": runtime.GOOS, "arch": runtime.GOARCH}
 	if _, ok := snap["prefs"]; !ok {
 		return snap
 	}

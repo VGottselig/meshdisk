@@ -3,11 +3,17 @@
 #   push to main         -> tests + trial builds for Windows/macOS, nothing is published;
 #                           then the branch livedemo is rebased onto main (the live demo
 #                           itself is only updated on request, see livedemo/README.md there)
-#   tag vX.Y.Z           -> tests, then the Docker image (amd64 + arm64) is pushed as
+#   tag vX.Y.Z           -> tests, then the Docker image (amd64, arm64, arm/v7) is pushed as
 #                           docker.io/<DOCKER_USER>/meshdisk:X.Y.Z and :latest,
 #                           the Docker Hub description comes from docs/DOCKERHUB.md,
-#                           and the Windows installer MeshDisk-Setup.exe is attached to a
-#                           GitHub release
+#                           and the Windows installer MeshDisk-Setup.exe plus the MSIX package
+#                           MeshDisk.msix (with its certificate MeshDisk.cer) and the Linux packages
+#                           meshdisk_amd64.deb / _arm64.deb / _armhf.deb are attached to a
+#                           GitHub release – the website links to them via
+#                           releases/latest/download/<file>
+#
+# MSIX signing: repository secrets MSIX_PFX_BASE64 (PFX, base64) and MSIX_PFX_PASSWORD; the
+# certificate's subject is the package publisher and must stay the same so updates install.
 #
 # Docker Hub credentials: repository secrets DOCKER_USER and DOCKER_PAT (access token; updating
 # the description needs the permission "Read, Write, Delete").
@@ -42,6 +48,12 @@ jobs:
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk
       - run: GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/meshdisk-desktop
       - run: GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/meshdisk
+      - run: GOOS=linux GOARCH=arm GOARM=6 go build -o /dev/null ./cmd/meshdisk
+      - run: GOOS=linux GOARCH=arm GOARM=6 go build -o /dev/null ./cmd/meshdisk-desktop
+      # a release needs its section in CHANGELOG.md (it becomes the release notes)
+      - name: Changelog entry
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: sh installer/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
 
   # livedemo = main + the live demo setup (livedemo/) and the live demo protection in the code
   # (fixed, with its tests). Kept on top of main automatically:
@@ -100,7 +112,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
           pull: true
           push: true
           build-args: MESHDISK_VERSION=${{ steps.v.outputs.version }}
@@ -167,7 +179,8 @@ jobs:
           npx --yes wrangler@4 deploy
 
   # Windows app: MeshDisk.exe (notification area, web UI in the browser) + Syncthing, packed into
-  # MeshDisk-Setup.exe. On tags attached to the GitHub release, by hand as a workflow artifact.
+  # MeshDisk-Setup.exe and MeshDisk.msix. On tags attached to the GitHub release, by hand as
+  # workflow artifacts.
   windows:
     needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -217,12 +230,90 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc "/DAppVersion=$env:V" installer\meshdisk.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: MSIX package
+        shell: pwsh
+        env:
+          MSIX_PFX_BASE64: ${{ secrets.MSIX_PFX_BASE64 }}
+          MSIX_PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
+        run: |
+          # a release is signed with the fixed certificate – a temporary one would break updates
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and -not $env:MSIX_PFX_BASE64) {
+            Write-Error "secret MSIX_PFX_BASE64 is missing"; exit 1
+          }
+          installer\msix\build.ps1 -Version $env:V
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: sh installer/release-notes.sh "$V" > dist/release-notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: MeshDisk-Setup
-          path: dist/MeshDisk-Setup.exe
+          path: |
+            dist/MeshDisk-Setup.exe
+            dist/MeshDisk.msix
+            dist/MeshDisk.cer
       - name: GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MeshDisk-Setup.exe
+          body_path: dist/release-notes.md
+          files: |
+            dist/MeshDisk-Setup.exe
+            dist/MeshDisk.msix
+            dist/MeshDisk.cer
+
+  # Linux desktop app: meshdisk-desktop (notification area, web UI in the browser) + Syncthing as
+  # a .deb for amd64, arm64 and armhf. On tags attached to the GitHub release, by hand as artifacts.
+  linux:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        # arch = Debian architecture, go = GOARCH, st = Syncthing's name for it.
+        # armhf: 32-bit Raspberry Pi OS; GOARM=6 also runs on Pi 1 and Zero.
+        include:
+          - { arch: amd64, go: amd64, st: amd64 }
+          - { arch: arm64, go: arm64, st: arm64 }
+          - { arch: armhf, go: arm, st: arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"
+          else v="$(git describe --tags --abbrev=0 | sed 's/^v//')-dev"; fi
+          echo "V=$v" >> "$GITHUB_ENV"
+      - name: meshdisk-desktop
+        run: |
+          mkdir -p dist/linux-${{ matrix.arch }}
+          CGO_ENABLED=0 GOOS=linux GOARCH=${{ matrix.go }} GOARM=6 go build -trimpath \
+            -ldflags "-s -w -X github.com/vgottselig/meshdisk/internal/version.Version=$V" \
+            -o dist/linux-${{ matrix.arch }}/meshdisk-desktop ./cmd/meshdisk-desktop
+      - name: Syncthing for Linux (latest release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/syncthing/syncthing/releases/latest |
+            jq -r '.assets[] | select(.name | test("^syncthing-linux-${{ matrix.st }}-v[0-9.]+\\.tar\\.gz$")) | .browser_download_url')
+          echo "Syncthing: $url"
+          curl -fsSL "$url" | tar xz
+          cp syncthing-linux-*/syncthing dist/linux-${{ matrix.arch }}/
+      - name: .deb
+        run: installer/linux/build-deb.sh "$V" ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meshdisk-${{ matrix.arch }}-deb
+          path: dist/meshdisk_${{ matrix.arch }}.deb
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/meshdisk_${{ matrix.arch }}.deb

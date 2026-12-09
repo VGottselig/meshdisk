@@ -96,6 +96,21 @@
   .bar { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; }
   .bar > i, .bar > div { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
   .bar.ok > i, .bar.ok > div { background: var(--ok); }
+  .jprog { margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: var(--accbg); }
+  .jprog .head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .jprog .bar { height: 10px; margin: 12px 0 10px; background: var(--card); }
+  .jprog .bar > div { transition: width .6s ease; background-color: var(--accent); background-size: 22px 22px;
+    background-image: linear-gradient(45deg, rgba(255,255,255,.3) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.3) 50%, rgba(255,255,255,.3) 75%, transparent 75%);
+    animation: jpmove .9s linear infinite; }
+  .jprog.err { background: var(--warnbg); }
+  .jprog.err .bar > div { background-color: var(--warn); animation: none; }
+  @keyframes jpmove { to { background-position: 22px 0; } }
+  @media (prefers-reduced-motion: reduce) { .jprog .bar > div { animation: none; } }
+  .jprog ol { margin: 0 0 12px; padding-left: 0; list-style: none; font-size: 13px; }
+  .jprog li { padding: 2px 0; color: var(--muted); }
+  .jprog li.done { color: var(--ok); }
+  .jprog li.cur { color: var(--text); font-weight: 600; }
+  .jprog .errtxt { color: var(--warn); font-size: 13px; margin-bottom: 10px; }
   .row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
   .member { display: flex; flex-direction: column; gap: 12px; position: relative; }
@@ -116,9 +131,10 @@
   .sbar .lbl { font-size: 12.5px; white-space: nowrap; }
 
   /* ---- controls ---- */
-  button { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+  button, a.btn { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
            padding: 0 16px; border-radius: 9px; border: 1px solid var(--accfill); background: var(--accfill); color: #fff;
            font-weight: 600; cursor: pointer; white-space: nowrap; }
+  a.btn { text-decoration: none; }
   button:disabled { opacity: .5; cursor: default; }
   button.ghost { background: var(--card); border-color: var(--line); color: var(--text); }
   button.small { min-height: 32px; padding: 0 11px; font-size: 13.5px; }
@@ -160,6 +176,14 @@
   #settingsBar { position: sticky; bottom: 12px; z-index: 5; background: var(--card); border: 1px solid var(--line);
                  border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.10); }
   #settingsBar.dirty { border-color: var(--warn); }
+  .wide-dlg { width: 640px; }
+  .md { max-height: 60vh; overflow: auto; margin-top: 8px; font-size: 14px; }
+  .md h3 { font-size: 16px; margin: 18px 0 4px; }
+  .md h3:first-child { margin-top: 4px; }
+  .md h4 { font-size: 13px; margin: 10px 0 2px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .md ul { margin: 2px 0 6px; padding-left: 20px; }
+  .md li { margin: 3px 0; }
+  details .md { max-height: 40vh; }
   dialog { border: 0; border-radius: 16px; padding: 24px; background: var(--card); color: var(--text); max-width: 92vw; }
   dialog::backdrop { background: rgba(10,12,16,.5); }
   dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
@@ -206,6 +230,7 @@
     <div><span class="dot" id="dot"></span><b id="sideName">MeshDisk</b></div>
     <div id="sub">connecting …</div>
     <div class="small" id="sideVersion"></div>
+    <a class="chip warn hidden" id="sideUpd" href="#settings" data-view="settings" data-anchor="updCard" style="margin-top:4px">Update available</a>
     <div class="lang" title="Language / Sprache">
       <button data-lang="en">EN</button><button data-lang="de">DE</button>
     </div>
@@ -342,15 +367,6 @@
           <button class="ghost small" id="codeCopy">Copy</button>
         </div>
       </div>
-      <details style="margin-top:14px">
-        <summary class="small">Or invite with the new member's device ID</summary>
-        <div style="margin-top:8px">
-          <input class="full" id="invId" placeholder="Device ID (XXXXXXX-XXXXXXX-…)">
-          <input class="full" id="invName" placeholder="Name, e.g. bernd">
-          <input class="full" id="invAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
-          <button id="invBtn">Invite</button> <span class="msg" id="invMsg"></span>
-        </div>
-      </details>
     </div>
     <div id="tab-leave" class="hidden">
       <div class="banner warn">
@@ -359,6 +375,7 @@
           <li>Your backups at the others are deleted right away – your folders are not backed up until you join another group.</li>
           <li>The copies you hold for the others are moved to other members first; that can take a while.</li>
           <li>Then you remove this device for good, and you can join another group here.</li>
+          <li>This device then gets a new device ID. With it, anyone can invite it again – into this group as well.</li>
         </ul>
       </div>
       <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap"><button class="danger" id="leaveBtn">Leave group</button>
@@ -366,10 +383,14 @@
       <div class="small muted" id="leaveInfo" style="margin-top:8px"></div>
     </div>
     <div id="tab-join" class="hidden">
-      <div class="small muted">Paste a member's invite code – you will be admitted automatically. Without a code, the member's device ID also works; then the member must also invite you with your device ID.</div>
-      <input class="full" id="joinId" placeholder="Invite code (meshdisk:…) or a member's device ID" style="margin-top:10px">
-      <input class="full" id="joinAddr" placeholder="Address (optional)">
-      <button id="joinBtn">Join</button> <span class="msg" id="joinMsg"></span>
+      <div class="small muted">Paste a member's invite code – you will be admitted automatically.</div>
+      <div id="joinForm">
+        <input class="full" id="joinId" placeholder="Invite code (meshdisk:…)" style="margin-top:10px">
+        <input class="full" id="joinAddr" placeholder="Address (optional)">
+        <button id="joinBtn">Join</button>
+      </div>
+      <div id="joinProg" class="jprog hidden"></div>
+      <span class="msg" id="joinMsg"></span>
     </div>
   </section>
 </div>
@@ -406,7 +427,7 @@
     <div class="small muted">Name</div><div id="myName">–</div>
     <div class="small muted" id="myVersion" style="margin-top:2px"></div>
     <div id="myAcctBox" class="hidden"><div class="small muted" style="margin-top:10px">Other devices of your account</div><div id="myAcct"></div></div>
-    <div class="small muted" style="margin-top:10px">Device ID (pass on to get invited)</div>
+    <div class="small muted" style="margin-top:10px">Device ID</div>
     <div style="display:flex; gap:8px; align-items:center">
       <code id="myId" class="grow">–</code>
       <button class="ghost small" id="copyId">Copy</button>
@@ -417,6 +438,27 @@
       <div class="small" style="margin-top:8px" id="stLink"></div>
       <div class="events" style="margin-top:12px" id="events"></div>
     </details>
+  </section>
+
+  <section class="card" id="updCard">
+    <h2>Updates</h2>
+    <div id="updState" class="small">–</div>
+    <div id="updNew" class="hidden" style="margin-top:10px">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+        <a class="btn" id="updDl" target="_blank" rel="noopener"></a>
+        <a class="small" id="updAll" target="_blank" rel="noopener">All downloads</a>
+      </div>
+      <div class="small muted" id="updDocker" style="margin-top:8px">Update the container: <code>docker compose pull &amp;&amp; docker compose up -d</code></div>
+      <details style="margin-top:10px"><summary id="updNotesSum">What's new</summary><div class="md" id="updNotes"></div></details>
+    </div>
+    <label class="small" style="display:flex; gap:8px; align-items:flex-start; margin-top:12px">
+      <input type="checkbox" id="updAuto" style="margin-top:3px">
+      <span>Check for new versions automatically<br><span class="muted">Twice a day MeshDisk asks GitHub for the latest release – nothing about you or your group is sent.</span></span>
+    </label>
+    <div style="display:flex; gap:8px; margin-top:12px">
+      <button class="ghost small" id="updCheck">Check now</button>
+      <button class="ghost small" id="clShow">Changelog</button>
+    </div>
   </section>
 
   <section class="card">
@@ -507,19 +549,14 @@
       <p class="small">You invite new members later in the overview under “Members → Invite someone” with an invite code.<span id="wzAlone"> As long as you are alone, nothing is backed up at others yet.</span></p>
     </div>
     <div id="wzJoin" class="hidden">
+      <div id="wzJoinProg" class="jprog hidden"></div>
+      <div id="wzJoinForm">
       <p>Ask a member for an <strong>invite code</strong> (there under
       <em>Overview → Members → Invite someone</em>) and paste it here:</p>
       <input class="full" id="wzJoinId" placeholder="Invite code (meshdisk:…)" style="margin-top:4px">
       <input class="full" id="wzJoinAddr" placeholder="Address (optional, e.g. tcp://host:22000)">
       <button id="wzJoinBtn">Connect</button>
-      <details style="margin-top:12px">
-        <summary class="small">Without a code: join with device IDs</summary>
-        <div class="small" style="margin-top:6px"><strong>1.</strong> Give a member your device ID so they can invite you:</div>
-        <div style="display:flex; gap:8px; align-items:center; margin:4px 0 8px">
-          <code class="grow" id="wzMyId"></code><button class="ghost small" id="wzCopyId">Copy</button>
-        </div>
-        <div class="small"><strong>2.</strong> Enter this member's device ID above instead of a code.</div>
-      </details>
+      </div>
     </div>
     <div class="small hidden" id="wzAddHint" style="margin-top:8px">The easiest way: create an invite code on your other device (<em>Overview → Members → Invite someone</em>) and paste it above.<span id="wzLostHint"></span></div>
     <div class="note" id="wzGroupState"></div>
@@ -631,6 +668,12 @@
     <button class="ghost" id="askNo">No</button>
     <button id="askYes">Yes</button>
   </div>
+</dialog>
+
+<dialog id="clDlg" class="wide-dlg">
+  <div style="display:flex; align-items:baseline; gap:10px"><strong class="grow">Changelog</strong><span class="small muted" id="clVer"></span></div>
+  <div class="md" id="clText">loading …</div>
+  <div class="btns"><button id="clClose">Close</button></div>
 </dialog>
 
 <dialog id="pickDlg">
@@ -978,12 +1021,14 @@ function render(s) {
   $("sideName").textContent = me.name;
   $("sub").textContent = `group “${s.group.name}” · ${s.nodes.length} member(s)`;
   $("sideVersion").textContent = `MeshDisk ${s.version}` + (s.syncthing_version ? ` · Syncthing ${s.syncthing_version}` : "");
+  renderUpdate(s);
 
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
   document.querySelectorAll(".desktop-only").forEach(e => e.classList.toggle("hidden", !s.desktop));
   document.querySelectorAll(".docker-only").forEach(e => e.classList.toggle("hidden", !!s.desktop));
   if (s.needs_setup && !wz.active && !wz.finished) startWizard();
   if (wz.active) renderWizardLive();
+  renderJoin();
   $("cloneBanner").classList.toggle("hidden", !s.clone);
   const warns = s.warnings.filter(w => !(s.clone && w.startsWith("This device is running twice")));
   $("warnBadge").textContent = warns.length;
@@ -1090,6 +1135,7 @@ function render(s) {
   const tabNow = document.querySelector("[data-tab].active")?.dataset.tab;
   if (s.removed_self && tabNow !== "join") selectTab("join");
   else if ((tabNow === "leave" && !inGroup) || (tabNow === "join" && inGroup)) selectTab("invite");
+  else if (s.join && !inGroup && tabNow !== "join") selectTab("join");   // a running join shows its progress
   $("leaveBtn").textContent = me.leaving ? "Cancel leaving" : "Leave group";
   $("leaveBtn").dataset.leaving = me.leaving ? "1" : "";
   $("leaveBtn").classList.toggle("hidden", me.can_remove_self);
@@ -1156,6 +1202,87 @@ function renderRecovery(rows) {
   });
 }
 
+// ------------------------------------------------------------------ Updates and changelog
+const REL = "https://github.com/VGottselig/meshdisk/releases/latest/download/";
+// Markdown of the changelog / release notes: headings, lists, **bold**, `code`, links
+function md(text) {
+  const inline = (x) => esc(x)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const out = [];
+  let list = null, para = null;
+  const flush = () => {
+    if (list) { out.push(`<ul>${list.map(li => `<li>${inline(li)}</li>`).join("")}</ul>`); list = null; }
+    if (para) { out.push(`<p>${inline(para)}</p>`); para = null; }
+  };
+  // only the versions: the title and the introduction above the first "## " are left out
+  const lines = String(text || "").replace(/\r/g, "").split("\n");
+  const first = lines.findIndex(l => l.startsWith("## "));
+  for (const l of first > 0 ? lines.slice(first) : lines) {
+    if (/^#{2,3} /.test(l)) { flush(); out.push(l.startsWith("### ") ? `<h4>${inline(l.slice(4))}</h4>` : `<h3>${inline(l.slice(3))}</h3>`); }
+    else if (/^[-*] /.test(l)) { if (para) flush(); (list ||= []).push(l.slice(2)); }
+    else if (/^\s+\S/.test(l) && list) list[list.length - 1] += " " + l.trim();
+    else if (!l.trim()) flush();
+    else if (!l.startsWith("# ")) { if (list) flush(); para = para ? para + " " + l.trim() : l.trim(); }
+  }
+  flush();
+  return out.join("");
+}
+function updDownload(s) {
+  const p = s.platform || {};
+  if (p.os === "windows") return "MeshDisk-Setup.exe";
+  const deb = { amd64: "amd64", arm64: "arm64", arm: "armhf" }[p.arch];
+  if (p.os === "linux" && s.desktop && deb) return `meshdisk_${deb}.deb`;
+  return "";
+}
+function renderUpdate(s) {
+  const u = s.update;
+  $("sideUpd").classList.toggle("hidden", !u?.newer);
+  if (!u) { $("updCard").classList.add("hidden"); return; }
+  $("updCard").classList.remove("hidden");
+  if (document.activeElement !== $("updAuto")) $("updAuto").checked = !s.prefs?.no_update_check;
+  const checked = u.checked ? ` · <span class="muted">checked ${esc(when(u.checked))}</span>` : "";
+  $("updState").innerHTML = u.newer
+    ? `<span class="chip warn">MeshDisk ${esc(u.latest)} is available</span> <span class="muted">installed: ${esc(u.current)}</span>${checked}`
+    : u.error ? `MeshDisk ${esc(u.current)} · <span class="muted">${esc(u.error)}</span>${checked}`
+    : u.latest ? `<span>MeshDisk ${esc(u.current)} is up to date</span>${checked}`
+    : `MeshDisk ${esc(u.current)} · <span class="muted">not checked yet</span>`;
+  $("updNew").classList.toggle("hidden", !u.newer);
+  if (!u.newer) return;
+  const file = updDownload(s);
+  $("updDl").classList.toggle("hidden", !file);
+  $("updDl").href = REL + file;
+  $("updDl").textContent = `Download ${file}`;
+  $("updAll").href = u.url || "https://github.com/VGottselig/meshdisk/releases/latest";
+  $("updDocker").classList.toggle("hidden", !!s.desktop);
+  $("updNotesSum").textContent = `What's new in ${u.latest}`;
+  if ($("updNotes").dataset.v !== u.latest) { $("updNotes").innerHTML = md(u.notes) || '<span class="muted small">No notes.</span>'; $("updNotes").dataset.v = u.latest; }
+}
+$("updAuto").onchange = async (e) => {
+  const off = !e.target.checked;
+  try {
+    await api("/api/settings", { no_update_check: off });
+    if (!off) await api("/api/update/check", {});
+  } catch (err) { alert(err.message); }
+  refresh();
+};
+$("updCheck").onclick = async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await api("/api/update/check", {}); } catch (err) { alert(err.message); }
+  b.disabled = false;
+  refresh();
+};
+$("clShow").onclick = async () => {
+  $("clVer").textContent = last ? `MeshDisk ${last.version}` : "";
+  $("clText").textContent = "loading …";
+  $("clDlg").showModal();
+  try { $("clText").innerHTML = md((await api(`/api/changelog?lang=${I18N.lang}`)).text); }
+  catch (err) { $("clText").textContent = err.message; }
+};
+$("clClose").onclick = () => $("clDlg").close();
+
 async function refresh() {
   try { last = await api("/api/status"); render(last); }
   catch (e) { $("sub").textContent = "no connection to the agent"; $("dot").style.background = "var(--bad)"; }
@@ -1211,14 +1338,8 @@ function selectTab(t) {
   for (const x of ["invite", "join", "leave"]) $("tab-" + x).classList.toggle("hidden", x !== t);
 }
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => selectTab(b.dataset.tab));
-$("invBtn").onclick = async () => {
-  try { await api("/api/invite", { device_id: $("invId").value, name: $("invName").value, address: $("invAddr").value });
-        $("invMsg").textContent = "Invited."; $("invId").value = $("invName").value = $("invAddr").value = ""; refresh(); }
-  catch (e) { $("invMsg").textContent = e.message; }
-};
-const joinDone = v => v.trim().toLowerCase().startsWith("meshdisk:")
-  ? "Connecting to the member – you'll be admitted automatically as soon as they are online."
-  : "Saved. Now the member must invite you with your device ID.";
+const isCode = v => v.trim().toLowerCase().startsWith("meshdisk:");
+const NO_CODE = "Please paste an invite code (meshdisk:…). A member creates it under Group → Members → Invite someone.";
 $("codeBtn").onclick = async () => {
   try { const r = await api("/api/invite-code", { name: $("codeName").value, group: $("codeGroup").value });
         $("codeGroup").value = ""; refresh();
@@ -1228,13 +1349,16 @@ $("codeBtn").onclick = async () => {
 };
 $("codeCopy").onclick = e => copyText(e.currentTarget, "codeVal");
 $("joinBtn").onclick = async () => {
+  if (!isCode($("joinId").value)) { $("joinMsg").textContent = NO_CODE; return; }
   const inGroup = last && !last.removed_self && last.nodes.some(n => !n.me);
   if (inGroup && !confirm(`You are in the group “${last.group.name}”. Joining another group leaves it right away:\n\n` +
       "• your backups there are removed and uploaded again in the new group,\n" +
       "• the copies you hold for the others are redistributed by them.\n\nSwitch groups?")) return;
+  $("joinMsg").textContent = "";
+  joinStarted();
   try { await api("/api/join", { device_id: $("joinId").value, address: $("joinAddr").value });
-        $("joinMsg").textContent = joinDone($("joinId").value); refresh(); }
-  catch (e) { $("joinMsg").textContent = e.message; }
+        await refresh(); }
+  catch (e) { joinFailed(); $("joinMsg").textContent = e.message; }
 };
 async function showPasswords(target) {
   const p = await api("/api/secret");
@@ -1643,7 +1767,6 @@ async function gotoStep(i) {
 }
 function renderWizardLive() {
   if (!last || !last.ready) return;
-  $("wzMyId").textContent = last.me.id;
   $("wzGroupName").textContent = `“${last.group.name}”`;
   // choose founding or joining as long as this device is not connected to anyone
   const alone = !last.nodes.some(n => !n.me) && !last.bootstrap.length;
@@ -1666,12 +1789,12 @@ function renderWizardLive() {
     : "No backups of a lost device found yet. They appear once this device is connected to the group and your recovery key matches. "
       + "The easiest way: get an invite code from another member (<em>Overview → Members → Invite someone</em>) and paste it above.";
   const st = $("wzGroupState");
+  st.classList.toggle("hidden", !!joinNow());   // the progress panel says it all
   $("wzAlone").classList.toggle("hidden", others.length > 0);
   const acc = last.account.devices;
   if (others.length) st.innerHTML = `✓ Connected to the group “${esc(last.group.name)}”: ${esc(others.join(", "))}`
     + (acc.length ? `<br>✓ Confirmed as a device of your account by: ${esc(acc.join(", "))}`
        : wzMode() === "add" ? "<br>Waiting for confirmation from your other device …" : "");
-  else if (last.bootstrap.length) st.textContent = "Connection requested – wait until a member invites you with your device ID. You can already continue.";
   else st.textContent = last.founder ? "No other members yet."
     : found ? "“Next” founds the group."
     : "Not connected yet. You can also skip this step and join later in the overview.";
@@ -1757,7 +1880,6 @@ document.querySelectorAll("[name=wzMode]").forEach(r => r.onchange = () => {
   $("wzSteps").innerHTML = wzSteps().map((_, k) => `<div class="${k <= wz.i ? "done" : ""}"></div>`).join("");
 });
 $("wzKeyCopy").onclick = e => copyText(e.currentTarget, "wzKey");
-$("wzCopyId").onclick = e => copyText(e.currentTarget, "wzMyId");
 $("wzKeyAddBtn").onclick = async () => {
   try { await api("/api/recovery-key", { key: $("wzKeyAddIn").value });
         wz.keyApplied = true; $("wzKeyAddIn").value = ""; await refresh(); await gotoStep(wz.i); }
@@ -1770,10 +1892,70 @@ $("wzKeyOwnBtn").onclick = async () => {
 };
 async function wzJoinNow() {
   const code = $("wzJoinId").value.trim();
-  await api("/api/join", { device_id: code, address: $("wzJoinAddr").value });
+  if (!isCode(code)) throw new Error(NO_CODE);
+  $("wzMsg").textContent = "";
+  joinStarted();
+  try { await api("/api/join", { device_id: code, address: $("wzJoinAddr").value }); }
+  catch (e) { joinFailed(); throw e; }
   wz.joined = code;
-  $("wzMsg").textContent = joinDone(code);
 }
+
+// ---- join progress: the input disappears while a join runs, a bar shows how far it is ----
+const JOIN_PHASES = [["leaving", "Leaving the old group"], ["connecting", "Connecting to the member"],
+                     ["admitting", "Being admitted to the group"]];
+let joinLocal = 0, joinKey = "";   // joinLocal: clicked, the status does not report the join yet
+function joinStarted() { joinLocal = Date.now(); renderJoin(); }
+function joinFailed() { joinLocal = 0; renderJoin(); }
+function joinNow() {
+  if (!last) return null;
+  if (last.join) { joinLocal = 0; return last.join; }
+  if (last.nodes.some(n => !n.me) && !last.removed_self) joinLocal = 0;   // admitted
+  if (joinLocal && Date.now() - joinLocal < 20000)
+    return { phase: "connecting", since: new Date(joinLocal).toISOString(), via: "" };
+  joinLocal = 0;
+  return null;
+}
+function renderJoin() {
+  const j = joinNow();
+  for (const [form, prog] of [["joinForm", "joinProg"], ["wzJoinForm", "wzJoinProg"]]) {
+    $(form).classList.toggle("hidden", !!j);
+    $(prog).classList.toggle("hidden", !j);
+  }
+  if (!j) { joinKey = ""; return; }
+  const phases = JOIN_PHASES.filter(([p]) => p !== "leaving" || j.phase === "leaving");
+  const k = phases.findIndex(([p]) => p === j.phase);
+  const key = [j.phase, j.via, j.error || ""].join("|");
+  if (key !== joinKey) {
+    joinKey = key;
+    const pct = j.error ? 100 : Math.round(100 * (k + 0.5) / (phases.length + 0.5));
+    const html = `<div class="head"><strong>${j.error ? "Joining does not get through" : "Joining the group …"}</strong>
+        <span class="small muted" data-jptime></span></div>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div style="width:${pct}%"></div></div>
+      ${j.error ? `<div class="errtxt">${esc(j.error)}</div>` : ""}
+      <ol>${phases.map(([p, t], i) => `<li class="${i < k ? "done" : i === k ? "cur" : ""}">${i < k ? "✓" : i === k ? "›" : "○"} <span>${t}</span></li>`).join("")}</ol>
+      <div class="small muted" style="margin-bottom:10px">${j.phase === "leaving" ? "The old group is told first – at most 10 seconds."
+        : j.phase === "connecting" ? "The member has to be online. This can take a minute."
+        : "Connected – the member checks the invite code and sends the group data."}</div>
+      <button class="ghost" data-jpcancel>${j.error ? "Enter another code" : "Cancel"}</button>`;
+    for (const prog of ["joinProg", "wzJoinProg"]) {
+      $(prog).innerHTML = html;
+      $(prog).classList.toggle("err", !!j.error);
+    }
+  }
+  const t = Math.max(0, Math.round((Date.now() - (Date.parse(j.since) || Date.now())) / 1000));
+  document.querySelectorAll("[data-jptime]").forEach(e => e.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-jpcancel]");
+  if (!b) return;
+  b.disabled = true;
+  try { await api("/api/join/cancel", {}); }
+  catch (err) { if (last && last.join) { $("joinMsg").textContent = $("wzMsg").textContent = err.message; } }
+  joinLocal = 0; wz.joined = ""; $("wzJoinId").value = ""; $("joinId").value = "";
+  await refresh(); renderJoin();
+  ($("wzJoinForm").offsetParent ? $("wzJoinId") : $("joinId")).focus();
+});
+setInterval(renderJoin, 1000);
 $("wzJoinBtn").onclick = async () => {
   try { await wzJoinNow(); refresh(); }
   catch (e) { $("wzMsg").textContent = e.message; }

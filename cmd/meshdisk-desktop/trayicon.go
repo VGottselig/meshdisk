@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"image"
 	"image/color"
+	"image/png"
 )
 
 type level int
@@ -120,4 +122,38 @@ func stateIcons(ico []byte) map[level][]byte {
 		out[l] = encodeICO(withDot(base, size, c), size)
 	}
 	return out
+}
+
+// pngIcons: the same icons as PNG (the Linux tray takes PNG), from the 64×64 entry if the ico
+// has a 32-bit one, else 32×32; falls back to the plain ico.
+func pngIcons(ico []byte) map[level][]byte {
+	size := 64
+	base, err := bmp32(ico, size)
+	if err != nil {
+		size = 32
+		base, err = bmp32(ico, size)
+	}
+	out := map[level][]byte{}
+	if err != nil {
+		for _, l := range []level{lvlNone, lvlOK, lvlBusy, lvlProblem} {
+			out[l] = ico
+		}
+		return out
+	}
+	out[lvlNone] = encodePNG(base, size)
+	for l, c := range dotColor {
+		out[l] = encodePNG(withDot(base, size, c), size)
+	}
+	return out
+}
+
+// encodePNG: top-down BGRA pixels as PNG.
+func encodePNG(bgra []byte, size int) []byte {
+	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+	for i := 0; i+3 < len(bgra); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = bgra[i+2], bgra[i+1], bgra[i], bgra[i+3]
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
 }

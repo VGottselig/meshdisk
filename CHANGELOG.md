@@ -1,0 +1,49 @@
+# Changelog
+
+What changed in each MeshDisk version. The app shows this list under Settings → Updates; the
+German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
+takes it as the release notes on GitHub.
+
+## 0.5.0 (unreleased)
+
+### New
+- **Windows app:** MeshDisk runs in the notification area – the icon shows the state at a
+  glance (green protected, blue busy, red notice). Installer `MeshDisk-Setup.exe` or the MSIX
+  package, Syncthing included, start with Windows optional.
+- **Linux app:** the same as a .deb package for PCs (amd64) and Raspberry Pi (arm64 and 32-bit
+  armhf), with tray icon and start on sign-in.
+- **Docker image** also for 32-bit Raspberry Pi OS (arm/v7).
+- **Update check:** MeshDisk asks GitHub twice a day whether a newer version exists and shows
+  it with a download link. Can be switched off under Settings → Updates.
+- **What's new:** this list, in the app under Settings → Updates.
+- **Joining shows its progress:** the code field gives way to a progress bar that can be
+  cancelled at any time.
+
+### Changed
+- Joining a group only works with an invite code – inviting by device ID (with confirmation
+  on both sides) is gone.
+- Leaving a group takes at most 10 seconds and no longer waits for the redistribution.
+- After leaving, the device gets a new device ID, so it can join the same group again later.
+- Every step of the setup wizard can be skipped; everything can be changed later.
+- Availability is called "Always on" / "Sometimes off".
+
+### Fixed
+- An invite code that was already used or has expired is reported instead of waiting forever.
+- Syncthing always ends together with MeshDisk, even after a crash.
+- Joining again while a join is pending no longer leaves the current group.
+- Resetting a copied configuration moves it completely or not at all.
+
+## 0.4.0 (2026-12-07)
+
+### New
+- New web interface: overview with status and key figures, folder tiles with copy rings,
+  graph of who backs up at whom, members by account, storage per owner. English and German.
+- Restoring asks where to: MeshDisk always creates a new folder `restored-…` and never
+  overwrites anything.
+- Live demo at livedemo.meshdisk.com.
+
+### Changed
+- One backup mode: every folder is transferred continuously, the others keep deleted and
+  overwritten versions for the trash period. The archive mode (restic) is gone.
+- Leaving a group leaves no traces on the device.
+- Images only on Docker Hub, published for version tags.

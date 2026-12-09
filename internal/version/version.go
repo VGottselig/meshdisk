@@ -7,7 +7,7 @@
 package version
 
 // Base: the hand-maintained start of the version number for local builds.
-const Base = "0.4"
+const Base = "0.5"
 
 // Version: set by the release build; local builds use Base-dev.
 var Version = Base + "-dev"

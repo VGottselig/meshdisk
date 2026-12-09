@@ -1,0 +1,52 @@
+# Änderungen
+
+Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
+Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
+
+## 0.5.0 (noch nicht veröffentlicht)
+
+### Neu
+- **Windows-App:** MeshDisk läuft im Infobereich – das Symbol zeigt den Zustand auf einen
+  Blick (grün geschützt, blau beschäftigt, rot Hinweis). Installer `MeshDisk-Setup.exe` oder
+  MSIX-Paket, Syncthing ist dabei, Start mit Windows wählbar.
+- **Linux-App:** dasselbe als .deb-Paket für PCs (amd64) und Raspberry Pi (arm64 und 32-Bit
+  armhf), mit Tray-Symbol und Start bei der Anmeldung.
+- **Docker-Image** auch für 32-Bit-Raspberry-Pi-OS (arm/v7).
+- **Update-Prüfung:** MeshDisk fragt zweimal am Tag bei GitHub nach, ob es eine neuere Version
+  gibt, und zeigt sie mit Download-Link an. Abschaltbar unter Einstellungen → Updates.
+- **Neuigkeiten:** diese Liste, in der App unter Einstellungen → Updates.
+- **Beitritt zeigt den Fortschritt:** statt des Code-Felds erscheint ein Fortschrittsbalken,
+  der sich jederzeit abbrechen lässt.
+
+### Geändert
+- Einer Gruppe beitreten geht nur noch mit Einladungscode – das Einladen per Geräte-ID (mit
+  Bestätigung auf beiden Seiten) entfällt.
+- Eine Gruppe verlassen dauert höchstens 10 Sekunden und wartet nicht mehr auf die
+  Umverteilung.
+- Nach dem Verlassen bekommt das Gerät eine neue Geräte-ID und kann später wieder derselben
+  Gruppe beitreten.
+- Jeder Schritt der Einrichtung lässt sich überspringen; alles ist nachträglich änderbar.
+- Verfügbarkeit heißt jetzt „Immer an“ / „Zeitweise aus“.
+
+### Behoben
+- Ein bereits benutzter oder abgelaufener Einladungscode wird gemeldet, statt endlos zu warten.
+- Syncthing endet immer zusammen mit MeshDisk, auch nach einem Absturz.
+- Erneut beitreten, während ein Beitritt läuft, verlässt nicht mehr die aktuelle Gruppe.
+- Eine kopierte Konfiguration zurückzusetzen verschiebt sie ganz oder gar nicht.
+
+## 0.4.0 (2026-12-07)
+
+### Neu
+- Neue Weboberfläche: Übersicht mit Status und Kennzahlen, Ordnerkacheln mit Kopien-Ring,
+  Grafik „wer sichert bei wem“, Mitglieder nach Konto, Speicher je Besitzer. Englisch und
+  Deutsch.
+- Wiederherstellen fragt nach dem Ziel: MeshDisk legt immer einen neuen Ordner `restored-…`
+  an und überschreibt nie etwas.
+- Live-Demo unter livedemo.meshdisk.com.
+
+### Geändert
+- Nur noch eine Sicherungsart: jeder Ordner wird laufend übertragen, die anderen behalten
+  gelöschte und überschriebene Versionen für die Papierkorb-Dauer. Der Archivmodus (restic)
+  entfällt.
+- Eine Gruppe verlassen hinterlässt keine Spuren auf dem Gerät.
+- Images nur noch auf Docker Hub, veröffentlicht bei Versions-Tags.

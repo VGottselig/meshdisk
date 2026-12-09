@@ -1,8 +1,10 @@
-//go:build windows
+//go:build windows || linux
 
-// MeshDisk for Windows: runs in the background with an icon in the notification area; the
-// web UI opens in the browser (only reachable from this computer). Data lives in
-// %LOCALAPPDATA%\MeshDisk, Syncthing (syncthing.exe) is next to MeshDisk.exe.
+// MeshDisk as a desktop app (Windows, Linux): runs in the background with an icon in the
+// notification area; the web UI opens in the browser (only reachable from this computer).
+// Syncthing is next to the program. Data: %LOCALAPPDATA%\MeshDisk on Windows,
+// ~/.local/share/meshdisk on Linux. The platform files supply dataDir, openBrowser,
+// autostart, trayIcons and showError.
 package main
 
 import (
@@ -10,15 +12,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"fyne.io/systray"
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 
 	"github.com/vgottselig/meshdisk/internal/agent"
 	"github.com/vgottselig/meshdisk/internal/app"
@@ -33,8 +32,6 @@ var icon []byte
 const (
 	port   = "22080"
 	webURL = "http://127.0.0.1:" + port + "/"
-	runKey = `Software\Microsoft\Windows\CurrentVersion\Run` // autostart at sign-in
-	runVal = "MeshDisk"
 )
 
 var (
@@ -43,16 +40,24 @@ var (
 )
 
 func main() {
-	base := filepath.Join(os.Getenv("LOCALAPPDATA"), "MeshDisk")
+	base := dataDir()
 	for _, d := range []string{base, filepath.Join(base, "hold")} {
 		_ = os.MkdirAll(d, 0o700)
 	}
-	logToFile(filepath.Join(base, "meshdisk.log"))
+	// restarted by itself (new device ID): the old process still runs for a moment
+	if pid, err := strconv.Atoi(os.Getenv(agent.WaitPIDEnv)); err == nil {
+		_ = os.Unsetenv(agent.WaitPIDEnv)
+		waitForExit(pid, 30*time.Second)
+		logToFile(filepath.Join(base, "meshdisk.log"), false) // keep the log of the leave
+	} else {
+		logToFile(filepath.Join(base, "meshdisk.log"), true)
+	}
 	// Started a second time (e.g. from the start menu): just open the web UI.
 	if running() {
 		openBrowser(webURL)
 		return
 	}
+	firstRun()
 	env := map[string]string{
 		"MESHDISK_DESKTOP":  "1",
 		"MESHDISK_CONFIG":   filepath.Join(base, "config"),
@@ -82,14 +87,23 @@ func main() {
 }
 
 func onReady() {
-	systray.SetIcon(icon)
+	icons := trayIcons(icon)
+	systray.SetIcon(icons[lvlNone])
 	systray.SetTooltip("MeshDisk")
 	systray.SetOnTapped(func() { openBrowser(webURL) }) // left click opens, right click: menu
 	open := systray.AddMenuItem("Open MeshDisk", "Open the web interface in the browser")
 	state := systray.AddMenuItem("Starting …", "")
 	state.Disable()
 	systray.AddSeparator()
-	auto := systray.AddMenuItemCheckbox("Start with Windows", "Start MeshDisk when you sign in", autostart())
+	// autostart: a switch here, or (MSIX package) a link to the system settings
+	var auto *systray.MenuItem
+	var autoCh, settingsCh chan struct{} // nil: never selected
+	if autostartSettings() != "" {
+		settingsCh = systray.AddMenuItem(autostartLabel+" …", "Switch it on or off in the system settings").ClickedCh
+	} else {
+		auto = systray.AddMenuItemCheckbox(autostartLabel, "Start MeshDisk when you sign in", autostart())
+		autoCh = auto.ClickedCh
+	}
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit MeshDisk", "Stop backing up and syncing until the next start")
 	go func() {
@@ -97,7 +111,9 @@ func onReady() {
 			select {
 			case <-open.ClickedCh:
 				openBrowser(webURL)
-			case <-auto.ClickedCh:
+			case <-settingsCh:
+				openBrowser(autostartSettings())
+			case <-autoCh:
 				if err := setAutostart(!auto.Checked()); err != nil {
 					agent.Log("Autostart: " + err.Error())
 				}
@@ -113,7 +129,6 @@ func onReady() {
 		}
 	}()
 	go func() {
-		icons := stateIcons(icon)
 		systray.SetIcon(icons[lvlBusy])
 		<-started
 		shown := level(-1)
@@ -187,43 +202,13 @@ func running() bool {
 	return true
 }
 
-func openBrowser(url string) {
-	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	_ = cmd.Start()
-}
-
-func autostart() bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
-	if err != nil {
-		return false
-	}
-	defer k.Close()
-	v, _, err := k.GetStringValue(runVal)
-	return err == nil && v != ""
-}
-
-func setAutostart(on bool) error {
-	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
-	if err != nil {
-		return err
-	}
-	defer k.Close()
-	if !on {
-		return k.DeleteValue(runVal)
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	return k.SetStringValue(runVal, `"`+exe+`"`)
-}
-
-// logToFile: a Windows app has no console – everything goes to meshdisk.log (the previous run
+// logToFile: a desktop app has no console – everything goes to meshdisk.log (the previous run
 // is kept as meshdisk.log.1).
-func logToFile(path string) {
-	_ = os.Remove(path + ".1")
-	_ = os.Rename(path, path+".1")
+func logToFile(path string, rotate bool) {
+	if rotate {
+		_ = os.Remove(path + ".1")
+		_ = os.Rename(path, path+".1")
+	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
@@ -239,8 +224,6 @@ func fatal(err error) {
 		strings.Contains(msg, "Only one usage") {
 		msg = "Port " + port + " is used by another program.\n\n" + msg
 	}
-	title, _ := windows.UTF16PtrFromString("MeshDisk")
-	text, _ := windows.UTF16PtrFromString("MeshDisk could not start:\n\n" + msg)
-	_, _ = windows.MessageBox(0, text, title, windows.MB_OK|windows.MB_ICONERROR)
+	showError("MeshDisk could not start:\n\n" + msg)
 	os.Exit(1)
 }

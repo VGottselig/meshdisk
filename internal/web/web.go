@@ -2,9 +2,11 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vgottselig/meshdisk"
 	"github.com/vgottselig/meshdisk/internal/agent"
 	"github.com/vgottselig/meshdisk/internal/fsx"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
@@ -121,6 +124,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		send(w, 200, b, "image/svg+xml")
 	case "/api/status":
 		sendJSON(w, 200, a.Snapshot())
+	case "/api/changelog": // what's new, in the language of the web UI
+		text := meshdisk.Changelog
+		if q.Get("lang") == "de" {
+			text = meshdisk.ChangelogDE
+		}
+		sendJSON(w, 200, map[string]string{"text": text})
 	case "/api/secret":
 		sendJSON(w, 200, map[string]string{"recovery_key": a.S.RecoveryKey,
 			"folder_password": a.S.StPassword})
@@ -175,10 +184,23 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	a := s.A
 	var result any
 	switch r.URL.Path {
-	case "/api/invite":
-		err = a.Invite(str(d, "device_id"), str(d, "name"), str(d, "address"))
-	case "/api/join":
-		err = a.Join(str(d, "device_id"), str(d, "address"))
+	case "/api/join": // only with an invite code: no device IDs to exchange in both directions
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(str(d, "device_id"))), "meshdisk:") {
+			err = errors.New("Please paste an invite code (meshdisk:…). A member creates it under " +
+				"Group → Members → Invite someone.")
+		} else {
+			err = a.Join(str(d, "device_id"), str(d, "address"))
+		}
+	case "/api/join/cancel":
+		err = a.CancelJoin()
+	case "/api/update/check": // "Check now" – also when automatic checks are off
+		if a.Updates == nil {
+			err = errors.New("Update check not available")
+		} else {
+			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			result, _ = a.Updates.Check(ctx) // an error is part of the result
+			cancel()
+		}
 	case "/api/leave":
 		leaving := true
 		if v, ok := d["leaving"]; ok {

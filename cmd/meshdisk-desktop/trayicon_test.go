@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"image/png"
 	"os"
 	"testing"
 )
@@ -42,6 +43,25 @@ func TestStateIconsFallback(t *testing.T) {
 	for l, b := range stateIcons(bad) {
 		if !bytes.Equal(b, bad) {
 			t.Fatal(l, "fallback to the plain icon expected")
+		}
+	}
+}
+
+func TestPNGIcons(t *testing.T) {
+	ico, err := os.ReadFile("meshdisk.ico")
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := pngIcons(ico)
+	for _, l := range []level{lvlNone, lvlOK, lvlBusy, lvlProblem} {
+		img, err := png.Decode(bytes.NewReader(icons[l]))
+		if err != nil {
+			t.Fatal(l, err)
+		}
+		size := img.Bounds().Dx()
+		r, g, b, _ := img.At(size*25/32, size*25/32).RGBA() // centre of the dot
+		if c, ok := dotColor[l]; ok && (uint8(r>>8) != c.R || uint8(g>>8) != c.G || uint8(b>>8) != c.B) {
+			t.Fatal(l, "dot colour", r>>8, g>>8, b>>8)
 		}
 	}
 }

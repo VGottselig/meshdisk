@@ -42,6 +42,8 @@ dl.facts dt{font-weight:600}
 .note{font-size:15px;color:var(--mut);max-width:44em}
 .dark{background:var(--code);color:#e7ebf0}
 .dark h2{color:#fff}
+.dark h3{color:#fff;font-size:21px;margin:28px 0 8px}
+.dark a.btn{color:var(--onblue)}
 .dark p{max-width:46em}
 .dark a{color:#7cc8ef}
 .dark .note{color:#a3adbb}

@@ -9,6 +9,9 @@ import (
 	"github.com/vgottselig/meshdisk/internal/config"
 )
 
+// WaitPIDEnv: set by RestartSelf – the new process first waits until the old one has ended.
+const WaitPIDEnv = "MESHDISK_WAIT_PID"
+
 // Process starts Syncthing as a child process and restarts it after a crash (with backoff).
 type Process struct {
 	S        *config.Settings
@@ -56,6 +59,7 @@ func (p *Process) loop() {
 		cmd.Env = p.env()
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		hideWindow(cmd)
+		dieWithParent(cmd)
 		started := time.Now()
 		Log("Starting Syncthing")
 		err := cmd.Start()

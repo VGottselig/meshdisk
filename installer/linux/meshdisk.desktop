@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MeshDisk
+GenericName=Backup
+GenericName[de]=Datensicherung
+Comment=Encrypted backup among family and friends – no cloud
+Comment[de]=Verschlüsselte Datensicherung bei Familie und Freunden – ohne Cloud
+Exec=/usr/lib/meshdisk/meshdisk-desktop
+Icon=meshdisk
+Terminal=false
+Categories=Utility;Archiving;Network;
+Keywords=backup;sync;syncthing;encrypted;
+StartupNotify=false

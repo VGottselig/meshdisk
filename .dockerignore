@@ -4,3 +4,5 @@ testbed
 docs
 *.md
 website
+!CHANGELOG.md
+!CHANGELOG.de.md

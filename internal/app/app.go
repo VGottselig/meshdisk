@@ -3,12 +3,14 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/vgottselig/meshdisk/internal/agent"
 	"github.com/vgottselig/meshdisk/internal/config"
+	"github.com/vgottselig/meshdisk/internal/update"
 	"github.com/vgottselig/meshdisk/internal/version"
 	"github.com/vgottselig/meshdisk/internal/web"
 )
@@ -24,6 +26,10 @@ func Start(s *config.Settings) (*agent.Agent, error) {
 		}
 	}
 	agent.Log(fmt.Sprintf("MeshDisk %s starting as '%s'", version.Version, s.Name))
+	a.Updates = update.New(version.Version)
+	a.Updates.Enabled = func() bool { return !a.Prefs.Get().NoUpdateCheck }
+	a.Updates.Log = a.Log
+	go a.Updates.Run(context.Background())
 	if s.ManageSyncthing {
 		a.StProcess = agent.NewProcess(s)
 		if err := a.StProcess.Start(); err != nil {

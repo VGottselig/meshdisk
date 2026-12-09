@@ -68,6 +68,8 @@ type Data struct {
 	Bandwidth    Bandwidth           `json:"bandwidth"`
 	ShareDevices []ShareDevice       `json:"share_devices"`
 	Received     []Received          `json:"received"`
+	// NoUpdateCheck: do not ask GitHub for newer versions (Settings → Updates).
+	NoUpdateCheck bool `json:"no_update_check"`
 }
 
 func defaults(s *config.Settings) Data {
@@ -443,6 +445,9 @@ func (p *Prefs) Validate(nw jsonx.Map, heldByPath map[string]float64) (jsonx.Map
 		}
 		out["bandwidth"] = Bandwidth{jsonx.Round(up, 2), jsonx.Round(down, 2),
 			jsonx.Truthy(b["limit_lan"])}
+	}
+	if v, ok := nw["no_update_check"]; ok {
+		out["no_update_check"] = jsonx.Truthy(v)
 	}
 	return out, nil
 }

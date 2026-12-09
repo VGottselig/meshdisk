@@ -24,6 +24,7 @@ import (
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 	"github.com/vgottselig/meshdisk/internal/sign"
 	st "github.com/vgottselig/meshdisk/internal/syncthing"
+	"github.com/vgottselig/meshdisk/internal/update"
 	"github.com/vgottselig/meshdisk/internal/version"
 )
 
@@ -97,7 +98,8 @@ type Agent struct {
 	WriteRemoval        func(id, by, name string) error
 	SiblingsFn          func(model.Nodes) []string
 	BecomeAccountDevice func()
-	Restart             func() // restart the process (after turning into the copy)
+	Restart             func()          // restart the process (after turning into the copy)
+	Updates             *update.Checker // newer version on GitHub? (nil: no check)
 
 	mu          sync.Mutex
 	wake        chan struct{}

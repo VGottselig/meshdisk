@@ -25,7 +25,7 @@
 <meta name="twitter:title" content="MeshDisk – verschlüsselte Datensicherung unter Freunden">
 <meta name="twitter:description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.">
 <meta name="twitter:image" content="https://meshdisk.com/img/og-image.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MeshDisk", "description": "MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.", "url": "https://meshdisk.com/de/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Linux, Docker (amd64, arm64)", "softwareVersion": "{{VERSION}}", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "downloadUrl": "https://hub.docker.com/r/{{DOCKER_IMAGE}}", "codeRepository": "https://github.com/VGottselig/meshdisk", "image": "https://meshdisk.com/img/og-image.png", "inLanguage": "de"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MeshDisk", "description": "MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.", "url": "https://meshdisk.com/de/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, Linux, Docker (amd64, arm64, armv7)", "softwareVersion": "{{VERSION}}", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "downloadUrl": "https://hub.docker.com/r/{{DOCKER_IMAGE}}", "codeRepository": "https://github.com/VGottselig/meshdisk", "image": "https://meshdisk.com/img/og-image.png", "inLanguage": "de"}</script>
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -115,6 +115,17 @@
 <section class="dark" id="install">
   <div class="in">
     <h2>Installation</h2>
+    <h3>Windows</h3>
+    <p>Herunterladen, installieren, fertig: MeshDisk läuft im Infobereich und öffnet sich im Browser. Syncthing ist dabei.</p>
+    <p><a class="btn" href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe">Für Windows herunterladen</a>
+      <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.msix">MSIX-Paket</a> · <a href="https://github.com/VGottselig/meshdisk/releases/latest">alle Downloads</a></p>
+    <h3>Linux-Desktop (Ubuntu, Debian, Raspberry Pi OS)</h3>
+    <p>Dieselbe App für Linux als .deb-Paket, Syncthing ist dabei:
+      <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_amd64.deb">meshdisk_amd64.deb</a> (PC) ·
+      <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_arm64.deb">meshdisk_arm64.deb</a> (Raspberry Pi, 64-Bit) ·
+      <a href="https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_armhf.deb">meshdisk_armhf.deb</a> (Raspberry Pi, 32-Bit)</p>
+<pre><code>sudo apt install ./meshdisk_amd64.deb</code></pre>
+    <h3>Docker (NAS, Server, Raspberry Pi)</h3>
     <p>Du brauchst Docker mit Compose. Lege einen Ordner an, speichere das hier als <code>docker-compose.yml</code> und
       passe den Pfad an, der unter <code>/sources</code> eingebunden wird, z. B. dein Home-Verzeichnis:</p>
 <pre><code>services:
@@ -137,7 +148,7 @@ docker compose up -d</code></pre>
     <p>Dann <code>http://&lt;dein-gerät&gt;:22080</code> öffnen; die Sprache stellst du unten links auf DE um. Später aktualisierst du mit <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
     <p class="note">Alle Optionen erklärt die kommentierte
       <a href="https://github.com/VGottselig/meshdisk/blob/main/docker-compose.yml">docker-compose.yml</a> (englisch).
-      Das Image auf <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a> läuft auf amd64 und arm64.</p>
+      Das Image auf <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a> läuft auf amd64, arm64 und armv7 (32-Bit-Raspberry-Pi-OS).</p>
   </div>
 </section>
 

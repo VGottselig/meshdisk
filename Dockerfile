@@ -10,13 +10,16 @@ FROM syncthing/syncthing:${SYNCTHING_VERSION} AS syncthing
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
+ARG TARGETVARIANT
 ARG MESHDISK_VERSION=""
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+COPY *.go CHANGELOG*.md ./
+# linux/arm/v7 -> GOARM=7 (empty and ignored for amd64/arm64)
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go build -trimpath \
       -ldflags "-s -w ${MESHDISK_VERSION:+-X github.com/vgottselig/meshdisk/internal/version.Version=$MESHDISK_VERSION}" \
       -o /out/meshdisk ./cmd/meshdisk
 

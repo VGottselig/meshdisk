@@ -1,6 +1,4 @@
 {
-  "The invitation was not accepted – the code was probably used already or has expired. Ask for a new invite code and enter it again.": "Die Einladung wurde nicht angenommen – der Code wurde wahrscheinlich schon benutzt oder ist abgelaufen. Lass dir einen neuen Einladungscode geben und gib ihn erneut ein.",
-  "This device is in no group": "Dieses Gerät ist in keiner Gruppe",
  "exact": {
   ") and paste it here:": ") und füge ihn hier ein:",
   ") and paste it above.": ") und fügst ihn oben ein.",
@@ -63,7 +61,6 @@
   "Shares from your other devices": "Freigaben deiner anderen Geräte",
   "Share with": "Freigeben für",
   "Device ID (XXXXXXX-XXXXXXX-…)": "Geräte-ID (XXXXXXX-XXXXXXX-…)",
-  "Device ID (pass on to get invited)": "Geräte-ID (zum Einladen weitergeben)",
   "Only what is added here is backed up – not everything that is mounted. You can choose folders under": "Gesichert wird nur, was hier hinzugefügt ist – nicht alles, was eingebunden ist. Wählbar sind Ordner unter",
   "Backed-up folders can additionally be shared with your own devices under": "Gesicherte Ordner lassen sich unter",
   "Changed and deleted files can be restored for this long.": "Geänderte und gelöschte Dateien lassen sich so lange wiederherstellen.",
@@ -524,9 +521,76 @@
   "This folder is already a storage location.": "Dieser Ordner ist schon ein Speicherort.",
   "a drive of this computer": "einem Laufwerk dieses Computers",
   "folder not found": "Ordner nicht gefunden",
-  "Home": "Persönlicher Ordner"
+  "Home": "Persönlicher Ordner",
+  "The invitation was not accepted – the code was probably used already or has expired. Ask for a new invite code and enter it again.": "Die Einladung wurde nicht angenommen – der Code wurde wahrscheinlich schon benutzt oder ist abgelaufen. Lass dir einen neuen Einladungscode geben und gib ihn erneut ein.",
+  "This device is in no group": "Dieses Gerät ist in keiner Gruppe",
+  "Joining the group …": "Beitritt zur Gruppe …",
+  "Joining does not get through": "Beitritt kommt nicht durch",
+  "Leaving the old group": "Alte Gruppe verlassen",
+  "Connecting to the member": "Verbindung zum Mitglied aufbauen",
+  "Being admitted to the group": "In die Gruppe aufnehmen lassen",
+  "The old group is told first – at most 10 seconds.": "Zuerst wird die alte Gruppe informiert – höchstens 10 Sekunden.",
+  "The member has to be online. This can take a minute.": "Das Mitglied muss online sein. Das kann eine Minute dauern.",
+  "Connected – the member checks the invite code and sends the group data.": "Verbunden – das Mitglied prüft den Einladungscode und schickt die Gruppendaten.",
+  "Enter another code": "Anderen Code eingeben",
+  "Join cancelled": "Beitritt abgebrochen",
+  "No join in progress": "Kein Beitritt im Gange",
+  "This device has already been admitted – use “Leave group” instead": "Dieses Gerät wurde bereits aufgenommen – nutze stattdessen „Gruppe verlassen“",
+  "This device then gets a new device ID. With it, anyone can invite it again – into this group as well.": "Dieses Gerät bekommt danach eine neue Geräte-ID. Damit kann es jeder wieder einladen – auch in diese Gruppe.",
+  "New device ID for this device – restarting": "Neue Geräte-ID für dieses Gerät – Neustart",
+  "Paste a member's invite code – you will be admitted automatically.": "Einladungscode eines Mitglieds einfügen – du wirst automatisch aufgenommen.",
+  "Please paste an invite code (meshdisk:…). A member creates it under Group → Members → Invite someone.": "Bitte einen Einladungscode (meshdisk:…) einfügen. Ein Mitglied erstellt ihn unter Gruppe → Mitglieder → Jemanden einladen.",
+  "Device ID": "Geräte-ID",
+  "Update available": "Update verfügbar",
+  "Updates": "Updates",
+  "All downloads": "Alle Downloads",
+  "Update the container:": "Container aktualisieren:",
+  "What's new": "Neuigkeiten",
+  "Check for new versions automatically": "Automatisch nach neuen Versionen suchen",
+  "Twice a day MeshDisk asks GitHub for the latest release – nothing about you or your group is sent.": "Zweimal am Tag fragt MeshDisk bei GitHub nach der neuesten Version – über dich oder deine Gruppe wird nichts übertragen.",
+  "Check now": "Jetzt prüfen",
+  "Changelog": "Änderungen",
+  "loading …": "lädt …",
+  "No notes.": "Keine Notizen.",
+  "not checked yet": "noch nicht geprüft",
+  "GitHub not reachable": "GitHub nicht erreichbar",
+  "no release published yet": "noch keine Version veröffentlicht",
+  "unexpected answer from GitHub": "unerwartete Antwort von GitHub",
+  "Update check not available": "Update-Prüfung nicht verfügbar"
  },
  "patterns": [
+  [
+   "MeshDisk {1} is available (running {2}): {3}",
+   "MeshDisk {1} ist verfügbar (installiert: {2}): {3}"
+  ],
+  [
+   "MeshDisk {1} is available",
+   "MeshDisk {1} ist verfügbar"
+  ],
+  [
+   "installed: {1}",
+   "installiert: {1}"
+  ],
+  [
+   "checked {1}",
+   "geprüft {1}"
+  ],
+  [
+   "MeshDisk {1} is up to date",
+   "MeshDisk {1} ist aktuell"
+  ],
+  [
+   "Download {1}",
+   "{1} herunterladen"
+  ],
+  [
+   "What's new in {1}",
+   "Neu in {1}"
+  ],
+  [
+   "GitHub answered {1}",
+   "GitHub antwortete {1}"
+  ],
   [
    "Folder {1} does not exist – mount your folders there (Docker) or start MeshDisk in desktop mode (MESHDISK_DESKTOP=1)",
    "Ordner {1} gibt es nicht – binde deine Ordner dort ein (Docker) oder starte MeshDisk im Desktop-Modus (MESHDISK_DESKTOP=1)"

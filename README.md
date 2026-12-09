@@ -37,7 +37,20 @@ Background: [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Installation
 
-Every member runs **one container** on a machine that is on as often as possible (NAS, home
+**Windows and Linux desktop:** download the app from the
+[latest release](https://github.com/VGottselig/meshdisk/releases/latest), Syncthing is included.
+
+- Windows: [MeshDisk-Setup.exe](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk-Setup.exe)
+  or the [MSIX package](https://github.com/VGottselig/meshdisk/releases/latest/download/MeshDisk.msix)
+- Linux (Ubuntu, Debian, Raspberry Pi OS):
+  [meshdisk_amd64.deb](https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_amd64.deb) ·
+  [meshdisk_arm64.deb](https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_arm64.deb) ·
+  [meshdisk_armhf.deb](https://github.com/VGottselig/meshdisk/releases/latest/download/meshdisk_armhf.deb) (32-bit Raspberry Pi OS),
+  install with `sudo apt install ./meshdisk_amd64.deb`
+
+The app sits in the tray and opens the web interface in the browser.
+
+**Docker (NAS, server, Raspberry Pi):** every member runs **one container** on a machine that is on as often as possible (NAS, home
 server, Raspberry Pi or your own PC). Requirement: Docker with Compose.
 
 ```bash
@@ -60,7 +73,7 @@ and stay when uninstalling; the log is `%LOCALAPPDATA%\MeshDisk\meshdisk.log`. T
 not signed yet, so Windows asks once ("More info" → "Run anyway").
 
 The image [`gottselig/meshdisk`](https://hub.docker.com/r/gottselig/meshdisk) on Docker Hub
-(amd64 and arm64) is published with every release: `:latest` or a fixed version `:X.Y.Z`. Update
+(amd64, arm64 and armv7) is published with every release: `:latest` or a fixed version `:X.Y.Z`. Update
 with `docker compose pull && docker compose up -d`. To build it yourself instead, clone the
 repository and replace `image:` with `build: .` in `docker-compose.yml`.
 

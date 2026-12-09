@@ -146,6 +146,9 @@ func (a *Agent) AcceptPendingDevices(nodes model.Nodes, invites map[string]model
 		if member || invited {
 			continue
 		}
+		if _, gone := a.Mesh.Removed()[did]; gone {
+			continue // removed for good: an invitation would be ignored, keep the code
+		}
 		m := joinRE.FindStringSubmatch(st.S(pending[did], "name"))
 		if m == nil {
 			continue
@@ -470,6 +473,59 @@ func asMap(x any) jsonx.Map {
 // device is in the same state as before it ever joined. Then join the new group, if any.
 func (a *Agent) finishSwitch(state State) {
 	sw := state.Switching
+	a.forgetGroup(&state)
+	if sw.ID != "" {
+		state.Bootstrap = []reconcile.Bootstrap{{ID: sw.ID, Address: sw.Address}}
+		state.JoinCode = sw.Secret
+		state.JoinRequested = model.ISO(model.Now())
+	}
+	state.Switching = nil
+	if err := SaveState(a.S, state); err != nil {
+		a.Log("Leaving the group failed: " + err.Error())
+		return
+	}
+	a.mu.Lock()
+	a.removedSelf = nil
+	a.mu.Unlock()
+	if sw.ID != "" {
+		a.Log(fmt.Sprintf("Left group “%s” – joining the new group via %s", sw.From, model.Short(sw.ID)))
+	} else {
+		a.Log(fmt.Sprintf("Left group “%s” – this device is in no group now", sw.From))
+	}
+	if a.renewIdentity() {
+		return
+	}
+	a.Wake()
+}
+
+// renewIdentity: after leaving, the device gets a new device ID (a new Syncthing key). The old
+// group keeps the old ID as removed for good; with the new one the device can be invited
+// again – there as well. The recovery key, the folders and the settings stay. Only where
+// MeshDisk runs Syncthing itself; the program restarts.
+func (a *Agent) renewIdentity() bool {
+	if a.StProcess == nil || a.Restart == nil {
+		return false
+	}
+	a.Log("New device ID for this device – restarting")
+	a.StProcess.Stop(30 * time.Second)
+	home := a.S.StHome()
+	var err error
+	for i := 0; i < 20; i++ { // Windows keeps files locked for a moment after the process ended
+		if err = os.RemoveAll(home); err == nil {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if err != nil {
+		a.Log("Old Syncthing key not removed: " + err.Error())
+	}
+	a.Restart()
+	return true
+}
+
+// forgetGroup: disconnect from every member (and from a device a join goes through) and remove
+// everything of the group from disk and state. The caller saves the state.
+func (a *Agent) forgetGroup(state *State) {
 	old := map[string]bool{}
 	for id := range a.ReadNodes() {
 		old[id] = true
@@ -503,27 +559,68 @@ func (a *Agent) finishSwitch(state State) {
 	}
 	state.Founder, a.S.Founder = false, false
 	state.Bootstrap = []reconcile.Bootstrap{}
-	state.JoinCode, state.AccountJoin = "", false
-	if sw.ID != "" {
-		state.Bootstrap = []reconcile.Bootstrap{{ID: sw.ID, Address: sw.Address}}
-		state.JoinCode = sw.Secret
-	}
+	state.JoinCode, state.AccountJoin, state.JoinRequested = "", false, ""
 	state.Leaving, state.Removed = false, false
 	state.Excluded, state.InviteCodes, state.Retired, state.Recovering = nil, nil, nil, nil
-	state.RTRequests, state.Switching = nil, nil
+	state.RTRequests = nil
+}
+
+// CancelJoin: stop a join that has not been admitted yet – the device is then in no group,
+// as before. A join after leaving the old group only drops the new group.
+func (a *Agent) CancelJoin() error {
+	state := LoadState(a.S)
+	if sw := state.Switching; sw != nil {
+		if sw.ID == "" {
+			return uerr("No join in progress")
+		}
+		sw.ID, sw.Address, sw.Secret = "", "", ""
+		if err := SaveState(a.S, state); err != nil {
+			return err
+		}
+		a.Log("Join cancelled")
+		return nil
+	}
+	if a.wasMember() {
+		return uerr("This device has already been admitted – use “Leave group” instead")
+	}
+	if len(state.Bootstrap) == 0 {
+		return uerr("No join in progress")
+	}
+	a.forgetGroup(&state)
 	if err := SaveState(a.S, state); err != nil {
-		a.Log("Leaving the group failed: " + err.Error())
-		return
+		return err
 	}
-	a.mu.Lock()
-	a.removedSelf = nil
-	a.mu.Unlock()
-	if sw.ID != "" {
-		a.Log(fmt.Sprintf("Left group “%s” – joining the new group via %s", sw.From, model.Short(sw.ID)))
-	} else {
-		a.Log(fmt.Sprintf("Left group “%s” – this device is in no group now", sw.From))
-	}
+	a.Log("Join cancelled") // old rejections are ignored: a new join gets a new JoinRequested
 	a.Wake()
+	return nil
+}
+
+// joinStatus: progress of a join that has not been admitted yet, for the web UI (nil: none).
+// Phases: leaving (the old group), connecting (to the member), admitting (connected, waiting
+// to be admitted and for the group data).
+func (a *Agent) joinStatus(nodes model.Nodes, state State, connected map[string]bool) jsonx.Map {
+	if sw := state.Switching; sw != nil {
+		if sw.ID == "" {
+			return nil
+		}
+		return jsonx.Map{"phase": "leaving", "via": model.Short(sw.ID), "since": sw.Since}
+	}
+	for id := range nodes {
+		if id != a.Me {
+			return nil // admitted
+		}
+	}
+	if len(state.Bootstrap) == 0 || state.Removed {
+		return nil
+	}
+	phase, via := "connecting", model.Short(state.Bootstrap[0].ID)
+	for _, b := range state.Bootstrap {
+		if connected[b.ID] {
+			phase, via = "admitting", model.Short(b.ID)
+		}
+	}
+	return jsonx.Map{"phase": phase, "via": via, "since": state.JoinRequested,
+		"code": state.JoinCode != "", "error": a.JoinRejectedWarning()}
 }
 
 // leftByOthers: another device of my account removed this one, or an older version left the
@@ -571,7 +668,7 @@ func (a *Agent) SetLeaving(leaving bool) error {
 }
 
 var allowedPrefs = map[string]bool{"sources": true, "keep_days": true, "storages": true,
-	"donate_gb": true, "bandwidth": true, "availability": true}
+	"donate_gb": true, "bandwidth": true, "availability": true, "no_update_check": true}
 
 // UpdatePrefs: settings from the web UI.
 func (a *Agent) UpdatePrefs(data jsonx.Map) (prefs.Data, error) {
