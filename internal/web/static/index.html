@@ -1021,6 +1021,14 @@ function joiningTo(s) {
   return s.bootstrap?.[0]?.name || s.join.via;
 }
 
+// MeshDisk version of a member – highlighted when it differs from this device's
+function versionText(n) {
+  if (!n.version) return `<span title="Version not reported">MeshDisk ?</span>`;
+  const other = !n.me && n.version !== last.version;
+  return other ? `<span style="color:var(--warn)" title="${esc(`This device runs ${last.version}`)}">MeshDisk ${esc(n.version)}</span>`
+    : `<span>MeshDisk ${esc(n.version)}</span>`;
+}
+
 // member card in the group view
 function memberCard(n, scale) {
   // "active" only says: a sign of life in the last 24 h – "online" only while connected
@@ -1032,7 +1040,7 @@ function memberCard(n, scale) {
   const holds = n.holds.filter(h => h !== n.name);
   return `<div class="card member${n.me ? " me" : ""}">
     <div class="top">${avatar(n.name, true, true)}<div class="grow"><h3>${esc(n.name)}${n.me ? ' <span class="chip ok">me</span>' : ""}</h3>
-      <div class="small muted">${n.availability === "irregular" ? "sometimes off" : "always on"}</div></div></div>
+      <div class="small muted"><span>${n.availability === "irregular" ? "sometimes off" : "always on"}</span><span> · </span>${versionText(n)}</div></div></div>
     <div class="avs"><span class="chip ${cls}">${label}${seen}</span>${n.leaving ? '<span class="chip warn">leaving</span>' : ""}${n.excluded ? '<span class="chip warn" title="no connection, no copies in either direction">excluded by you</span>' : ""}${n.excludes_me ? '<span class="chip warn" title="holds nothing for you, accepts nothing from you">excludes you</span>' : ""}</div>
     ${holds.length ? `<div class="small"><span class="muted">holds copies of</span> ${holds.map(h => h === last.me.name ? `<span class="chip me">${esc(h)}</span>` : esc(h)).join(", ")}</div>` : ""}
     <div><div class="legend"><span><i class="sw prov"></i>provides (used)</span><span><i class="sw stor"></i>backs up at others</span></div>${storageBars(n, scale)}</div>

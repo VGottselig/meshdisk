@@ -576,7 +576,8 @@
   "(recovery key and devices of the group)": "(Notfall-Schlüssel und Geräte der Gruppe)",
   "After losing your devices: install MeshDisk, choose “Replace a lost device” and enter the emergency code (or scan the QR code with your phone and paste the text). Keep this card as safe as the key – it opens your backups.": "Nach dem Verlust deiner Geräte: MeshDisk installieren, „Verlorenes Gerät ersetzen“ wählen und den Notfallcode eingeben (oder den QR-Code mit dem Handy scannen und den Text einfügen). Bewahre die Karte so sicher auf wie den Schlüssel – sie öffnet deine Sicherungen.",
   "This device is in no group yet – the emergency card names devices of the group": "Dieses Gerät ist noch in keiner Gruppe – die Notfallkarte nennt Geräte der Gruppe",
-  "Invalid emergency code – check it or enter just the recovery key": "Ungültiger Notfallcode – prüfe ihn oder gib nur den Notfall-Schlüssel ein"
+  "Invalid emergency code – check it or enter just the recovery key": "Ungültiger Notfallcode – prüfe ihn oder gib nur den Notfall-Schlüssel ein",
+  "Version not reported": "Version nicht gemeldet"
  },
  "patterns": [
   [
@@ -1390,6 +1391,10 @@
   [
    "{1} ({2}) belongs to the account of {3} - invited automatically",
    "{1} ({2}) gehört zum Konto von {3} – automatisch eingeladen"
+  ],
+  [
+   "This device runs {1}",
+   "Dieses Gerät hat {1}"
   ]
  ]
 }

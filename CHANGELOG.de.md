@@ -3,6 +3,13 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.6.1 (noch nicht veröffentlicht)
+
+### Neu
+- **Versionen in der Gruppenansicht:** Jedes Mitglied zeigt, welche MeshDisk-Version es hat;
+  eine andere Version als auf diesem Gerät ist hervorgehoben – so siehst du, wer noch
+  aktualisieren muss.
+
 ## 0.6.0 (2026-12-13)
 
 **Alle Geräte der Gruppe aktualisieren:** Geräte weisen ihr Konto und Einladungen jetzt mit
