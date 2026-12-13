@@ -3,7 +3,7 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
-## 0.6.0 (noch nicht veröffentlicht)
+## 0.6.0 (2026-12-13)
 
 **Alle Geräte der Gruppe aktualisieren:** Geräte weisen ihr Konto und Einladungen jetzt mit
 Signaturen nach; ältere Versionen verstehen sie nicht (Kontogeräte, Einladungscodes und die

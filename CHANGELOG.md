@@ -4,7 +4,7 @@ What changed in each MeshDisk version. The app shows this list under Settings â†
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here â€“ the pipeline
 takes it as the release notes on GitHub.
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-13)
 
 **Update all devices of the group:** devices now prove their account and invitations with
 signatures; older versions do not understand them (account devices, invite codes and the
