@@ -293,10 +293,10 @@ func (a *Agent) OwnRepos() map[string]prefs.Source {
 // PlanOwnRepos: own folders as the reconciliation needs them.
 func (a *Agent) PlanOwnRepos() map[string]reconcile.OwnRepo {
 	out := map[string]reconcile.OwnRepo{}
+	nodes := a.ReadNodes()
 	for fid, src := range a.OwnRepos() {
 		rw := writableDir(src.Path)
-		plain := append([]string(nil), src.Share...)
-		sort.Strings(plain)
+		plain := a.SourceShareDevices(nodes, src)
 		ftype := "sendonly" // share with own devices in both directions, otherwise send only
 		if len(plain) > 0 && rw {
 			ftype = "sendreceive"

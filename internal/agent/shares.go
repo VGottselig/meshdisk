@@ -6,6 +6,11 @@ package agent
 // directions (Syncthing sendreceive; if the folder is mounted read-only, send only). Own
 // devices are other MeshDisk devices of my account (proven via the recovery key) and devices
 // with Syncthing only that the user added by ID. Nobody else gets plain text.
+//
+// MeshDisk devices of the account need no setting on the device that backs the folder up:
+// every backed-up folder is offered to all of them, and whichever device accepts an offer
+// subscribes to it (it lists the folder among its shares) – the backing-up device then shares
+// the folder with it. Devices with Syncthing only are chosen per folder (Source.Share).
 
 import (
 	"fmt"
@@ -49,19 +54,14 @@ func (a *Agent) PublishedShares() map[string]model.ShareEntry {
 	key := realtime.AccountNameKey(a.S.RecoveryKey)
 	out := map[string]model.ShareEntry{}
 	p := a.Prefs.Get()
+	siblings := a.AccountSiblings(nodes)
 	for _, src := range p.Sources {
-		if len(src.Share) == 0 {
-			continue
+		if len(siblings) == 0 {
+			break
 		}
+		// offered to every device of the account; each one decides itself
 		fid := a.ShareFID(src)
-		devs := []string{}
-		for _, d := range src.Share {
-			if sib[d] {
-				devs = append(devs, d)
-			}
-		}
-		sort.Strings(devs)
-		out[fid] = model.ShareEntry{Devices: devs,
+		out[fid] = model.ShareEntry{Devices: append([]string{}, siblings...),
 			Name: realtime.SealName(filepath.Base(src.Path), fid, key)}
 	}
 	for _, x := range p.Received {
@@ -70,6 +70,26 @@ func (a *Agent) PublishedShares() map[string]model.ShareEntry {
 		}
 	}
 	return out
+}
+
+// ShareSubscribers: devices of my account that accepted my folder fid (they list it among
+// their shares).
+func (a *Agent) ShareSubscribers(nodes model.Nodes, fid string) []string {
+	out := []string{}
+	for _, d := range a.AccountSiblings(nodes) {
+		if _, ok := nodes[d].Shares[fid]; ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// SourceShareDevices: who gets a backed-up folder as plain text – devices of my account that
+// subscribed to it and the devices chosen for it in the settings (Syncthing only; devices of
+// the account ticked by older versions stay as they are).
+func (a *Agent) SourceShareDevices(nodes model.Nodes, src prefs.Source) []string {
+	return uniqSorted(append(append([]string{}, src.Share...),
+		a.ShareSubscribers(nodes, a.ShareFID(src))...))
 }
 
 // ShareExtOK: devices with Syncthing only that have not since become a member of another
@@ -283,9 +303,9 @@ func (a *Agent) ShareRows(nodes model.Nodes) []jsonx.Map {
 	p := a.Prefs.Get()
 	var items []item
 	for _, src := range p.Sources {
-		if len(src.Share) > 0 {
+		if devs := a.SourceShareDevices(nodes, src); len(devs) > 0 {
 			items = append(items, item{a.ShareFID(src), src.Path, filepath.Base(src.Path),
-				src.Share, "source", src.SharedBefore})
+				devs, "source", src.SharedBefore})
 		}
 	}
 	for _, x := range p.Received {
@@ -476,4 +496,18 @@ func (a *Agent) ShareLeave(fid string) error {
 	a.Log("Share " + x.Label + " stopped - the files in " + x.Path + " are kept")
 	a.Wake()
 	return nil
+}
+
+// uniqSorted: sorted, without duplicates and empty entries.
+func uniqSorted(list []string) []string {
+	set := map[string]bool{}
+	out := []string{}
+	for _, x := range list {
+		if x != "" && !set[x] {
+			set[x] = true
+			out = append(out, x)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

@@ -147,6 +147,14 @@ A member can run several devices, e.g. the PC (backs up, sometimes off) and a NA
 (provides storage, always on). All devices of an account have the same recovery key; for the
 second device you choose "Another device for my account" in the wizard and enter it.
 
+- Finding the group: in the local network without an invite code. Every member announces itself
+  every 30 s by UDP broadcast on port 22027 (`meshdisk`, `account`, `device`, `name`, `proof` =
+  `account_proof` of that device). A device that took over a key and is in no group yet
+  (`key_adopted`) listens, checks the proof and joins through that device like a copied config
+  folder does (`account_join`, bootstrap); the device advertises its own proof and is invited
+  (`AcceptPendingDevices`). A copied announcement only points at the real device. Outside the
+  local network (or in a container without `network_mode: host`) an invite code is needed.
+
 - Node file: `account` (public account ID derived from the key), `account_proof` (HMAC over
   the own device ID, only verifiable with the key) and `account_devices` (devices whose proof
   this device has checked).
@@ -166,9 +174,14 @@ A backed-up folder can additionally be shared with own devices: there it is kept
 files and synced in both directions (Syncthing `sendreceive`, **unencrypted**). Only what is
 backed up can be shared – the backup still lies encrypted at other accounts.
 
-- Settings: per source `share` (device IDs) and `share_id` (`md-share-<random>`, stays the same
-  when unticking and ticking again); `shared_before` remembers deselected devices for the
-  notice when reconnecting.
+- **Devices of the own account choose themselves:** every backed-up folder is offered to all
+  proven devices of the account (node file `shares`). Accepting one (`received`) lists it among
+  that device's own `shares`; the backing-up device sees that subscription and shares the folder
+  with it. Nothing to set on the backing-up device; *Stop* on the other one ends it again.
+- Settings: per source `share` (device IDs – devices with Syncthing only; devices of the account
+  ticked by older versions stay) and `share_id` (`md-share-<random>`, stays the same when
+  unticking and ticking again); `shared_before` remembers deselected devices for the notice when
+  reconnecting.
 - Allowed devices: **proven devices of the own account** (`account_proof`) and devices with
   Syncthing only added by the user (`share_devices`). Checked when saving and again during
   reconciliation (`OwnDevices`): other accounts never get plain text.
@@ -176,7 +189,8 @@ backed up can be shared – the backup still lies encrypted at other accounts.
   repositories. An ID that is a member of the group is rejected; if it later becomes one at
   another account, it no longer gets shares (notice). They do not count for detecting copied
   devices.
-- Node file: `shares: {id: {devices: [device IDs of the own account], name: …}}` – opaque ID;
+- Node file: `shares: {id: {devices: [device IDs of the own account], name: …}}` – opaque ID
+  (an accepted share appears with its ID and no devices = subscription);
   the folder name is encrypted with a key derived from the recovery key, so only devices of the
   account can read it. Devices with Syncthing only are not listed.
 - Another MeshDisk device of the account accepts a share (`received`) into a new or empty,

@@ -45,5 +45,6 @@ func Start(s *config.Settings) (*agent.Agent, error) {
 		return nil, err
 	}
 	a.ConfigureSyncthingGUI()
+	go a.RunLAN() // find devices of the account in the local network (agent/lanfind.go)
 	return a, nil
 }

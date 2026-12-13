@@ -165,15 +165,21 @@ services:
   someone* (valid once, 7 days) and sends it to you. You paste it in the wizard and are
   admitted automatically as soon as the member is online. Without a code it also works via the
   device IDs – then in both directions.
+- **Another device of your own:** choose *Another device for my account* in the wizard and
+  enter your recovery key. In the same local network your other devices find it and take it
+  into the group by themselves (UDP broadcast on port 22027; a container needs
+  `network_mode: host` for that). Elsewhere you paste an invite code from one of your devices.
 - **Restarts and updates:** all settings are in `data/config` and survive restarts, even
   recreating the container. The wizard only starts as long as no recovery key is stored.
-- **Share with your own devices (sync):** every backed-up folder can additionally be shared with
-  your own devices under *What to back up*. There it is kept as normal files and synced in both
-  directions – like OneDrive, only without a cloud. Only what is backed up can be shared.
-  - **Which devices:** MeshDisk devices of your account are available automatically. Devices
-    running only Syncthing (laptop, tablet …) are added with their device ID under *Settings →
-    Own devices for sharing*. Other members of the group never get plain text; their device IDs
-    are rejected.
+- **Your folders on your other devices (sync):** every backed-up folder can additionally be kept
+  on your own devices as normal files, synced in both directions – like OneDrive, only without a
+  cloud. Only what is backed up can be shared.
+  - **MeshDisk devices of your account** see the folders of each other automatically and pick
+    under *My folders* which ones they take – nothing to set up on the device that backs them up.
+    The plain files come from that device, so it has to be reachable for syncing.
+  - **Devices running only Syncthing** (laptop, tablet …) are added with their device ID under
+    *Settings → Own devices for sharing* and ticked per folder under *What to back up*. Other
+    members of the group never get plain text; their device IDs are rejected.
   - **Connecting:** add the device, add this device in Syncthing there, tick it under *What to
     back up* and save, then accept the offer there – preferably into an empty folder. Another
     MeshDisk device of your account shows the offer in the overview.

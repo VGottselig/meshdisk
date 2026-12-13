@@ -497,3 +497,29 @@ func TestLeavingReleasesWhenEnoughCopiesElsewhere(t *testing.T) {
 		t.Fatal("leaving: DORA leaves too, only BERND stays")
 	}
 }
+
+// A device that holds the encrypted copy of a folder it subscribed to (an own device, placed
+// there before the accounts were confirmed) drops the copy once it is no longer assigned; while
+// it is, the share waits.
+func TestShareReplacesHeldEncryptedCopy(t *testing.T) {
+	const fid = "md-repo-pc-abc"
+	st := map[string]jsonx.Map{fid: folder(fid, Encrypted, "/data/hold/md-repo-pc-abc")}
+	shares := map[string]Share{fid: {"/sources/Fotos", "Fotos", "sendreceive", []string{"PC"}}}
+	in := Input{Me: "ME", StPassword: "secret", MeshDir: "/data/mesh", HoldRoots: []string{"/data/hold"},
+		StFolders: st, Shares: shares, OwnDevices: map[string]bool{"PC": true},
+		Placement: map[string][]string{fid: {"ME"}}}
+	p := Make(in)
+	if _, ok := specs(p)[fid]; ok || len(p.Remove) != 0 {
+		t.Fatalf("assigned copy touched: %+v %+v", specs(p)[fid], p.Remove)
+	}
+	in.Placement = map[string][]string{fid: {}}
+	p = Make(in)
+	if _, ok := specs(p)[fid]; ok || len(p.Remove) != 1 || p.Remove[0].ID != fid ||
+		p.Remove[0].DeletePath != "/data/hold/md-repo-pc-abc" {
+		t.Fatalf("copy not replaced: %+v", p.Remove)
+	}
+	delete(st, fid) // next run: the share is set up
+	if s := specs(Make(in))[fid]; s.Type != "sendreceive" || s.Path != "/sources/Fotos" {
+		t.Fatalf("share not set up: %+v", s)
+	}
+}

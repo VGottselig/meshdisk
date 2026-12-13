@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -1069,5 +1070,86 @@ func TestFinishSetupWithoutRecoveryConfirmation(t *testing.T) {
 	}
 	if a.S.ReadSecrets().Confirmed() {
 		t.Fatal("finishing the setup must not confirm the recovery key")
+	}
+}
+
+// Every backed-up folder is offered to the devices of the account without any setting; it is
+// shared with a device once that device accepted it, and no longer when it stops.
+func TestFolderOfferedToAccountAndSharedOnSubscription(t *testing.T) {
+	r := newShareRig(t)
+	a := r.a
+	if _, err := a.UpdatePrefs(jsonx.Map{"sources": []any{jsonx.Map{"path": r.photos}}}); err != nil {
+		t.Fatal(err)
+	}
+	fid := a.ShareFID(a.Prefs.Get().Sources[0])
+	if e, ok := a.PublishedShares()[fid]; !ok || !reflect.DeepEqual(e.Devices, []string{"PC"}) || e.Name == "" {
+		t.Fatalf("not offered: %+v", e)
+	}
+	if own := a.PlanOwnRepos()[fid]; len(own.Plain) != 0 || own.Type != "sendonly" {
+		t.Fatalf("shared before anyone accepted: %+v", own)
+	}
+	// PC accepts: it lists the folder among its shares
+	pc := r.nodes["PC"]
+	pc.Shares = map[string]model.ShareEntry{fid: {Devices: []string{}}}
+	r.nodes["PC"] = pc
+	if own := a.PlanOwnRepos()[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) || own.Type != "sendreceive" {
+		t.Fatalf("not shared after accepting: %+v", own)
+	}
+	if rows := a.ShareRows(r.nodes); len(rows) == 0 || jsonx.Str(rows[0]["kind"]) != "source" {
+		t.Fatalf("share not listed: %v", rows)
+	}
+	// a stranger listing the folder gets nothing
+	r.nodes["STRANGER"] = model.Node{ID: "STRANGER", Shares: map[string]model.ShareEntry{fid: {}}}
+	if own := a.PlanOwnRepos()[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) {
+		t.Fatalf("stranger subscribed: %+v", own)
+	}
+	// PC stops
+	pc.Shares = nil
+	r.nodes["PC"] = pc
+	if own := a.PlanOwnRepos()[fid]; len(own.Plain) != 0 {
+		t.Fatalf("still shared after stopping: %+v", own)
+	}
+}
+
+// A device that took over the recovery key joins through a device of its account it hears in
+// the local network – only with a valid proof, and only while it is in no group.
+func TestLANAnnouncementJoinsAccountDevice(t *testing.T) {
+	other := strings.Repeat("B", 56)
+	a, _ := newAgent(t, t.TempDir(), "laptop", "ME")
+	a.ReadNodes = func() model.Nodes { return model.Nodes{} }
+	key := a.S.RecoveryKey
+	packet := func(dev, proof, account string) []byte {
+		b, _ := json.Marshal(lanAnnouncement{MeshDisk: 1, Account: account, Device: dev, Name: "pc", Proof: proof})
+		return b
+	}
+	good := packet(other, config.AccountProof(key, other), config.AccountID(key))
+	if a.HandleLANAnnouncement(good) {
+		t.Fatal("joined without having taken over a key")
+	}
+	if err := a.SetRecoveryKey(key); err != nil {
+		t.Fatal(err)
+	}
+	if !a.lanSearching() {
+		t.Fatal("not searching after taking over the key")
+	}
+	for _, bad := range [][]byte{
+		packet(other, config.AccountProof(key, "SOMEONEELSE"), config.AccountID(key)), // proof of another device
+		packet(other, "forged", config.AccountID(key)),
+		packet("ME", config.AccountProof(key, "ME"), config.AccountID(key)), // myself
+		[]byte("garbage"),
+	} {
+		if a.HandleLANAnnouncement(bad) {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
+	if !a.HandleLANAnnouncement(good) {
+		t.Fatal("device of the account not taken")
+	}
+	st := LoadState(a.S)
+	if !st.AccountJoin || len(st.Bootstrap) != 1 || st.Bootstrap[0].ID != other || a.lanSearching() {
+		t.Fatalf("state = %+v", st)
+	}
+	if a.HandleLANAnnouncement(good) { // already joining: nothing more
+		t.Fatal("taken twice")
 	}
 }

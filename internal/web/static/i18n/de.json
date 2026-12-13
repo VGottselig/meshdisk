@@ -9,7 +9,6 @@
   "Address (optional, e.g. tcp://host:22000)": "Adresse (optional, z. B. tcp://host:22000)",
   "All": "Alle",
   "All good: every folder is fully stored with the others.": "Alles in Ordnung: alle Ordner liegen vollständig bei den anderen.",
-  "The easiest way: create an invite code on your other device (": "Am einfachsten erzeugst du auf deinem anderen Gerät einen Einladungscode (",
   "Show": "Anzeigen",
   "On that device, add this device in Syncthing:": "Auf dem Gerät in Syncthing dieses Gerät hinzufügen:",
   "Bandwidth": "Bandbreite",
@@ -26,7 +25,6 @@
   "Your recovery key": "Dein Notfall-Schlüssel",
   "Your data is backed up encrypted with other members of your group – in return you provide storage for their backups. The others only ever see encrypted blocks of your data.": "Deine Daten werden verschlüsselt bei anderen Mitgliedern deiner Gruppe gesichert – und du stellst im Gegenzug Speicher für deren Sicherungen bereit. Die anderen sehen von deinen Daten nur verschlüsselte Blöcke.",
   "The wizard asks in a few steps for:": "Der Assistent fragt in wenigen Schritten ab:",
-  "The folder is also kept as normal files on these devices of yours, synced in both directions": "Der Ordner liegt zusätzlich als normale Dateien auf diesen eigenen Geräten, in beide Richtungen abgeglichen",
   "The settings were changed. Save?": "Die Einstellungen wurden geändert. Speichern?",
   "The copy:": "Die Kopie:",
   "Back up this folder": "Diesen Ordner sichern",
@@ -57,11 +55,8 @@
   "Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.": "Erzeuge einen Einladungscode und schick ihn dem neuen Mitglied. Es fügt ihn bei sich ein und wird automatisch aufgenommen. Der Code gilt einmal und 7 Tage.",
   "A new recovery key is created for your account.": "Es wird ein neuer Notfall-Schlüssel für dein Konto erzeugt.",
   "Version": "Fassung",
-  "Shares from your other devices": "Freigaben deiner anderen Geräte",
-  "Share with": "Freigeben für",
   "Device ID (XXXXXXX-XXXXXXX-…)": "Geräte-ID (XXXXXXX-XXXXXXX-…)",
   "Only what is added here is backed up – not everything that is mounted. You can choose folders under": "Gesichert wird nur, was hier hinzugefügt ist – nicht alles, was eingebunden ist. Wählbar sind Ordner unter",
-  "Backed-up folders can additionally be shared with your own devices under": "Gesicherte Ordner lassen sich unter",
   "Changed and deleted files can be restored for this long.": "Geänderte und gelöschte Dateien lassen sich so lange wiederherstellen.",
   "Enter your account's recovery key. You'll find it in your password manager or on your other device under": "Gib den Notfall-Schlüssel deines Kontos ein. Du findest ihn in deinem Passwortmanager oder auf deinem anderen Gerät unter",
   "Give a member your device ID so they can invite you:": "Gib einem Mitglied deine Geräte-ID, damit es dich einlädt:",
@@ -166,7 +161,6 @@
   "how much storage you provide for the others.": "wie viel Speicher du für die anderen bereitstellst.",
   ". Nobody in the group can recover it.": "wieder an deine Daten. Niemand in der Gruppe kann ihn wiederherstellen.",
   "e.g. Family": "z. B. Familie",
-  ": there they are kept as normal files and synced in both directions. Other members of the group never get them. MeshDisk devices of your account are available automatically; devices running only Syncthing are added here.": "zusätzlich für eigene Geräte freigeben: Dort liegen sie als normale Dateien und werden in beide Richtungen abgeglichen. Andere Mitglieder der Gruppe bekommen sie nie. MeshDisk-Geräte deines Kontos stehen automatisch zur Auswahl; Geräte, auf denen nur Syncthing läuft, trägst du hier ein.",
   "Apply": "Übernehmen",
   "Takes over your previous key so your old backups stay readable.": "Übernimmt deinen bisherigen Schlüssel, damit deine alten Sicherungen lesbar bleiben.",
   "Overview": "Übersicht",
@@ -181,7 +175,6 @@
   "% · of": "% · von",
   "(size × copies)": "(Größe × Kopien)",
   "Cancel": "Abbrechen",
-  "Put into": "Ablegen in",
   "The easiest way: get an invite code from another member (": "Am einfachsten lässt du dir von einem anderen Mitglied einen Einladungscode geben (",
   "Requested": "Angefordert",
   "This storage location holds copies for others. They will be moved to other locations or members. Continue?": "Auf diesem Speicherort liegen Kopien anderer. Sie werden auf andere Orte bzw. Mitglieder verschoben. Fortfahren?",
@@ -256,7 +249,6 @@
   "now a member of another account – blocked": "jetzt Mitglied eines anderen Kontos – gesperrt",
   "no connection to the agent": "keine Verbindung zum Agenten",
   "loading versions …": "lade Fassungen …",
-  "new or empty folder, mounted writable": "neuer oder leerer Ordner, schreibbar eingebunden",
   "no longer available": "nicht mehr vorhanden",
   "not connected": "nicht verbunden",
   "mounted read-only (:ro) – changes from there do not come back": "nur lesbar eingebunden (:ro) – Änderungen von dort kommen nicht zurück",
@@ -546,7 +538,21 @@
   "Update check not available": "Update-Prüfung nicht verfügbar",
   "The copies you hold for the others are deleted here. The others count on a device dropping out at any time and make new copies among themselves.": "Die Kopien, die du für die anderen hältst, werden hier gelöscht. Die anderen rechnen jederzeit mit einem Ausfall und legen untereinander neue Kopien an.",
   "The others are told if one of them is reachable (at most 10 seconds). Then you can join another group here.": "Die anderen werden informiert, wenn einer von ihnen erreichbar ist (höchstens 10 Sekunden). Danach kannst du hier einer anderen Gruppe beitreten.",
-  "You left the group.": "Du hast die Gruppe verlassen."
+  "You left the group.": "Du hast die Gruppe verlassen.",
+  "Also on": "Auch auf",
+  "Your other MeshDisk devices pick for themselves which of these folders they keep as normal files, synced in both directions. Devices running only Syncthing are ticked here.": "Deine anderen MeshDisk-Geräte wählen selbst, welche dieser Ordner sie als normale Dateien behalten – in beide Richtungen abgeglichen. Geräte nur mit Syncthing werden hier angehakt.",
+  "offered to your devices": "deinen Geräten angeboten",
+  "Your other devices can take it under My folders": "Deine anderen Geräte können ihn unter „Meine Ordner“ übernehmen",
+  "Folders of your other devices": "Ordner deiner anderen Geräte",
+  "Take any of them onto this device: kept here as normal files and synced in both directions with the device that backs it up.": "Übernimm beliebige davon auf dieses Gerät: Sie liegen hier als normale Dateien und werden in beide Richtungen mit dem Gerät abgeglichen, das sie sichert.",
+  "Sync here": "Hierher synchronisieren",
+  "new or empty folder, writable": "neuer oder leerer Ordner, schreibbar",
+  "Your MeshDisk devices see the backed-up folders of each other automatically and pick under": "Deine MeshDisk-Geräte sehen die gesicherten Ordner der anderen automatisch und wählen unter",
+  "which ones they keep as normal files, synced in both directions – nothing to set up here. Other members of the group never get them. Devices running only Syncthing are added here and then ticked per folder under": "selbst aus, welche sie als normale Dateien behalten – in beide Richtungen abgeglichen, hier ist nichts einzustellen. Andere Mitglieder der Gruppe bekommen sie nie. Geräte nur mit Syncthing trägst du hier ein und hakst sie dann pro Ordner an unter",
+  "Otherwise create an invite code on your other device (": "Sonst erzeugst du auf deinem anderen Gerät einen Einladungscode (",
+  "⏳ Searching the local network for your other devices – one that is switched on there takes this device into the group by itself.": "⏳ Suche im lokalen Netz nach deinen anderen Geräten – ein eingeschaltetes nimmt dieses Gerät von selbst in die Gruppe auf.",
+  "Your other devices in the same local network take this device into the group by themselves.": "Deine anderen Geräte im selben lokalen Netz nehmen dieses Gerät von selbst in die Gruppe auf.",
+  "Searching the local network for your other devices …": "Suche im lokalen Netz nach deinen anderen Geräten …"
  },
  "patterns": [
   [
@@ -954,10 +960,6 @@
    "„{1}“ gibt es in der Gruppe schon"
   ],
   [
-   "{1} shares the folder {2} with you.",
-   "{1} gibt dir den Ordner {2} frei."
-  ],
-  [
    "Bandwidth: up {1} / down {2} Mbit/s{3}",
    "Bandbreite: hoch {1} / runter {2} Mbit/s{3}"
   ],
@@ -976,10 +978,6 @@
   [
    "· default {1} copies per folder",
    "· Standard {1} Kopien pro Ordner"
-  ],
-  [
-   "shares the folder {1} with you.",
-   "gibt dir den Ordner {1} frei."
   ],
   [
    "Invited, not yet connected: {1}",
@@ -1324,6 +1322,14 @@
   [
    "⏳ Connecting to {1} … this can take a few minutes.",
    "⏳ Verbindung zu {1} wird aufgebaut … das kann ein paar Minuten dauern."
+  ],
+  [
+   "Found {1} (your account) in the local network – joining the group through it",
+   "{1} (dein Konto) im lokalen Netz gefunden – Beitritt zur Gruppe darüber"
+  ],
+  [
+   "Searching the local network not possible (UDP {1}): {2} – use an invite code",
+   "Suche im lokalen Netz nicht möglich (UDP {1}): {2} – bitte einen Einladungscode nutzen"
   ]
  ]
 }

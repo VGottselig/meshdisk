@@ -345,9 +345,41 @@ func Make(in Input) Plan {
 		}
 	}
 
+	// data is deleted only in storage locations for copies (used by 4c and 5)
+	var roots []string
+	for _, r := range in.HoldRoots {
+		roots = append(roots, filepath.Clean(r)+string(filepath.Separator))
+	}
+	deletable := func(path string) string { // delete data only in storage locations for copies
+		if path == "" {
+			return ""
+		}
+		norm := filepath.Clean(path)
+		for _, r := range roots {
+			if strings.HasPrefix(norm, r) {
+				return path
+			}
+		}
+		return ""
+	}
+
 	// 4c) shares: plain text, exclusively to own devices
 	for _, fid := range sortedKeys(in.Shares) {
 		sh := in.Shares[fid]
+		if cur, ok := in.StFolders[fid]; ok && st.S(cur, "type") == Encrypted {
+			// this device holds the encrypted copy of the very folder it subscribed to (placed
+			// here before both devices had confirmed each other as one account). One folder ID
+			// cannot be both: while the copy is still assigned here the share waits; otherwise
+			// the copy goes – a copy in the own house is no backup anyway – and the share is set
+			// up in the next run.
+			if tgts, placed := in.Placement[fid]; placed && contains(tgts, in.Me) {
+				p.Log = append(p.Log, fid+": accepted share waits – this device still holds the encrypted copy")
+			} else {
+				p.Remove = append(p.Remove, Removal{fid, deletable(st.S(cur, "path")),
+					"encrypted copy replaced by the accepted share"})
+			}
+			continue
+		}
 		devs := map[string]string{}
 		for _, d := range sh.Devices {
 			if in.OwnDevices[d] && d != in.Me {
@@ -387,22 +419,6 @@ func Make(in Input) Plan {
 	}
 
 	// 5) clean up + enforce encryption
-	var roots []string
-	for _, r := range in.HoldRoots {
-		roots = append(roots, filepath.Clean(r)+string(filepath.Separator))
-	}
-	deletable := func(path string) string { // delete data only in storage locations for copies
-		if path == "" {
-			return ""
-		}
-		norm := filepath.Clean(path)
-		for _, r := range roots {
-			if strings.HasPrefix(norm, r) {
-				return path
-			}
-		}
-		return ""
-	}
 
 	// 4b) recovery: receive copies of a lost device of my account. The holders are
 	// "untrusted" for me -> with folder password, Syncthing decrypts on receipt. Receive

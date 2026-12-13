@@ -6,6 +6,13 @@ Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 ## 0.5.3 (noch nicht veröffentlicht)
 
 ### Neu
+- **Deine Ordner auf deinen anderen Geräten, ohne etwas einzurichten:** Ein weiteres Gerät deines
+  Kontos sieht alle gesicherten Ordner deiner anderen Geräte und übernimmt beliebige davon als
+  normale Dateien, in beide Richtungen abgeglichen (*Meine Ordner → Ordner deiner anderen
+  Geräte*). Auf dem sichernden Gerät braucht es keinen Haken pro Ordner mehr.
+- **Ein weiteres eigenes Gerät tritt im lokalen Netz von selbst bei:** Nach Eingabe des
+  Notfall-Schlüssels findet es dort deine anderen Geräte – ohne Einladungscode. Anderswo bleibt
+  es beim Einladungscode.
 - **MSIX aktualisiert sich selbst:** Von `https://meshdisk.com/MeshDisk.appinstaller` aus
   installiert, sucht Windows bei jedem Start und im Hintergrund nach einem neuen MeshDisk und
   installiert es selbst.

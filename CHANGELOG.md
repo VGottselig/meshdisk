@@ -7,6 +7,13 @@ takes it as the release notes on GitHub.
 ## 0.5.3 (unreleased)
 
 ### New
+- **Your folders on your other devices without setting anything up:** a second device of your
+  account sees all backed-up folders of your other devices and takes whichever it wants as
+  normal files, synced in both directions (*My folders → Folders of your other devices*). The
+  device that backs them up no longer needs a tick per folder.
+- **Another device of your own joins by itself in the local network:** after entering the
+  recovery key it finds your other devices there – no invite code needed. Elsewhere the invite
+  code stays.
 - **MSIX updates itself:** installed from `https://meshdisk.com/MeshDisk.appinstaller`, Windows
   checks for a new MeshDisk at every start and in the background and installs it on its own.
 

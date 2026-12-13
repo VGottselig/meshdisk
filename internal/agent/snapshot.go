@@ -229,6 +229,8 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		"clone":             clone,
 		"syncthing_gui":     a.S.StGUIPassword != "",
 		"desktop":           a.S.Desktop,
+		"home":              desktopHome(a.S.Desktop),
+		"lan_search":        a.lanSearching(),
 		"has_group":         a.Mesh.HasGroup() || len(state.Bootstrap) > 0,
 		"switching":         state.Switching,
 		"join":              a.joinStatus(nodes, state, connected),
@@ -302,4 +304,14 @@ func (a *Agent) SetSnapshotForTest(m jsonx.Map) {
 	a.mu.Lock()
 	a.snapshot = m
 	a.mu.Unlock()
+}
+
+// desktopHome: the user's home folder in the desktop app (default place for folders taken over
+// from other devices); "" in the container.
+func desktopHome(desktop bool) string {
+	if !desktop {
+		return ""
+	}
+	h, _ := os.UserHomeDir()
+	return h
 }

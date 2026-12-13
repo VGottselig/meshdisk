@@ -120,7 +120,7 @@ func (a *Agent) AdvertiseJoin(state State, nodes model.Nodes, invites map[string
 	}
 	if joined {
 		wasAccount := state.AccountJoin
-		state.AccountJoin, state.JoinCode = false, ""
+		state.AccountJoin, state.JoinCode, state.KeyAdopted = false, "", false
 		_ = SaveState(a.S, state)
 		if wasAccount {
 			a.Log("Admitted to the group as another device of the account")
@@ -741,6 +741,11 @@ func (a *Agent) SetRecoveryKey(key string) error {
 	}
 	a.S.RecoveryKey = key
 	a.S.StPassword = config.FolderPassword(key)
+	state := LoadState(a.S)
+	state.KeyAdopted = true // look for the other devices of the account in the local network
+	if err := SaveState(a.S, state); err != nil {
+		return err
+	}
 	a.Log("Existing recovery key applied")
 	a.Wake()
 	return nil

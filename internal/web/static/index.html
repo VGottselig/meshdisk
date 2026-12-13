@@ -289,7 +289,8 @@
   </div>
   <div class="grid g3" id="folders"></div>
   <section class="card hidden" id="recvCard">
-    <h2>Shares from your other devices</h2>
+    <h2>Folders of your other devices</h2>
+    <div class="small muted" id="offerHint">Take any of them onto this device: kept here as normal files and synced in both directions with the device that backs it up.</div>
     <div id="shareOffers"></div>
     <div id="recvList"></div>
   </section>
@@ -557,7 +558,7 @@
       <button id="wzJoinBtn">Connect</button>
       </div>
     </div>
-    <div class="small hidden" id="wzAddHint" style="margin-top:8px">The easiest way: create an invite code on your other device (<em>Overview → Members → Invite someone</em>) and paste it above.<span id="wzLostHint"></span></div>
+    <div class="small hidden" id="wzAddHint" style="margin-top:8px"><span id="wzLanHint"></span>Otherwise create an invite code on your other device (<em>Overview → Members → Invite someone</em>) and paste it above.<span id="wzLostHint"></span></div>
     <div class="note" id="wzGroupState"></div>
     <div class="note hidden" id="wzRestoreState"></div>
   </section>
@@ -566,7 +567,7 @@
     <h2>What to back up – and how many copies at others?</h2>
     <div class="small muted" style="margin-bottom:8px">Every change goes to the others encrypted right away. They keep deleted and overwritten versions for the trash period – no extra space needed on your side.</div>
     <table>
-      <thead><tr><th>Folder</th><th>Copies at others</th><th>Used at others</th><th class="share-col">Share with <span class="muted" title="The folder is also kept as normal files on these devices of yours, synced in both directions">ⓘ</span></th><th></th></tr></thead>
+      <thead><tr><th>Folder</th><th>Copies at others</th><th>Used at others</th><th class="share-col">Also on <span class="muted" title="Your other MeshDisk devices pick for themselves which of these folders they keep as normal files, synced in both directions. Devices running only Syncthing are ticked here.">ⓘ</span></th><th></th></tr></thead>
       <tbody id="srcList"></tbody>
     </table>
     <div class="small muted" style="margin-top:12px">Add folder</div>
@@ -627,7 +628,7 @@
 
   <section class="card wide" id="shareDevCard">
     <h2>Own devices for sharing</h2>
-    <div class="small muted">Backed-up folders can additionally be shared with your own devices under <em>What to back up</em>: there they are kept as normal files and synced in both directions. Other members of the group never get them. MeshDisk devices of your account are available automatically; devices running only Syncthing are added here.</div>
+    <div class="small muted">Your MeshDisk devices see the backed-up folders of each other automatically and pick under <em>My folders</em> which ones they keep as normal files, synced in both directions – nothing to set up here. Other members of the group never get them. Devices running only Syncthing are added here and then ticked per folder under <em>What to back up</em>.</div>
     <div id="shareDevList" style="margin-top:8px"></div>
     <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
       <input id="shareDevName" placeholder="Device name" style="width:160px">
@@ -836,6 +837,14 @@ function shareLine(r) {
       <ul>${r.conflicts.map(c => `<li><code>${esc(c)}</code></li>`).join("")}</ul></details>` : ""}`;
 }
 let shareKey = "";
+// default target of an offered folder: next to the first folder of this device, else /sources
+function offerPath(o) {
+  const name = (o.label || "Folder").replace(/[\\/]/g, "_");
+  const first = last?.folders?.[0]?.path;
+  const base = first ? first.replace(/[\\/][^\\/]*$/, "") : last?.home || "/sources";
+  const sep = base.includes("\\") ? "\\" : "/";
+  return base + sep + name;
+}
 function renderShares(s) {
   const offers = s.share_offers || [], recv = (s.shares || []).filter(r => r.kind === "received");
   const devs = s.share_devices || [];
@@ -852,14 +861,11 @@ function renderShares(s) {
       ${d.kind === "syncthing" ? `<button class="ghost small" data-devrm="${d.id}" data-name="${esc(d.name)}">Remove</button>` : ""}</div>`).join("")
     : '<div class="small muted">No own devices yet.</div>';
   $("recvCard").classList.toggle("hidden", !offers.length && !recv.length);
-  $("shareOffers").innerHTML = offers.map(o => `<div class="banner ok" style="margin-top:8px">
-      <strong>${esc(o.from.join(", "))}</strong> shares the folder <strong>${esc(o.label || o.id)}</strong> with you.
-      <div style="margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-        <span class="small">Put into</span>
-        <input data-offerpath="${o.id}" value="/sources/${esc(o.label || "Folder")}" style="width:260px" spellcheck="false">
-        <button data-accept="${o.id}">Accept</button>
-        <span class="small muted">new or empty folder, mounted writable</span>
-      </div></div>`).join("");
+  $("offerHint").classList.toggle("hidden", !offers.length);
+  $("shareOffers").innerHTML = offers.map(o => `<div class="row" style="margin-top:8px; flex-wrap:wrap; gap:8px">
+      <div class="grow"><strong>${esc(o.label || o.id)}</strong> <span class="small muted">from ${esc(o.from.join(", "))}</span></div>
+      <input data-offerpath="${o.id}" value="${esc(offerPath(o))}" style="width:260px" spellcheck="false" title="new or empty folder, writable">
+      <button data-accept="${o.id}">Sync here</button></div>`).join("");
   $("recvList").innerHTML = recv.map(r => `<div class="folder">
       <div style="display:flex; gap:10px; align-items:baseline; flex-wrap:wrap">
         <h3>${esc(r.label)}</h3><code class="muted">${esc(r.path)}</code><span class="grow"></span>
@@ -1547,7 +1553,12 @@ function loadForm() {
 }
 function renderSources() {
   const max = Math.max(1, last.max_copies);
-  const shareDevs = (last.share_devices || []).filter(d => !d.blocked);
+  // MeshDisk devices of the account choose themselves (shown as text); only devices running
+  // Syncthing only are ticked here
+  const shareDevs = (last.share_devices || []).filter(d => !d.blocked && d.kind === "syncthing");
+  const accDevs = (last.share_devices || []).filter(d => d.kind !== "syncthing");
+  const subs = Object.fromEntries((last.shares || []).filter(r => r.kind === "source")
+    .map(r => [r.path, r.devices.filter(d => d.kind !== "syncthing").map(d => d.name)]));
   const writableOf = Object.fromEntries(last.folders.map(f => [f.path, f.writable]));
   const sizes = Object.fromEntries(last.folders.map(f => [f.path, f.size_gb]));
   $("srcList").innerHTML = form.sources.length ? form.sources.map((s, i) => {
@@ -1557,8 +1568,10 @@ function renderSources() {
     const share = s.share || [], before = s.shared_before || [];
     const ro = writableOf[s.path] === false && share.length;
     const again = share.filter(d => before.includes(d)).length;
-    const shareCell = shareDevs.length
-      ? shareDevs.map(d => `<label class="small" style="margin-right:8px; white-space:nowrap" title="${d.kind === "syncthing" ? "Device with Syncthing only" : "MeshDisk device of your account"}"><input type="checkbox" data-share="${i}" data-dev="${d.id}" ${share.includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("")
+    const accText = subs[s.path]?.length ? `<div class="small">✓ ${esc(subs[s.path].join(", "))}</div>`
+      : accDevs.length ? '<div class="small muted" title="Your other devices can take it under My folders">offered to your devices</div>' : "";
+    const shareCell = (shareDevs.length || accText)
+      ? accText + shareDevs.map(d => `<label class="small" style="margin-right:8px; white-space:nowrap" title="${d.kind === "syncthing" ? "Device with Syncthing only" : "MeshDisk device of your account"}"><input type="checkbox" data-share="${i}" data-dev="${d.id}" ${share.includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("")
         + (ro ? '<div class="small" style="color:var(--warn)">mounted read-only (:ro) – changes from there do not come back</div>' : "")
         + (again ? '<div class="small" style="color:var(--warn)">Reconnecting: anything deleted on one side in the meantime may come back from the other.</div>' : "")
       : '<span class="small muted" title="Add under “Own devices for sharing”">–</span>';
@@ -1774,6 +1787,9 @@ function renderWizardLive() {
   const others = last.nodes.filter(n => !n.me).map(n => n.name);
   const restore = wzMode() === "restore";
   $("wzAddHint").classList.toggle("hidden", wzMode() !== "add");
+  $("wzLanHint").innerHTML = last.lan_search
+    ? "⏳ Searching the local network for your other devices – one that is switched on there takes this device into the group by itself. "
+    : "Your other devices in the same local network take this device into the group by themselves. ";
   const lostRows = (last.recovery || []).filter(r => r.owner_state !== "active");
   const lost = [...new Set(lostRows.map(r => r.owner_name))];
   $("wzLostHint").innerHTML = !lost.length ? "" : `<br><strong>Does this device replace ${esc(lost.join(", "))}?</strong> After setup you fetch its backups under <em>Restore</em>.`;

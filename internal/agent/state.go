@@ -72,6 +72,9 @@ type State struct {
 	Founder     bool                  `json:"founder,omitempty"`
 	Bootstrap   []reconcile.Bootstrap `json:"bootstrap"`
 	AccountJoin bool                  `json:"account_join,omitempty"`
+	// KeyAdopted: an existing recovery key was taken over and the device was not admitted to a
+	// group since – it searches the local network for a device of its account (lanfind.go).
+	KeyAdopted  bool                  `json:"key_adopted,omitempty"`
 	JoinCode    string                `json:"join_code,omitempty"`
 	CopiedFrom  *CopiedFrom           `json:"copied_from,omitempty"`
 	Recovering  map[string]Recovering `json:"recovering,omitempty"`
