@@ -4,7 +4,7 @@ What changed in each MeshDisk version. The app shows this list under Settings â†
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here â€“ the pipeline
 takes it as the release notes on GitHub.
 
-## 0.6.1 (unreleased)
+## 0.6.1 (2026-12-13)
 
 ### New
 - **Versions in the group view:** every member shows which MeshDisk version it runs; a version
