@@ -4,7 +4,6 @@ package agent
 // settings, setup.
 
 import (
-	"crypto/hmac"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
 	"github.com/vgottselig/meshdisk/internal/model"
+	"github.com/vgottselig/meshdisk/internal/placement"
 	"github.com/vgottselig/meshdisk/internal/prefs"
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 	st "github.com/vgottselig/meshdisk/internal/syncthing"
@@ -27,10 +27,11 @@ import (
 // admitted. Whoever can check the proof (a device of the same account or the member who
 // created the invite code) sees it as an "unknown device" and invites it.
 
-// CreateInviteCode: invite code for a new member (my device ID and a secret). Whoever invites
+// CreateInviteCode: invite code for a new member – a secret and the devices of the group that
+// are most likely reachable. The group only learns the code's public key (open_invites in my
+// entry), so any member can admit the new device, also while I am offline. Whoever invites
 // while in no group founds one – with the group name given.
 func (a *Agent) CreateInviteCode(name, group string) (jsonx.Map, error) {
-	me := a.myID()
 	if err := a.Mesh.EnsureLayout(); err != nil {
 		return nil, err
 	}
@@ -51,16 +52,26 @@ func (a *Agent) CreateInviteCode(name, group string) (jsonx.Map, error) {
 			codes[k] = v
 		}
 	}
-	secret := randHex(8)
+	secret := config.NewInviteSecret()
 	expires := model.ISO(now.Add(inviteDays * 24 * time.Hour))
-	codes[secret] = InviteCode{Name: strings.TrimSpace(name), Expires: expires}
+	codes[config.InvitePublicKey(secret)] = InviteCode{Name: strings.TrimSpace(name), Expires: expires}
 	state.InviteCodes = codes
 	if err := SaveState(a.S, state); err != nil {
 		return nil, err
 	}
-	payload := map[string]string{"i": me, "s": secret}
-	if a.S.Address != "" {
-		payload["a"] = a.S.Address
+	nodes := a.ReadNodes()
+	members := a.ReachableMembers(nodes, codeMembers, false)
+	if len(members) == 0 {
+		members = []string{a.myID()} // founded just now: my entry is not written yet
+	}
+	payload := inviteCode{S: secret, M: members, A: map[string]string{}}
+	for _, id := range members {
+		if addr := a.memberAddress(nodes, id); addr != "" {
+			payload.A[id] = addr
+		}
+	}
+	if len(payload.A) == 0 {
+		payload.A = nil
 	}
 	raw, _ := json.Marshal(payload)
 	msg := "Invite code created"
@@ -68,35 +79,61 @@ func (a *Agent) CreateInviteCode(name, group string) (jsonx.Map, error) {
 		msg += " for " + n
 	}
 	a.Log(msg)
+	a.Wake() // publish the code's public key
 	return jsonx.Map{"code": "meshdisk:" + strings.TrimRight(base64.URLEncoding.EncodeToString(raw), "="),
-		"expires": expires}, nil
+		"expires": expires, "members": a.memberNames(nodes, members),
+		"none_always": !a.anyAlways(nodes, members)}, nil
 }
 
-// ParseInviteCode: (device ID, secret, address) from an invite code.
-func ParseInviteCode(code string) (string, string, string, error) {
+// inviteCode: content of an invite code.
+type inviteCode struct {
+	S string            `json:"s"`           // secret
+	M []string          `json:"m"`           // members to connect to
+	A map[string]string `json:"a,omitempty"` // their fixed addresses, if any
+}
+
+// memberAddress: fixed address a member published (or mine).
+func (a *Agent) memberAddress(nodes model.Nodes, id string) string {
+	if id == a.Me && a.S.Address != "" {
+		return a.S.Address
+	}
+	if n, ok := nodes[id]; ok && len(n.Addresses) > 0 {
+		return n.Addresses[0]
+	}
+	return ""
+}
+
+// ParseInviteCode: (members to connect to, secret) from an invite code.
+func ParseInviteCode(code string) ([]reconcile.Bootstrap, string, error) {
 	bad := uerr("Invite code is invalid or incomplete")
 	parts := strings.SplitN(strings.TrimSpace(code), ":", 2)
 	if len(parts) != 2 {
-		return "", "", "", bad
+		return nil, "", bad
 	}
-	raw := strings.TrimRight(strings.TrimSpace(parts[1]), "=")
+	raw := strings.TrimRight(strings.Join(strings.Fields(parts[1]), ""), "=")
 	b, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return "", "", "", bad
+		return nil, "", bad
 	}
-	var d struct {
-		I string `json:"i"`
-		S string `json:"s"`
-		A string `json:"a"`
+	var d inviteCode
+	if json.Unmarshal(b, &d) != nil || d.S == "" || len(d.M) == 0 {
+		return nil, "", bad
 	}
-	if json.Unmarshal(b, &d) != nil || d.I == "" || d.S == "" {
-		return "", "", "", bad
+	var boot []reconcile.Bootstrap
+	for _, id := range d.M {
+		id = strings.ToUpper(strings.TrimSpace(id))
+		if len(strings.ReplaceAll(id, "-", "")) != 56 {
+			return nil, "", bad
+		}
+		boot = append(boot, reconcile.Bootstrap{ID: id, Address: d.A[id]})
 	}
-	return d.I, d.S, d.A, nil
+	return boot, d.S, nil
 }
 
 // AdvertiseJoin: a new device shows its proof in the Syncthing device name until it is
-// admitted.
+// admitted – the only thing an unknown device can show before it is let in. The proof is a
+// signature over its device ID: with the account key (another device of an account in the
+// group) or with the invite code's key.
 func (a *Agent) AdvertiseJoin(state State, nodes model.Nodes, invites map[string]model.Invite) {
 	if (!state.AccountJoin && state.JoinCode == "") || a.Me == "" {
 		return
@@ -111,9 +148,11 @@ func (a *Agent) AdvertiseJoin(state State, nodes model.Nodes, invites map[string
 	case joined:
 		want = a.S.Name
 	case state.JoinCode != "":
-		want = a.S.Name + " " + inviteTag + config.InviteProof(state.JoinCode, a.Me) + "]"
+		want = a.S.Name + " " + inviteTag + config.CompactKey(config.InvitePublicKey(state.JoinCode)) +
+			"." + config.InviteSign(state.JoinCode, a.Me) + "]"
 	default:
-		want = a.S.Name + " " + accountTag + config.AccountProof(a.S.RecoveryKey, a.Me) + "]"
+		want = a.S.Name + " " + accountTag + config.CompactKey(config.AccountPublicKey(a.S.RecoveryKey)) +
+			"." + config.AccountSign(a.S.RecoveryKey, a.Me) + "]"
 	}
 	if cur, ok := safeMap(a.ST.Devices())[a.Me]; ok && st.S(cur, "name") != want {
 		_ = a.ST.PatchDevice(a.Me, jsonx.Map{"name": want})
@@ -130,16 +169,74 @@ func (a *Agent) AdvertiseJoin(state State, nodes model.Nodes, invites map[string
 	}
 }
 
-// AcceptPendingDevices: invite unknown devices with a valid proof (account or invite code).
+// openInvites: invite codes of the group that can still be used {public key: invitation} –
+// published by members (and mine, before my entry is written), not expired, not used.
+func (a *Agent) openInvites(nodes model.Nodes, invites map[string]model.Invite) map[string]model.OpenInvite {
+	now := model.Now()
+	used := map[string]bool{}
+	for _, inv := range invites {
+		if inv.Code != "" {
+			used[inv.Code] = true
+		}
+	}
+	out := map[string]model.OpenInvite{}
+	add := func(o model.OpenInvite) {
+		if t, err := model.ParseISO(o.Expires); err == nil && t.After(now) && !used[o.Key] {
+			out[o.Key] = o
+		}
+	}
+	for _, id := range sortedNodeIDs(nodes) {
+		for _, o := range nodes[id].OpenInvites {
+			add(o)
+		}
+	}
+	for k, v := range LoadState(a.S).InviteCodes {
+		add(model.OpenInvite{Key: k, Name: v.Name, Expires: v.Expires})
+	}
+	return out
+}
+
+// pruneInviteCodes: forget my codes that expired or were used (by any member).
+func (a *Agent) pruneInviteCodes(invites map[string]model.Invite) {
+	state := LoadState(a.S)
+	if len(state.InviteCodes) == 0 {
+		return
+	}
+	used := map[string]string{}
+	for id, inv := range invites {
+		if inv.Code != "" {
+			used[inv.Code] = id
+		}
+	}
+	now, changed := model.Now(), false
+	for k, v := range state.InviteCodes {
+		t, err := model.ParseISO(v.Expires)
+		if _, u := used[k]; u || err != nil || !t.After(now) {
+			delete(state.InviteCodes, k)
+			changed = true
+		}
+	}
+	if changed {
+		_ = SaveState(a.S, state)
+	}
+}
+
+// AcceptPendingDevices: admit unknown devices with a valid proof. Every member does this – the
+// proofs are signatures anyone can check:
+//   - account: signed with the key of an account that is in the group (another device of it,
+//     a replacement after a loss),
+//   - invite: signed with the key of an open invite code of the group.
 func (a *Agent) AcceptPendingDevices(nodes model.Nodes, invites map[string]model.Invite) {
 	if !a.Mesh.HasGroup() {
 		return
 	}
+	a.pruneInviteCodes(invites)
 	pending, err := a.ST.PendingDevices()
 	if err != nil {
 		return
 	}
-	now := model.Now()
+	open := a.openInvites(nodes, invites)
+	mine := config.AccountID(a.S.RecoveryKey)
 	for _, did := range sortedKeysV(pending) {
 		_, member := nodes[did]
 		_, invited := invites[did]
@@ -153,33 +250,46 @@ func (a *Agent) AcceptPendingDevices(nodes model.Nodes, invites map[string]model
 		if m == nil {
 			continue
 		}
-		name, kind, proof := strings.TrimSpace(m[1]), m[2], m[3]
-		var why string
+		name, kind, key, sig := strings.TrimSpace(m[1]), m[2], m[3], m[4]
+		var why, code string
 		if kind == "account" {
-			if !hmac.Equal([]byte(proof), []byte(config.AccountProof(a.S.RecoveryKey, did))) {
+			pub := config.AccountKeyPrefix + key
+			acc := config.AccountIDFor(pub)
+			if !config.AccountVerify(acc, pub, did, sig) {
 				continue
 			}
-			why = "belongs to my account"
-		} else {
-			state := LoadState(a.S)
-			used := ""
-			for _, k := range sortedKeysV(state.InviteCodes) {
-				v := state.InviteCodes[k]
-				t, err := model.ParseISO(v.Expires)
-				if err == nil && t.After(now) &&
-					hmac.Equal([]byte(proof), []byte(config.InviteProof(k, did))) {
-					used = k
+			holder := ""
+			for _, id := range sortedNodeIDs(nodes) {
+				if n := nodes[id]; id != did && n.Account == acc && placement.AccountValid(n, id) {
+					holder = id
 					break
 				}
 			}
-			if used == "" {
+			switch {
+			case acc == mine:
+				why = "belongs to my account"
+			case holder != "":
+				why = "belongs to the account of " + nodeName(nodes, holder)
+			default:
+				continue // an account that is not in the group
+			}
+		} else {
+			pub := config.InviteKeyPrefix + key
+			o, ok := open[pub]
+			if !ok || !config.InviteVerify(pub, did, sig) {
 				continue
 			}
-			if n := state.InviteCodes[used].Name; n != "" {
-				name = n
+			if o.Name != "" {
+				name = o.Name
 			}
-			delete(state.InviteCodes, used)
-			_ = SaveState(a.S, state)
+			code = pub
+			delete(open, pub) // once
+			if state := LoadState(a.S); state.InviteCodes != nil {
+				if _, own := state.InviteCodes[pub]; own {
+					delete(state.InviteCodes, pub)
+					_ = SaveState(a.S, state)
+				}
+			}
 			why = "has a valid invite code"
 		}
 		if n, err := config.CheckName(name); err == nil {
@@ -187,7 +297,7 @@ func (a *Agent) AcceptPendingDevices(nodes model.Nodes, invites map[string]model
 		} else {
 			name = "device-" + strings.ToLower(model.Short(did))
 		}
-		if err := a.Invite(did, name, ""); err == nil {
+		if err := a.invite(did, name, "", code); err == nil {
 			a.Log(fmt.Sprintf("%s (%s) %s - invited automatically", name, model.Short(did), why))
 		}
 	}
@@ -271,7 +381,7 @@ func (a *Agent) Leave() error {
 	if !a.InGroup() {
 		return uerr("This device is in no group")
 	}
-	return a.startSwitch("", "", "")
+	return a.startSwitch(nil, "")
 }
 
 // RemoveDevice: remove another device of the own account for good (e.g. a lost one).
@@ -307,6 +417,10 @@ func (a *Agent) RemoveDevice(deviceID string) error {
 
 // Invite: invite someone.
 func (a *Agent) Invite(deviceID, name, address string) error {
+	return a.invite(deviceID, name, address, "")
+}
+
+func (a *Agent) invite(deviceID, name, address, code string) error {
 	deviceID = strings.ToUpper(strings.TrimSpace(deviceID))
 	if len(strings.ReplaceAll(deviceID, "-", "")) != 56 {
 		return uerr("Invalid device ID")
@@ -327,7 +441,7 @@ func (a *Agent) Invite(deviceID, name, address string) error {
 		_ = a.Mesh.InitGroup(a.S.GroupOverrides)
 	}
 	if err := a.Mesh.WriteInvite(deviceID, strings.TrimSpace(name), a.myID(),
-		strings.TrimSpace(address)); err != nil {
+		strings.TrimSpace(address), code); err != nil {
 		return err
 	}
 	a.Log(fmt.Sprintf("%s (%s) invited", name, model.Short(deviceID)))
@@ -338,46 +452,68 @@ func (a *Agent) Invite(deviceID, name, address string) error {
 // Join: join – with an invite code (meshdisk:…) or a member's device ID.
 func (a *Agent) Join(deviceID, address string) error {
 	secret := ""
+	var boot []reconcile.Bootstrap
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(deviceID)), "meshdisk:") {
-		id, s, addr, err := ParseInviteCode(deviceID)
+		b, s, err := ParseInviteCode(deviceID)
 		if err != nil {
 			return err
 		}
-		deviceID, secret = id, s
-		if address == "" {
-			address = addr
+		boot, secret = b, s
+	} else {
+		boot = []reconcile.Bootstrap{{ID: strings.ToUpper(strings.TrimSpace(deviceID))}}
+	}
+	if address = strings.TrimSpace(address); address != "" {
+		boot[0].Address = address
+	}
+	me := a.myID()
+	var list []reconcile.Bootstrap
+	for _, b := range boot {
+		if len(strings.ReplaceAll(b.ID, "-", "")) != 56 {
+			return uerr("Invalid device ID")
+		}
+		if b.ID != me {
+			list = append(list, b)
 		}
 	}
-	deviceID = strings.ToUpper(strings.TrimSpace(deviceID))
-	if len(strings.ReplaceAll(deviceID, "-", "")) != 56 {
-		return uerr("Invalid device ID")
-	}
-	if deviceID == a.myID() {
+	if len(list) == 0 {
 		return uerr("That is the ID of this device")
 	}
 	state := LoadState(a.S)
 	// only a group I was admitted to (or founded) has to be left – a join that never got
 	// through (e.g. a code used already) is simply replaced
 	if a.wasMember() || state.Removed || state.Founder {
-		return a.startSwitch(deviceID, strings.TrimSpace(address), secret)
+		return a.startSwitch(list, secret)
 	}
 	state.JoinRequested = model.ISO(model.Now()) // rejections before this belong to an older code
 	if secret != "" {
 		state.JoinCode = secret
 	}
-	boot := []reconcile.Bootstrap{}
+	keep := []reconcile.Bootstrap{} // devices of an earlier code stay as further ways in
 	for _, b := range state.Bootstrap {
-		if b.ID != deviceID {
-			boot = append(boot, b)
+		dup := false
+		for _, n := range list {
+			dup = dup || n.ID == b.ID
+		}
+		if !dup {
+			keep = append(keep, b)
 		}
 	}
-	state.Bootstrap = append(boot, reconcile.Bootstrap{ID: deviceID, Address: strings.TrimSpace(address)})
+	state.Bootstrap = append(keep, list...)
 	if err := SaveState(a.S, state); err != nil {
 		return err
 	}
-	a.Log("Join requested via " + model.Short(deviceID))
+	a.Log("Join requested via " + bootNames(list))
 	a.Wake()
 	return nil
+}
+
+// bootNames: short IDs of the devices a join goes through.
+func bootNames(list []reconcile.Bootstrap) string {
+	var out []string
+	for _, b := range list {
+		out = append(out, model.Short(b.ID))
+	}
+	return strings.Join(out, ", ")
 }
 
 // InGroup: is this device part of a group (with others, founded, joining or removed)?
@@ -397,7 +533,7 @@ func (a *Agent) InGroup() bool {
 // written now; finishSwitch (in the next runs) disconnects once it reached the old group.
 // The old group redistributes what this device held for it; the own folders are uploaded
 // to the new group again.
-func (a *Agent) startSwitch(deviceID, address, secret string) error {
+func (a *Agent) startSwitch(boot []reconcile.Bootstrap, secret string) error {
 	me := a.myID()
 	others := false
 	for id := range a.ReadNodes() {
@@ -411,12 +547,14 @@ func (a *Agent) startSwitch(deviceID, address, secret string) error {
 		_ = a.ST.Scan(config.MeshFolderID, "removed") // don't wait for the file system watcher
 	}
 	from := a.Mesh.ReadGroup().Name
-	state.Switching = &Switching{ID: deviceID, Address: address, Secret: secret, From: from,
-		Since: model.ISO(model.Now())}
+	state.Switching = &Switching{Secret: secret, From: from, Since: model.ISO(model.Now()), Boot: boot}
+	if len(boot) > 0 {
+		state.Switching.ID, state.Switching.Address = boot[0].ID, boot[0].Address
+	}
 	if err := SaveState(a.S, state); err != nil {
 		return err
 	}
-	if deviceID == "" {
+	if len(boot) == 0 {
 		a.Log("Leaving group “" + from + "”")
 	} else {
 		a.Log("Leaving group “" + from + "” to join another group")
@@ -462,7 +600,10 @@ func (a *Agent) finishSwitch(state State) {
 	sw := state.Switching
 	a.forgetGroup(&state)
 	if sw.ID != "" {
-		state.Bootstrap = []reconcile.Bootstrap{{ID: sw.ID, Address: sw.Address}}
+		state.Bootstrap = sw.Boot
+		if len(sw.Boot) == 0 {
+			state.Bootstrap = []reconcile.Bootstrap{{ID: sw.ID, Address: sw.Address}}
+		}
 		state.JoinCode = sw.Secret
 		state.JoinRequested = model.ISO(model.Now())
 	}
@@ -560,7 +701,7 @@ func (a *Agent) CancelJoin() error {
 		if sw.ID == "" {
 			return uerr("No join in progress")
 		}
-		sw.ID, sw.Address, sw.Secret = "", "", ""
+		sw.ID, sw.Address, sw.Secret, sw.Boot = "", "", "", nil
 		if err := SaveState(a.S, state); err != nil {
 			return err
 		}
@@ -724,12 +865,17 @@ func (a *Agent) SetName(name string) error {
 }
 
 // SetRecoveryKey: take over an existing recovery key – another device for the same account
-// or a reinstall after a loss.
-func (a *Agent) SetRecoveryKey(key string) error {
+// or a reinstall after a loss. An emergency code (MESHDISK1:…) also names devices of the group:
+// the device asks them to be admitted with the account's signature, no invitation needed.
+func (a *Agent) SetRecoveryKey(input string) error {
 	if !a.KeyChangeable() {
 		return uerr("The key cannot be changed after setup")
 	}
-	key, err := config.NormalizeRecoveryKey(key)
+	var members []string
+	key, err := config.NormalizeRecoveryKey(input)
+	if config.IsEmergencyCode(input) {
+		key, members, err = config.ParseEmergencyCode(input)
+	}
 	if err != nil {
 		return &UserError{err.Error()}
 	}
@@ -743,10 +889,25 @@ func (a *Agent) SetRecoveryKey(key string) error {
 	a.S.StPassword = config.FolderPassword(key)
 	state := LoadState(a.S)
 	state.KeyAdopted = true // look for the other devices of the account in the local network
+	me := a.myID()
+	var boot []reconcile.Bootstrap
+	for _, id := range members {
+		if id != me {
+			boot = append(boot, reconcile.Bootstrap{ID: id})
+		}
+	}
+	if len(boot) > 0 && !a.wasMember() && state.Switching == nil {
+		state.AccountJoin, state.Bootstrap = true, boot
+		state.JoinRequested = model.ISO(model.Now())
+	}
 	if err := SaveState(a.S, state); err != nil {
 		return err
 	}
-	a.Log("Existing recovery key applied")
+	if len(boot) > 0 {
+		a.Log("Emergency code applied – asking " + bootNames(boot) + " to be admitted as a device of your account")
+	} else {
+		a.Log("Existing recovery key applied")
+	}
 	a.Wake()
 	return nil
 }

@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -123,35 +122,6 @@ func mac(key, label string) []byte {
 // the key.
 func FolderPassword(key string) string {
 	return base64.URLEncoding.EncodeToString(mac(key, "meshdisk/syncthing-folder"))[:40]
-}
-
-// AccountID: public account ID, identical on all devices with the same key.
-func AccountID(key string) string {
-	return "acc-" + strings.ToLower(b32.EncodeToString(mac(key, "meshdisk/account"))[:16])
-}
-
-// AccountProof: proof that a device knows the account's key. Only devices with the same
-// key can check it; it is only valid for this device ID.
-func AccountProof(key, deviceID string) string {
-	return hex.EncodeToString(mac(key, "meshdisk/account-proof/"+deviceID))[:32]
-}
-
-// InviteProof: proof that a device knows the invite code (bound to its ID).
-func InviteProof(secret, deviceID string) string {
-	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte("meshdisk/invite/" + deviceID))
-	return hex.EncodeToString(m.Sum(nil))[:32]
-}
-
-// RecoveryToken: secret per device; only disclosed when another device replaces this one.
-func RecoveryToken(key, deviceID string) string {
-	return hex.EncodeToString(mac(key, "meshdisk/recovery/"+deviceID))[:40]
-}
-
-// RecoveryCommit: public checksum of the token.
-func RecoveryCommit(token string) string {
-	s := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(s[:])[:40]
 }
 
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$`)

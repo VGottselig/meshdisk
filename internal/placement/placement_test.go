@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/model"
 	. "github.com/vgottselig/meshdisk/internal/placement"
 	. "github.com/vgottselig/meshdisk/internal/testutil"
@@ -161,32 +160,38 @@ func TestChooseStorage(t *testing.T) {
 	}
 }
 
-// linked: two devices of one account that confirm each other.
-func linked(pc, nas model.Node, acc string) (model.Node, model.Node) {
-	pc.Account, pc.AccountDevices = acc, []string{nas.ID}
-	nas.Account, nas.AccountDevices = acc, []string{pc.ID}
-	return pc, nas
+const keyX, keyB = "XXXX-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH", "BBBB-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH"
+
+// linked: two devices of one account.
+func linked(pc, nas model.Node, key string) (model.Node, model.Node) {
+	return N(pc.Name, Edit(func(n *model.Node) { *n = pc }), Account(key)),
+		N(nas.Name, Edit(func(n *model.Node) { *n = nas }), Account(key))
 }
 
-func TestAccountMutualConfirmationRequired(t *testing.T) {
-	pc, nas := linked(N("vpc"), N("vnas", Folders()), "acc-x")
+func TestAccountBySignature(t *testing.T) {
+	pc, nas := linked(N("vpc"), N("vnas", Folders()), keyX)
 	g := AccountGroups(Nodes(pc, nas, N("b")))
 	if g["ID-VPC"] != g["ID-VNAS"] || g["ID-B"] == g["ID-VPC"] {
 		t.Fatal(g)
 	}
-	// a one-sided claim (a stranger copies the account ID) is not enough
+	// copying the account fields of another device is not enough: the signature is bound to the ID
 	fake := N("evil", Edit(func(n *model.Node) {
-		n.Account, n.AccountDevices = "acc-x", []string{"ID-VPC"}
+		n.Account, n.AccountKey, n.AccountSig = pc.Account, pc.AccountKey, pc.AccountSig
 	}))
-	g = AccountGroups(Nodes(pc, nas, fake))
-	if g["ID-EVIL"] == g["ID-VPC"] {
+	// nor is a key of one's own under the account ID
+	fake2 := N("evil2", Account(keyB), Edit(func(n *model.Node) { n.Account = pc.Account }))
+	g = AccountGroups(Nodes(pc, nas, fake, fake2))
+	if g["ID-EVIL"] == g["ID-VPC"] || g["ID-EVIL2"] == g["ID-VPC"] {
 		t.Fatal(g)
+	}
+	if !SameAccount(Nodes(pc, nas), "ID-VPC", "ID-VNAS") || SameAccount(Nodes(pc, fake), "ID-VPC", "ID-EVIL") {
+		t.Fatal("SameAccount")
 	}
 }
 
 func TestNoCopyOnOwnAccountAndSpreadOverAccounts(t *testing.T) {
-	pc, nas := linked(N("vpc", Offered(0)), N("vnas", Offered(1000), Folders()), "acc-x")
-	bpc, bnas := linked(N("bpc", Offered(0)), N("bnas", Offered(1000), Folders()), "acc-b")
+	pc, nas := linked(N("vpc", Offered(0)), N("vnas", Offered(1000), Folders()), keyX)
+	bpc, bnas := linked(N("bpc", Offered(0)), N("bnas", Offered(1000), Folders()), keyB)
 	ns := Nodes(pc, nas, bpc, bnas, N("c", Offered(1000)))
 	p := Compute(ns, G, Now)
 	g := AccountGroups(ns)
@@ -205,7 +210,7 @@ func TestNoCopyOnOwnAccountAndSpreadOverAccounts(t *testing.T) {
 }
 
 func TestQuotaPooledOverAccount(t *testing.T) {
-	pc, nas := linked(N("vpc", Offered(0), Size(50)), N("vnas", Offered(100), Folders()), "acc-x")
+	pc, nas := linked(N("vpc", Offered(0), Size(50)), N("vnas", Offered(100), Folders()), keyX)
 	if q := QuotaCheck(Nodes(pc, nas), "ID-VPC", G); q != "" { // 50*2 <= 100 from the NAS
 		t.Fatal(q)
 	}
@@ -214,32 +219,28 @@ func TestQuotaPooledOverAccount(t *testing.T) {
 	}
 }
 
-// --- total loss: the replacement device discloses the old device's token ---------
+// --- total loss: the replacement device signs with the same account key ---------
 
 func recoveryNodes() model.Nodes {
-	tok := func(dev string) string { return config.RecoveryToken(TestKey, dev) }
-	old := N("vpc", Age(10*86400), Edit(func(n *model.Node) { // lost, already "gone"
-		n.RecoveryCommit = config.RecoveryCommit(tok("ID-VPC"))
-	}))
-	nw := N("vpc2", Offered(0), Folders(), Edit(func(n *model.Node) {
-		n.RecoveryTokens = map[string]string{"ID-VPC": tok("ID-VPC")}
+	old := N("vpc", Age(10*86400), Account(TestKey)) // lost, already "gone"
+	nw := N("vpc2", Offered(0), Folders(), Account(TestKey), Edit(func(n *model.Node) {
 		n.Recovering = []string{FID("vpc", "docs")}
 	}))
 	return Nodes(old, nw, N("b"), N("c"))
 }
 
-func TestTokenAndRecoverers(t *testing.T) {
+func TestRecoverers(t *testing.T) {
 	ns := recoveryNodes()
 	f := FID("vpc", "docs")
-	if !TokenValid(ns, "ID-VPC2", "ID-VPC") ||
-		!reflect.DeepEqual(Recoverers(ns, f, "ID-VPC"), []string{"ID-VPC2"}) {
-		t.Fatal("token invalid")
+	if !reflect.DeepEqual(Recoverers(ns, f, "ID-VPC"), []string{"ID-VPC2"}) {
+		t.Fatal("replacement may not fetch")
 	}
-	n := ns["ID-VPC2"]
-	n.RecoveryTokens = map[string]string{"ID-VPC": "wrong"} // another key does not count
+	n := N("vpc2", Offered(0), Folders(), Account(keyB), Edit(func(n *model.Node) { // another account
+		n.Recovering = []string{f}
+	}))
 	ns["ID-VPC2"] = n
-	if TokenValid(ns, "ID-VPC2", "ID-VPC") || len(Recoverers(ns, f, "ID-VPC")) != 0 {
-		t.Fatal("wrong token accepted")
+	if len(Recoverers(ns, f, "ID-VPC")) != 0 {
+		t.Fatal("another account may fetch")
 	}
 }
 

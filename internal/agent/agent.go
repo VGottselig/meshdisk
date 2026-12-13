@@ -2,7 +2,6 @@
 package agent
 
 import (
-	"crypto/hmac"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -36,6 +35,7 @@ const (
 	accountTag     = "[meshdisk-account:"
 	inviteTag      = "[meshdisk-invite:"
 	inviteDays     = 7
+	codeMembers    = 3                // devices of the group in an invite code and on the emergency card
 	switchWait     = 10 * time.Second // leaving/switching: wait at most this long for the removal to arrive
 	cloneText      = "This device is running twice: a second container uses the same device ID (copied config folder). Syncing and backups are paused."
 	copiedTextTmpl = "Created from a copy of %s: separate device of your account, no folders yet and 0 GB storage - please configure under Settings. Data copied along in /data/hold is not deleted by MeshDisk."
@@ -43,9 +43,10 @@ const (
 
 var (
 	deviceIDRE = regexp.MustCompile(`^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$`)
-	joinRE     = regexp.MustCompile(`^(.*?)\s*\[meshdisk-(account|invite):([0-9a-f]{32})\]\s*$`)
-	helloRE    = regexp.MustCompile(`Failed to exchange Hello messages \(device=([A-Z2-7]{7})`)
-	stateText  = map[string]string{placement.Active: "is online", placement.Offline: "is offline",
+	// joinRE: proof in the device name of a device asking to join – public key and signature
+	joinRE    = regexp.MustCompile(`^(.*?)\s*\[meshdisk-(account|invite):([a-z2-7]{52})\.([A-Za-z0-9_-]{86})\]\s*$`)
+	helloRE   = regexp.MustCompile(`Failed to exchange Hello messages \(device=([A-Z2-7]{7})`)
+	stateText = map[string]string{placement.Active: "is online", placement.Offline: "is offline",
 		placement.Gone: "has been unreachable for a long time - copies are being redistributed"}
 )
 
@@ -311,7 +312,7 @@ func (a *Agent) PlanOwnRepos() map[string]reconcile.OwnRepo {
 	return out
 }
 
-// AccountSiblings: other devices that provably have the same recovery key.
+// AccountSiblings: other devices that provably belong to my account (signed with its key).
 func (a *Agent) AccountSiblings(nodes model.Nodes) []string {
 	if a.SiblingsFn != nil {
 		return a.SiblingsFn(nodes)
@@ -319,8 +320,7 @@ func (a *Agent) AccountSiblings(nodes model.Nodes) []string {
 	mine := config.AccountID(a.S.RecoveryKey)
 	var out []string
 	for id, n := range nodes {
-		if id != a.Me && n.Account == mine && hmac.Equal([]byte(n.AccountProof),
-			[]byte(config.AccountProof(a.S.RecoveryKey, id))) {
+		if id != a.Me && n.Account == mine && placement.AccountValid(n, id) {
 			out = append(out, id)
 		}
 	}
@@ -439,9 +439,10 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 		excluded = append(excluded, id)
 	}
 	sort.Strings(excluded)
-	tokens := map[string]string{}
-	for _, old := range a.ReplacedDevices() {
-		tokens[old] = config.RecoveryToken(s.RecoveryKey, old)
+	var openInv []model.OpenInvite
+	for _, k := range sortedKeysV(state.InviteCodes) {
+		v := state.InviteCodes[k]
+		openInv = append(openInv, model.OpenInvite{Key: k, Name: v.Name, Expires: v.Expires})
 	}
 	var addrs []string
 	if s.Address != "" {
@@ -455,14 +456,13 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 		ID: me, Name: s.Name, AgentVersion: version.Version,
 		Heartbeat: model.ISO(model.Now()), Instance: a.instance, Started: model.ISO(a.started),
 		OfferedGB: a.Prefs.OfferedGB(), DonateGB: p.DonateGB, Availability: p.Availability,
-		Account:        config.AccountID(s.RecoveryKey),
-		AccountProof:   config.AccountProof(s.RecoveryKey, me),
-		AccountDevices: a.AccountSiblings(a.ReadNodes()),
-		// recovery: own checksum; disclose tokens only for replaced devices
-		RecoveryCommit: config.RecoveryCommit(config.RecoveryToken(s.RecoveryKey, me)),
-		RecoveryTokens: tokens,
-		Recovering:     recovering, Retired: retired,
-		Addresses: addrs, Repos: repos, Holding: holding,
+		Account:    config.AccountID(s.RecoveryKey),
+		AccountKey: config.AccountPublicKey(s.RecoveryKey),
+		AccountSig: config.AccountSign(s.RecoveryKey, me),
+		Recovering: recovering, Retired: retired,
+		OpenInvites: openInv,
+		Card:        state.Card,
+		Addresses:   addrs, Repos: repos, Holding: holding,
 		Leaving:  state.Leaving,
 		Excluded: excluded,
 		// shares with other devices of my account: only opaque ID + device IDs
@@ -573,7 +573,7 @@ func (a *Agent) RunOnce() error {
 	a.CheckRejected()
 	if state := LoadState(s); state.Leaving && state.Switching == nil {
 		// marked "leaving" by an older version (waited for the copies to be moved): leave now
-		if err := a.startSwitch("", "", ""); err != nil {
+		if err := a.startSwitch(nil, ""); err != nil {
 			a.Log("Leaving the group failed: " + err.Error())
 		}
 	}

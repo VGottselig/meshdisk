@@ -95,17 +95,6 @@ func TestCheckName(t *testing.T) {
 	}
 }
 
-func TestAccountIDAndProof(t *testing.T) {
-	other := "ZZZZ-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH"
-	if AccountID(testKey) != AccountID(strings.ToLower(testKey)) || AccountID(testKey) == AccountID(other) {
-		t.Fatal("Konto-ID")
-	}
-	if AccountProof(testKey, "DEV1") == AccountProof(testKey, "DEV2") ||
-		AccountProof(testKey, "DEV1") == AccountProof(other, "DEV1") {
-		t.Fatal("proof")
-	}
-}
-
 func TestFolderIDRevealsNoName(t *testing.T) {
 	f := FolderID("bernd", "secret-collection", testKey)
 	if !strings.HasPrefix(f, "md-repo-bernd-") || strings.Contains(f, "secret") ||

@@ -3,12 +3,12 @@
 package placement
 
 import (
-	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/vgottselig/meshdisk/internal/config"
@@ -61,19 +61,29 @@ func NodeState(n model.Node, now time.Time, g config.Group) string {
 	return Gone
 }
 
-// TokenValid: has claimant disclosed target's recovery token (and is it correct)? Proves
-// that claimant knows target's recovery key.
-func TokenValid(nodes model.Nodes, claimant, target string) bool {
-	a, okA := nodes[claimant]
-	b, okB := nodes[target]
-	if !okA || !okB || claimant == target {
+// AccountValid: does the device provably belong to the account in its entry (the account's
+// signature over its ID)? Anyone can check this without the recovery key.
+func AccountValid(n model.Node, id string) bool {
+	if n.Account == "" || n.AccountSig == "" {
 		return false
 	}
-	token := a.RecoveryTokens[target]
-	if token == "" || b.RecoveryCommit == "" {
-		return false
+	k := [4]string{n.Account, n.AccountKey, id, n.AccountSig}
+	if v, ok := verified.Load(k); ok {
+		return v.(bool)
 	}
-	return hmac.Equal([]byte(config.RecoveryCommit(token)), []byte(b.RecoveryCommit))
+	ok := config.AccountVerify(n.Account, n.AccountKey, id, n.AccountSig)
+	verified.Store(k, ok)
+	return ok
+}
+
+// verified: signatures checked before (the same entries are checked in every cycle).
+var verified sync.Map
+
+// SameAccount: do both devices provably belong to the same account?
+func SameAccount(nodes model.Nodes, a, b string) bool {
+	na, okA := nodes[a]
+	nb, okB := nodes[b]
+	return okA && okB && a != b && na.Account == nb.Account && AccountValid(na, a) && AccountValid(nb, b)
 }
 
 // RetiredIDs: devices another device of the same account has marked as lost.
@@ -81,7 +91,7 @@ func RetiredIDs(nodes model.Nodes) map[string]bool {
 	out := map[string]bool{}
 	for a, n := range nodes {
 		for _, t := range n.Retired {
-			if TokenValid(nodes, a, t) {
+			if SameAccount(nodes, a, t) {
 				out[t] = true
 			}
 		}
@@ -103,11 +113,12 @@ func NodeStates(nodes model.Nodes, now time.Time, g config.Group) map[string]str
 	return out
 }
 
-// Recoverers: devices allowed to fetch the repository fid of the (lost) owner.
+// Recoverers: devices allowed to fetch the repository fid of the (lost) owner – devices of the
+// same account that asked for it.
 func Recoverers(nodes model.Nodes, fid, owner string) []string {
 	var out []string
 	for r, n := range nodes {
-		if contains(n.Recovering, fid) && TokenValid(nodes, r, owner) {
+		if contains(n.Recovering, fid) && SameAccount(nodes, r, owner) {
 			out = append(out, r)
 		}
 	}
@@ -124,53 +135,25 @@ func contains(list []string, x string) bool {
 	return false
 }
 
-// AccountGroups: {node_id: account_key}. Devices belong to one account if both report the
-// same account ID and list each other as confirmed (or a replacement device has disclosed
-// the old one's token). Otherwise every device is an account of its own.
+// AccountGroups: {node_id: account_key}. Devices belong to one account if they carry a valid
+// signature of the same account; the key is the smallest device ID of the account. Without one
+// every device is an account of its own.
 func AccountGroups(nodes model.Nodes) map[string]string {
-	parent := make(map[string]string, len(nodes))
-	for n := range nodes {
-		parent[n] = n
-	}
-	var find func(string) string
-	find = func(x string) string {
-		for parent[x] != x {
-			parent[x] = parent[parent[x]]
-			x = parent[x]
-		}
-		return x
-	}
-	union := func(a, b string) {
-		ra, rb := find(a), find(b)
-		if ra != rb {
-			if ra < rb {
-				parent[rb] = ra
-			} else {
-				parent[ra] = rb
-			}
-		}
-	}
-	ids := sortedIDs(nodes)
-	for _, a := range ids {
-		na := nodes[a]
-		for b := range na.RecoveryTokens {
-			if TokenValid(nodes, a, b) {
-				union(a, b)
-			}
-		}
-		if na.Account == "" {
-			continue
-		}
-		for _, b := range na.AccountDevices {
-			nb, ok := nodes[b]
-			if b != a && ok && nb.Account == na.Account && contains(nb.AccountDevices, a) {
-				union(a, b)
+	first := map[string]string{} // account ID -> smallest device ID
+	for _, id := range sortedIDs(nodes) {
+		n := nodes[id]
+		if AccountValid(n, id) {
+			if _, ok := first[n.Account]; !ok {
+				first[n.Account] = id
 			}
 		}
 	}
 	out := make(map[string]string, len(nodes))
-	for n := range nodes {
-		out[n] = find(n)
+	for id, n := range nodes {
+		out[id] = id
+		if AccountValid(n, id) {
+			out[id] = first[n.Account]
+		}
 	}
 	return out
 }

@@ -3,16 +3,30 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
-## 0.5.3 (noch nicht veröffentlicht)
+## 0.6.0 (noch nicht veröffentlicht)
+
+**Alle Geräte der Gruppe aktualisieren:** Geräte weisen ihr Konto und Einladungen jetzt mit
+Signaturen nach; ältere Versionen verstehen sie nicht (Kontogeräte, Einladungscodes und die
+Suche im lokalen Netz scheitern zwischen alten und neuen Versionen).
 
 ### Neu
+- **Notfallkarte:** dein Notfall-Schlüssel plus einige Geräte der Gruppe, als Text und QR-Code
+  zum Ausdrucken (*Einstellungen → Notfall-Schlüssel*). Nach einem Totalverlust findet ein neues
+  Gerät damit die Gruppe und wird als dein Gerät aufgenommen – ohne Einladung. MeshDisk warnt,
+  wenn die Geräte auf der Karte weg sind.
+- **Kontoschlüssel:** Jedes Gerät trägt eine Signatur seines Kontos, die jedes Mitglied prüfen
+  kann. Ein weiteres Gerät von dir oder ein Ersatzgerät nimmt jedes Mitglied auf – nicht nur
+  deine eigenen Geräte.
+- **Einladungscodes funktionieren, auch wenn du offline bist:** Jedes Mitglied, das online ist,
+  nimmt das neue Mitglied auf. Der Code nennt die Geräte der Gruppe, die am ehesten erreichbar
+  sind (dauerhaft eingeschaltete zuerst).
 - **Deine Ordner auf deinen anderen Geräten, ohne etwas einzurichten:** Ein weiteres Gerät deines
   Kontos sieht alle gesicherten Ordner deiner anderen Geräte und übernimmt beliebige davon als
   normale Dateien, in beide Richtungen abgeglichen (*Meine Ordner → Ordner deiner anderen
   Geräte*). Auf dem sichernden Gerät braucht es keinen Haken pro Ordner mehr.
 - **Ein weiteres eigenes Gerät tritt im lokalen Netz von selbst bei:** Nach Eingabe des
-  Notfall-Schlüssels findet es dort deine anderen Geräte – ohne Einladungscode. Anderswo bleibt
-  es beim Einladungscode.
+  Notfall-Schlüssels findet es dort deine anderen Geräte – ohne Einladungscode. Anderswo mit dem
+  Notfallcode oder einem Einladungscode.
 - **MSIX aktualisiert sich selbst:** Von `https://meshdisk.com/MeshDisk.appinstaller` aus
   installiert, sucht Windows bei jedem Start und im Hintergrund nach einem neuen MeshDisk und
   installiert es selbst.

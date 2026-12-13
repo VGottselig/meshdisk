@@ -52,7 +52,6 @@
   "Settings → Recovery key": "Einstellungen → Notfall-Schlüssel",
   "Add": "Eintragen",
   "Advanced": "Erweitert",
-  "Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.": "Erzeuge einen Einladungscode und schick ihn dem neuen Mitglied. Es fügt ihn bei sich ein und wird automatisch aufgenommen. Der Code gilt einmal und 7 Tage.",
   "A new recovery key is created for your account.": "Es wird ein neuer Notfall-Schlüssel für dein Konto erzeugt.",
   "Version": "Fassung",
   "Device ID (XXXXXXX-XXXXXXX-…)": "Geräte-ID (XXXXXXX-XXXXXXX-…)",
@@ -175,7 +174,6 @@
   "% · of": "% · von",
   "(size × copies)": "(Größe × Kopien)",
   "Cancel": "Abbrechen",
-  "The easiest way: get an invite code from another member (": "Am einfachsten lässt du dir von einem anderen Mitglied einen Einladungscode geben (",
   "Requested": "Angefordert",
   "This storage location holds copies for others. They will be moved to other locations or members. Continue?": "Auf diesem Speicherort liegen Kopien anderer. Sie werden auf andere Orte bzw. Mitglieder verschoben. Fortfahren?",
   "Bandwidth: unlimited": "Bandbreite: unbegrenzt",
@@ -202,7 +200,6 @@
   "Device": "Gerät",
   "Saved.": "Gespeichert.",
   "Saved. Now the member must invite you with your device ID.": "Gespeichert. Jetzt muss dich das Mitglied mit deiner Geräte-ID einladen.",
-  "Enter the recovery key you used for the lost device – you'll find it in your password manager. Only with it can its backups be decrypted.": "Gib den Notfall-Schlüssel ein, den du für das verlorene Gerät verwendet hast – du findest ihn in deinem Passwortmanager. Nur damit lassen sich dessen Sicherungen entschlüsseln.",
   "Download started – the holders release the copy as soon as they see your device.": "Herunterladen gestartet – die Halter geben die Kopie frei, sobald sie dein Gerät sehen.",
   "Is the other container shut down or reset? Otherwise the duplicate will be detected again right away.": "Ist der andere Container abgeschaltet oder zurückgesetzt? Sonst wird der Doppelbetrieb gleich wieder erkannt.",
   "No subfolders.": "Keine Unterordner.",
@@ -552,7 +549,34 @@
   "Otherwise create an invite code on your other device (": "Sonst erzeugst du auf deinem anderen Gerät einen Einladungscode (",
   "⏳ Searching the local network for your other devices – one that is switched on there takes this device into the group by itself.": "⏳ Suche im lokalen Netz nach deinen anderen Geräten – ein eingeschaltetes nimmt dieses Gerät von selbst in die Gruppe auf.",
   "Your other devices in the same local network take this device into the group by themselves.": "Deine anderen Geräte im selben lokalen Netz nehmen dieses Gerät von selbst in die Gruppe auf.",
-  "Searching the local network for your other devices …": "Suche im lokalen Netz nach deinen anderen Geräten …"
+  "Searching the local network for your other devices …": "Suche im lokalen Netz nach deinen anderen Geräten …",
+  "Create an invite code and send it to the new member. They paste it on their side and are admitted automatically by any member that is online – you need not be. The code is valid once and for 7 days.": "Erzeuge einen Einladungscode und schick ihn dem neuen Mitglied. Es fügt ihn bei sich ein und wird von jedem Mitglied, das online ist, automatisch aufgenommen – du musst dafür nicht online sein. Der Code gilt einmal und 7 Tage.",
+  "No device of the group is always on – the new member gets in while one of these is online.": "Kein Gerät der Gruppe ist dauerhaft an – das neue Mitglied kommt hinein, sobald eines davon online ist.",
+  "Emergency card": "Notfallkarte",
+  "Your recovery key plus a few devices of the group. After a total loss a new device finds the group with it and is let in as your device – nobody has to invite you. Print it or keep it in your password manager like the key itself.": "Dein Notfall-Schlüssel plus einige Geräte der Gruppe. Nach einem Totalverlust findet ein neues Gerät damit die Gruppe und wird als dein Gerät aufgenommen – niemand muss dich einladen. Drucke sie aus oder lege sie wie den Schlüssel im Passwortmanager ab.",
+  "Make emergency card": "Notfallkarte erstellen",
+  "Emergency code": "Notfallcode",
+  "No device of the group is always on – the card only helps while one of these devices is online.": "Kein Gerät der Gruppe ist dauerhaft an – die Karte hilft nur, solange eines dieser Geräte online ist.",
+  "Print": "Drucken",
+  "No emergency card made yet.": "Noch keine Notfallkarte erstellt.",
+  "The browser blocked the print window.": "Der Browser hat das Druckfenster blockiert.",
+  "Make your emergency card.": "Erstelle deine Notfallkarte.",
+  "With it a new device gets back into the group after a total loss – without an invitation.": "Damit kommt ein neues Gerät nach einem Totalverlust wieder in die Gruppe – ohne Einladung.",
+  "Your emergency card is stale.": "Deine Notfallkarte ist veraltet.",
+  "Most devices on it are gone – make a new one and replace the old card.": "Die meisten Geräte darauf sind weg – erstelle eine neue und ersetze die alte Karte.",
+  "Your emergency card no longer works.": "Deine Notfallkarte funktioniert nicht mehr.",
+  "None of the devices on it is still there – make a new one.": "Keines der Geräte darauf ist noch da – erstelle eine neue.",
+  "Enter the": "Gib den",
+  "emergency code": "Notfallcode",
+  "from your emergency card (MESHDISK1:…) – or just the recovery key you used for the lost device. With the emergency code this device finds the group by itself and is let in as your device.": "von deiner Notfallkarte ein (MESHDISK1:…) – oder nur den Notfall-Schlüssel, den du für das verlorene Gerät verwendet hast. Mit dem Notfallcode findet dieses Gerät die Gruppe selbst und wird als dein Gerät aufgenommen.",
+  "Connecting to the devices from your emergency code …": "Verbindung zu den Geräten aus deinem Notfallcode …",
+  "Without an emergency code: get an invite code from another member (": "Ohne Notfallcode lässt du dir von einem anderen Mitglied einen Einladungscode geben (",
+  "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX or MESHDISK1:…": "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX oder MESHDISK1:…",
+  "MeshDisk emergency card": "MeshDisk-Notfallkarte",
+  "(recovery key and devices of the group)": "(Notfall-Schlüssel und Geräte der Gruppe)",
+  "After losing your devices: install MeshDisk, choose “Replace a lost device” and enter the emergency code (or scan the QR code with your phone and paste the text). Keep this card as safe as the key – it opens your backups.": "Nach dem Verlust deiner Geräte: MeshDisk installieren, „Verlorenes Gerät ersetzen“ wählen und den Notfallcode eingeben (oder den QR-Code mit dem Handy scannen und den Text einfügen). Bewahre die Karte so sicher auf wie den Schlüssel – sie öffnet deine Sicherungen.",
+  "This device is in no group yet – the emergency card names devices of the group": "Dieses Gerät ist noch in keiner Gruppe – die Notfallkarte nennt Geräte der Gruppe",
+  "Invalid emergency code – check it or enter just the recovery key": "Ungültiger Notfallcode – prüfe ihn oder gib nur den Notfall-Schlüssel ein"
  },
  "patterns": [
   [
@@ -1330,6 +1354,42 @@
   [
    "Searching the local network not possible (UDP {1}): {2} – use an invite code",
    "Suche im lokalen Netz nicht möglich (UDP {1}): {2} – bitte einen Einladungscode nutzen"
+  ],
+  [
+   "The new device connects to: {1}",
+   "Das neue Gerät verbindet sich mit: {1}"
+  ],
+  [
+   "✓ Made on {1} with {2}.",
+   "✓ Erstellt am {1} mit {2}."
+  ],
+  [
+   "⚠ Your emergency card from {1} is stale – only {2} of the devices on it is still there. Make a new one.",
+   "⚠ Deine Notfallkarte vom {1} ist veraltet – von den Geräten darauf ist nur noch {2} da. Erstelle eine neue."
+  ],
+  [
+   "⚠ Your emergency card from {1} no longer finds the group – none of its devices is still there. Make a new one.",
+   "⚠ Deine Notfallkarte vom {1} findet die Gruppe nicht mehr – keines ihrer Geräte ist noch da. Erstelle eine neue."
+  ],
+  [
+   "Devices on the card: {1}",
+   "Geräte auf der Karte: {1}"
+  ],
+  [
+   "Group “{1}” · made {2}",
+   "Gruppe „{1}“ · erstellt am {2}"
+  ],
+  [
+   "Emergency card made with {1}",
+   "Notfallkarte erstellt mit {1}"
+  ],
+  [
+   "Emergency code applied – asking {1} to be admitted as a device of your account",
+   "Notfallcode übernommen – Bitte um Aufnahme als Gerät deines Kontos an {1}"
+  ],
+  [
+   "{1} ({2}) belongs to the account of {3} - invited automatically",
+   "{1} ({2}) gehört zum Konto von {3} – automatisch eingeladen"
   ]
  ]
 }

@@ -275,12 +275,8 @@ func TestSharedLabelIsGeneric(t *testing.T) {
 // --- recovery ------------------------------------------------------------------
 
 func recoveryNodes() model.Nodes {
-	tok := func(d string) string { return config.RecoveryToken(TestKey, d) }
-	old := N("vpc", Age(10*86400), Edit(func(n *model.Node) {
-		n.RecoveryCommit = config.RecoveryCommit(tok("ID-VPC"))
-	}))
-	nw := N("vpc2", Offered(0), Folders(), Edit(func(n *model.Node) {
-		n.RecoveryTokens = map[string]string{"ID-VPC": tok("ID-VPC")}
+	old := N("vpc", Age(10*86400), Account(TestKey))
+	nw := N("vpc2", Offered(0), Folders(), Account(TestKey), Edit(func(n *model.Node) {
 		n.Recovering = []string{FID("vpc", "docs")}
 	}))
 	return Nodes(old, nw, N("b"), N("c"))

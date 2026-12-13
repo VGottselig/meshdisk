@@ -5,15 +5,14 @@ package agent
 // A device that took over an existing recovery key ("another device for my account") knows
 // nobody in the group yet; Syncthing finds devices only by their ID. So every device in a group
 // announces itself in the local network (UDP broadcast, port LANPort): its device ID, the
-// account ID and the account proof – an HMAC of the device ID with the recovery key. A device
-// with the same key checks the proof (no stranger can make one for its own ID; a copied
-// announcement only points at the real device) and asks to join through that device, exactly
-// like the clone of a config folder does: the device advertises its own account proof, the
-// other one checks it and invites it (AcceptPendingDevices). Outside the local network an invite
-// code is still needed.
+// account ID and the account's signature over the device ID. A device with the same key checks
+// the signature (no stranger can make one; a copied announcement only points at the real device)
+// and asks to join through that device, exactly like the clone of a config folder does: the
+// device advertises its own account signature, the members check it and invite it
+// (AcceptPendingDevices). Outside the local network the emergency card or an invite code is
+// needed.
 
 import (
-	"crypto/hmac"
 	"encoding/json"
 	"net"
 	"strconv"
@@ -27,6 +26,9 @@ import (
 // LANPort: UDP port of the announcements (next to Syncthing's 21027).
 const LANPort = 22027
 
+// lanVersion: format of the announcement (1: HMAC proof of older versions).
+const lanVersion = 2
+
 // lanEvery: how often a member announces itself.
 const lanEvery = 30 * time.Second
 
@@ -36,7 +38,7 @@ type lanAnnouncement struct {
 	Account  string `json:"account"`
 	Device   string `json:"device"`
 	Name     string `json:"name"`
-	Proof    string `json:"proof"`
+	Sig      string `json:"sig"` // the account's signature over Device
 }
 
 // lanSearching: this device belongs to an account (key taken over) but is in no group yet.
@@ -54,8 +56,8 @@ func (a *Agent) lanAnnouncing() bool {
 
 // lanPacket: my announcement.
 func (a *Agent) lanPacket() []byte {
-	b, _ := json.Marshal(lanAnnouncement{MeshDisk: 1, Account: config.AccountID(a.S.RecoveryKey),
-		Device: a.Me, Name: a.S.Name, Proof: config.AccountProof(a.S.RecoveryKey, a.Me)})
+	b, _ := json.Marshal(lanAnnouncement{MeshDisk: lanVersion, Account: config.AccountID(a.S.RecoveryKey),
+		Device: a.Me, Name: a.S.Name, Sig: config.AccountSign(a.S.RecoveryKey, a.Me)})
 	return b
 }
 
@@ -63,11 +65,11 @@ func (a *Agent) lanPacket() []byte {
 // through it. Reports whether it was taken.
 func (a *Agent) HandleLANAnnouncement(packet []byte) bool {
 	var m lanAnnouncement
-	if json.Unmarshal(packet, &m) != nil || m.MeshDisk != 1 || a.S.RecoveryKey == "" {
+	if json.Unmarshal(packet, &m) != nil || m.MeshDisk != lanVersion || a.S.RecoveryKey == "" {
 		return false
 	}
 	if m.Account != config.AccountID(a.S.RecoveryKey) || m.Device == "" || m.Device == a.myID() ||
-		!hmac.Equal([]byte(m.Proof), []byte(config.AccountProof(a.S.RecoveryKey, m.Device))) {
+		!config.AccountVerify(m.Account, config.AccountPublicKey(a.S.RecoveryKey), m.Device, m.Sig) {
 		return false
 	}
 	if !a.lanSearching() {

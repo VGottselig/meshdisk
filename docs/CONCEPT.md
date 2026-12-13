@@ -147,19 +147,26 @@ A member can run several devices, e.g. the PC (backs up, sometimes off) and a NA
 (provides storage, always on). All devices of an account have the same recovery key; for the
 second device you choose "Another device for my account" in the wizard and enter it.
 
-- Finding the group: in the local network without an invite code. Every member announces itself
-  every 30 s by UDP broadcast on port 22027 (`meshdisk`, `account`, `device`, `name`, `proof` =
-  `account_proof` of that device). A device that took over a key and is in no group yet
-  (`key_adopted`) listens, checks the proof and joins through that device like a copied config
-  folder does (`account_join`, bootstrap); the device advertises its own proof and is invited
-  (`AcceptPendingDevices`). A copied announcement only points at the real device. Outside the
-  local network (or in a container without `network_mode: host`) an invite code is needed.
-
-- Node file: `account` (public account ID derived from the key), `account_proof` (HMAC over
-  the own device ID, only verifiable with the key) and `account_devices` (devices whose proof
-  this device has checked).
-- Devices only belong to the same account if they list **each other** in `account_devices`.
-  Whoever merely copies the account ID is not admitted.
+- **Account key:** an Ed25519 key pair derived from the recovery key with HKDF-SHA256
+  (label `meshdisk/account-signing`) – the same on every device of the account and after a
+  reinstall; nothing to keep besides the recovery key. The account ID is a hash of the public
+  key (`acc-…`), so nobody can publish another key under an existing account ID.
+- Node file: `account` (account ID), `account_key` (`mdkey1:…`, the public key) and
+  `account_sig` – the account's signature over the own device ID. **Any member** can check that
+  a device belongs to an account, without the recovery key; copying the fields of another
+  device does not help (the signature is bound to the device ID). Devices belong to the same
+  account if both carry a valid signature of it.
+- Admission of a device of an account in the group (another device, a replacement after a
+  loss, a copied config folder): it shows its account key and signature in its Syncthing device
+  name (`[meshdisk-account:<key>.<signature>]`, the only thing an unknown device can show) and
+  **every member** that sees it checks it and invites it (`AcceptPendingDevices`). No invite
+  code; a device removed for good stays out.
+- Finding the group: in the local network every member announces itself every 30 s by UDP
+  broadcast on port 22027 (`meshdisk: 2`, `account`, `device`, `name`, `sig` = account
+  signature of that device). A device that took over a key and is in no group yet
+  (`key_adopted`) listens, checks the signature and joins through that device (`account_join`,
+  bootstrap). A copied announcement only points at the real device. Elsewhere the **emergency
+  card** names devices of the group (see Recovery); without it an invite code is needed.
 - Quota: storage, donations and usage are added up over all devices of the account. A PC with
   0 GB uses the quota of its NAS.
 - Placement: never on a device of the own account (it is in the same house), and if possible
@@ -182,7 +189,7 @@ backed up can be shared – the backup still lies encrypted at other accounts.
   ticked by older versions stay) and `share_id` (`md-share-<random>`, stays the same when
   unticking and ticking again); `shared_before` remembers deselected devices for the notice when
   reconnecting.
-- Allowed devices: **proven devices of the own account** (`account_proof`) and devices with
+- Allowed devices: **proven devices of the own account** (`account_sig`) and devices with
   Syncthing only added by the user (`share_devices`). Checked when saving and again during
   reconciliation (`OwnDevices`): other accounts never get plain text.
 - Devices with Syncthing only are added as Syncthing devices but never get `_mesh` or
@@ -349,6 +356,16 @@ Holders and the group must not be able to tell *what* someone backs up.
 ### Joining
 1. The new member starts the container and gets its device ID.
 2. An existing member invites it (invite code or device ID) → `_mesh` is shared.
+
+Invite codes: `meshdisk:` + Base64 of `{"s": secret, "m": [device IDs], "a": {id: address}}`.
+The secret has 128 bits; an Ed25519 key pair is derived from it (HKDF, label
+`meshdisk/invite`). The inviting device keeps only the public key and publishes it in its node
+file (`open_invites: [{key: "mdinv1:…", name, expires}]`, 7 days). The new device connects to
+the devices in `m` – the most reliable ones (always on first, then the longest running) – and
+shows `[meshdisk-invite:<key>.<signature over its device ID>]` in its device name. **Any member**
+checks the signature against the published key and invites it; the invitation names the code
+(`invites/<id>.json`: `code`), after that nobody accepts it again. The inviter need not be
+online.
 3. The agent writes `nodes/<id>.json`, all agents recompute the placement.
 4. Setup wizard: save the recovery key (confirm), set folders, copies, trash period, storage
    and bandwidth.
@@ -363,9 +380,11 @@ anyway and redistributes them among the remaining members.
 
 ### Recovery (total loss)
 Procedure from the user's point of view (web UI *Restore → Backups of your other devices*):
-1. Set up a new device and join the group (new device ID). In the wizard choose "Replace a lost
-   device" and enter the recovery key. The "What to back up" step is skipped; the group step
-   shows the backups found, and after finishing *Restore* opens directly.
+1. Set up a new device. In the wizard choose "Replace a lost device" and enter the **emergency
+   code** from the emergency card (or only the recovery key – then with an invite code or in the
+   local network). The device connects to the devices on the card and is admitted as a device of
+   the account; the "What to back up" step is skipped, the group step shows the backups found,
+   and after finishing *Restore* opens directly.
 2. The old device's backups appear with their size; **Download** fetches them from the holders,
    decrypted, as normal files into a new folder `restored-…` in a folder the user chooses.
 3. Put the files back in place and select the folders again under *What to back up* – they are
@@ -374,12 +393,17 @@ Procedure from the user's point of view (web UI *Restore → Backups of your oth
    are redistributed (without waiting for the 7 or 30 day deadlines). Its own backups stay with
    the holders.
 
+Emergency card (*Settings → Recovery key*): `MESHDISK1:<key>:<id>:<id>:<id>:<check>` – the
+recovery key and up to three device IDs (Base32 without dashes and without Syncthing's check
+characters, a 4-character checksum of its own; upper case only, so it fits a QR code of version
+8). Devices on it: always on first, devices of other accounts before own ones (they are not lost
+in the same fire), then the longest running. The card on paper cannot change: the device keeps
+`card: {ids, made}` in its node file, and every device of the account warns when only one of the
+devices on the newest card is still there (seen within 30 days) or none.
+
 Technology – how do the holders know they may trust the new device?
-- Every device publishes `recovery_commit = sha256(token)` with
-  `token = HMAC(recovery key, "meshdisk/recovery/<device-id>")`. The token itself stays secret.
-- The replacement device knows the key, computes the old device's token and discloses it in
-  `recovery_tokens`. Anyone can check it against the commit without knowing the key. A valid
-  token also links the new device to the old one's account.
+- The replacement device has the recovery key, so it signs its device ID with the account key
+  (`account_sig`). Holders check it against the account ID of the old device.
 - Folders it wants back are listed in `recovering`. The holders then additionally share these
   folders with it (still `receiveencrypted` on their side).
 - The replacement device creates the folder as **receiveonly with the folder password**:
@@ -387,7 +411,7 @@ Technology – how do the holders know they may trust the new device?
   `restored-…`.
 - *Remove for good* (lost device of the own account) is only possible once all its backups have
   been fetched completely – removing it also removes its backups at the holders.
-- *Mark as lost*: `retired: [<old device>]`; only valid with a valid token.
+- *Mark as lost*: `retired: [<old device>]`; only valid from a device of the same account.
 - Observed (Syncthing 2.1): the receiveonly download can also get stuck with "pull: no such
   file". The healer restarts it like the replicas.
 

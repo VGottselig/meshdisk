@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
 	"github.com/vgottselig/meshdisk/internal/model"
 	"github.com/vgottselig/meshdisk/internal/sign"
@@ -178,20 +179,19 @@ func TestOldUnsignedInviteOnlyForKnownMembers(t *testing.T) {
 	old := New(e.meshDir, nil, nil)
 	_ = old.WriteNodeMap(entry("OLDMEMBER", 0, nil))
 	mc.ReadNodes()
-	_ = old.WriteInvite("OLDMEMBER", "old", e.ida, "")     // from before signatures
-	_ = old.WriteInvite("STRANGER", "stranger", e.ida, "") // forged
+	_ = old.WriteInvite("OLDMEMBER", "old", e.ida, "", "")     // from before signatures
+	_ = old.WriteInvite("STRANGER", "stranger", e.ida, "", "") // forged
 	inv := mc.ReadInvites()
 	if _, ok := inv["OLDMEMBER"]; !ok || len(inv) != 1 {
 		t.Fatal(inv)
 	}
 }
 
-func acct(id string, others ...string) jsonx.Map {
-	devs := []any{}
-	for _, o := range others {
-		devs = append(devs, o)
-	}
-	return entry(id, 0, jsonx.Map{"account": "K", "account_devices": devs})
+// acct: entry of a device of the account with key K (signed by the account).
+func acct(id string) jsonx.Map {
+	const k = "KKKK-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH"
+	return entry(id, 0, jsonx.Map{"account": config.AccountID(k), "account_key": config.AccountPublicKey(k),
+		"account_sig": config.AccountSign(k, id)})
 }
 
 func TestSelfRemoval(t *testing.T) {
@@ -211,8 +211,8 @@ func TestSelfRemoval(t *testing.T) {
 func TestSiblingMayRemoveStrangerMayNot(t *testing.T) {
 	e := setup(t)
 	ma, mb, mc := e.mesh(e.a, "ta.json"), e.mesh(e.b, "tb.json"), e.mesh(e.c, "tc.json")
-	_ = ma.WriteNodeMap(acct(e.ida, e.idb))
-	_ = mb.WriteNodeMap(acct(e.idb, e.ida))
+	_ = ma.WriteNodeMap(acct(e.ida))
+	_ = mb.WriteNodeMap(acct(e.idb))
 	_ = mc.WriteNodeMap(entry(e.idc, 0, nil))
 	reader := e.mesh(e.c, "tr.json")
 	reader.ReadNodes()

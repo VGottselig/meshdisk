@@ -244,6 +244,7 @@
     <div><p class="eyebrow" id="ovEyebrow"></p><h1 id="ovTitle">MeshDisk</h1></div>
     <button class="ghost" data-go="group" data-invite="1">Invite someone</button>
   </div>
+  <div class="banner hidden" id="cardBanner"></div>
   <div class="banner warn hidden" id="pwBanner">
     <strong>Save your recovery key.</strong>
     Without it your data cannot be restored from the other hosts. Save it in your password manager.
@@ -352,7 +353,7 @@
       <button data-tab="leave" id="tabLeave">Leave group</button>
     </div>
     <div id="tab-invite">
-      <div class="small muted">Create an invite code and send it to the new member. They paste it on their side and are admitted automatically. The code is valid once and for 7 days.</div>
+      <div class="small muted">Create an invite code and send it to the new member. They paste it on their side and are admitted automatically by any member that is online – you need not be. The code is valid once and for 7 days.</div>
       <div id="codeGroupBox" class="hidden" style="margin-top:10px">
         <div class="small"><strong>You are in no group yet.</strong> Your first invite code founds one – give it a name the others will see:</div>
         <input id="codeGroup" maxlength="40" placeholder="Group name, e.g. The Millers" style="margin-top:6px; width:280px">
@@ -367,6 +368,7 @@
           <code class="grow key" id="codeVal" style="margin:0"></code>
           <button class="ghost small" id="codeCopy">Copy</button>
         </div>
+        <div class="small muted" id="codeMembers" style="margin-top:6px"></div>
       </div>
     </div>
     <div id="tab-leave" class="hidden">
@@ -466,6 +468,26 @@
     <div class="small">Without this key your data cannot be restored from the other hosts. It belongs in your password manager.</div>
     <button class="ghost" id="pwShow2" style="margin-top:8px">Show</button>
     <div id="pwValues2" class="hidden small" style="margin-top:8px"></div>
+    <h3 style="margin-top:18px">Emergency card</h3>
+    <div class="small">Your recovery key plus a few devices of the group. After a total loss a new device finds the group with it and is let in as your device – nobody has to invite you. Print it or keep it in your password manager like the key itself.</div>
+    <div class="note" id="cardState"></div>
+    <button class="ghost" id="cardMake" style="margin-top:8px">Make emergency card</button>
+    <span class="msg" id="cardMsg"></span>
+    <div id="cardBox" class="hidden" style="margin-top:10px">
+      <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start">
+        <div id="cardQR" style="width:180px; height:180px"></div>
+        <div class="grow small">
+          <div class="muted">Emergency code</div>
+          <code class="key" id="cardCode" style="word-break:break-all; margin:4px 0"></code>
+          <div id="cardMembers"></div>
+          <div id="cardAlways" class="hidden" style="color:var(--warn); margin-top:4px">No device of the group is always on – the card only helps while one of these devices is online.</div>
+          <div style="display:flex; gap:8px; margin-top:8px">
+            <button class="ghost small" id="cardCopy">Copy</button>
+            <button class="ghost small" id="cardPrint">Print</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="card wide wz-only" id="wzHead">
@@ -515,7 +537,7 @@
     <div id="wzKeyAdd" class="hidden">
       <p id="wzKeyAddText">Enter your account's recovery key. You'll find it in your password manager or on your other device under <em>Settings → Recovery key</em>.</p>
       <div style="display:flex; gap:8px">
-        <input class="grow" id="wzKeyAddIn" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+        <input class="grow" id="wzKeyAddIn" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX or MESHDISK1:…" autocomplete="off" spellcheck="false">
         <button id="wzKeyAddBtn">Apply</button>
       </div>
       <div class="note hidden" id="wzKeyAddOk">✓ Key applied – this device now belongs to your account. Your other devices confirm it as soon as they are connected.</div>
@@ -1037,6 +1059,7 @@ function render(s) {
   renderUpdate(s);
 
   $("pwBanner").classList.toggle("hidden", s.recovery_confirmed);
+  renderCard(s);
   document.querySelectorAll(".desktop-only").forEach(e => e.classList.toggle("hidden", !s.desktop));
   document.querySelectorAll(".docker-only").forEach(e => e.classList.toggle("hidden", !!s.desktop));
   if (s.needs_setup && !wz.active && !wz.finished) startWizard();
@@ -1352,6 +1375,8 @@ $("codeBtn").onclick = async () => {
   try { const r = await api("/api/invite-code", { name: $("codeName").value, group: $("codeGroup").value });
         $("codeGroup").value = ""; refresh();
         $("codeVal").textContent = r.code; $("codeBox").classList.remove("hidden");
+        $("codeMembers").innerHTML = `The new device connects to: ${esc(r.members.join(", "))}`
+          + (r.none_always ? `<br><span style="color:var(--warn)">No device of the group is always on – the new member gets in while one of these is online.</span>` : "");
         $("codeMsg").textContent = `Valid until ${new Date(r.expires).toLocaleDateString()}`; }
   catch (e) { $("codeMsg").textContent = e.message; }
 };
@@ -1368,6 +1393,24 @@ $("joinBtn").onclick = async () => {
         await refresh(); }
   catch (e) { joinFailed(); $("joinMsg").textContent = e.message; }
 };
+function renderCard(s) {
+  const c = s.card || { status: "none" }, others = s.nodes.some(n => !n.me);
+  const made = c.made ? new Date(c.made).toLocaleDateString() : "";
+  $("cardState").innerHTML = c.status === "none" ? "No emergency card made yet."
+    : c.status === "ok" ? `✓ Made on ${esc(made)} with ${esc(c.members.join(", "))}.`
+    : c.status === "stale" ? `⚠ Your emergency card from ${esc(made)} is stale – only ${esc(c.usable.join(", "))} of the devices on it is still there. Make a new one.`
+    : `⚠ Your emergency card from ${esc(made)} no longer finds the group – none of its devices is still there. Make a new one.`;
+  const b = $("cardBanner"), show = others && s.recovery_confirmed && c.status !== "ok";
+  b.classList.toggle("hidden", !show);
+  if (show) {
+    b.className = "banner " + (c.status === "dead" ? "bad" : "warn");
+    b.innerHTML = (c.status === "none"
+      ? "<strong>Make your emergency card.</strong> With it a new device gets back into the group after a total loss – without an invitation."
+      : c.status === "stale" ? "<strong>Your emergency card is stale.</strong> Most devices on it are gone – make a new one and replace the old card."
+      : "<strong>Your emergency card no longer works.</strong> None of the devices on it is still there – make a new one.")
+      + ` <a href="#settings" data-go="settings" data-anchor="cardState">Settings → Recovery key</a>`;
+  }
+}
 async function showPasswords(target) {
   const p = await api("/api/secret");
   $(target).innerHTML = `<div class="key">${esc(p.recovery_key)}</div>
@@ -1378,6 +1421,36 @@ async function showPasswords(target) {
 $("pwShow").onclick = () => showPasswords("pwValue");
 $("pwShow2").onclick = () => showPasswords("pwValues2");
 $("pwConfirm").onclick = async () => { await api("/api/confirm-recovery", {}); refresh(); };
+let card = null;
+$("cardMake").onclick = async () => {
+  $("cardMsg").textContent = "";
+  try { card = await api("/api/card", {});
+        $("cardQR").innerHTML = card.qr_svg;
+        $("cardCode").textContent = card.code;
+        $("cardMembers").textContent = `Devices on the card: ${card.members.join(", ")}`;
+        $("cardAlways").classList.toggle("hidden", !card.none_always);
+        $("cardBox").classList.remove("hidden"); refresh(); }
+  catch (e) { $("cardMsg").textContent = e.message; }
+};
+$("cardCopy").onclick = e => copyText(e.currentTarget, "cardCode");
+$("cardPrint").onclick = () => {
+  if (!card) return;
+  const w = open("", "_blank");
+  if (!w) { $("cardMsg").textContent = "The browser blocked the print window."; return; }
+  const made = new Date(card.made).toLocaleDateString();
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr("MeshDisk emergency card"))}</title>
+<style>body{font-family:sans-serif;margin:24px;max-width:640px}.qr{width:220px;height:220px}
+code{font-size:15px;word-break:break-all}.k{font-size:20px;letter-spacing:1px;font-family:monospace}</style></head><body>
+<h2>${esc(tr("MeshDisk emergency card"))}</h2>
+<p>${esc(tr(`Group “${card.group}” · made ${made}`))}</p>
+<div class="qr">${card.qr_svg}</div>
+<p><strong>${esc(tr("Recovery key"))}</strong><br><span class="k">${esc(card.key)}</span></p>
+<p><strong>${esc(tr("Emergency code"))}</strong> ${esc(tr("(recovery key and devices of the group)"))}<br><code>${esc(card.code)}</code></p>
+<p>${esc(tr(`Devices on the card: ${card.members.join(", ")}`))}</p>
+<p><small>${esc(tr("After losing your devices: install MeshDisk, choose “Replace a lost device” and enter the emergency code (or scan the QR code with your phone and paste the text). Keep this card as safe as the key – it opens your backups."))}</small></p>
+</body></html>`);
+  w.document.close(); w.focus(); w.print();
+};
 $("cloneKeep").onclick = async () => {
   if (!confirm("Is the other container shut down or reset? Otherwise the duplicate will be detected again right away.")) return;
   try { await api("/api/clone/keep", {}); $("cloneMsg").textContent = ""; refresh(); }
@@ -1763,7 +1836,7 @@ async function gotoStep(i) {
     $("wzKeyOk").checked = !!last.recovery_confirmed;
     const add = withKey();
     $("wzKeyAddText").innerHTML = wzMode() === "restore"
-      ? "Enter the recovery key you used for the lost device – you'll find it in your password manager. Only with it can its backups be decrypted."
+      ? "Enter the <strong>emergency code</strong> from your emergency card (MESHDISK1:…) – or just the recovery key you used for the lost device. With the emergency code this device finds the group by itself and is let in as your device."
       : "Enter your account's recovery key. You'll find it in your password manager or on your other device under <em>Settings → Recovery key</em>.";
     $("wzKeyNew").classList.toggle("hidden", add);
     $("wzKeyAdd").classList.toggle("hidden", !add);
@@ -1798,7 +1871,8 @@ function renderWizardLive() {
     ? `✓ Backups found: ${lost.map(n => `<strong>${esc(n)}</strong> (${lostRows.filter(r => r.owner_name === n).length} folders, ${gb(lostRows.filter(r => r.owner_name === n).reduce((a, r) => a + r.size_gb, 0))})`).join(", ")}.
        After setup you download them under <em>Restore</em>.`
     : "No backups of a lost device found yet. They appear once this device is connected to the group and your recovery key matches. "
-      + "The easiest way: get an invite code from another member (<em>Overview → Members → Invite someone</em>) and paste it above.";
+      + (last.bootstrap.length ? "Connecting to the devices from your emergency code …"
+         : "Without an emergency code: get an invite code from another member (<em>Overview → Members → Invite someone</em>) and paste it above.");
   const st = $("wzGroupState");
   st.classList.toggle("hidden", !!joinNow());   // the progress panel says it all
   $("wzAlone").classList.toggle("hidden", others.length > 0);

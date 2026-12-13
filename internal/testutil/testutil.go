@@ -42,6 +42,14 @@ func Folders(f ...string) Opt {
 }
 func Irregular() Opt { return Edit(func(n *model.Node) { n.Availability = config.Irregular }) }
 
+// Account: the device belongs to the account of key (signed like a real device).
+func Account(key string) Opt {
+	return Edit(func(n *model.Node) {
+		n.Account, n.AccountKey = config.AccountID(key), config.AccountPublicKey(key)
+		n.AccountSig = config.AccountSign(key, n.ID)
+	})
+}
+
 // Edit: any change to the finished node.
 func Edit(f func(*model.Node)) Opt { return func(s *spec) { s.edit = append(s.edit, f) } }
 

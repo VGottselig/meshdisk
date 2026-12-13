@@ -17,20 +17,6 @@ import (
 	st "github.com/vgottselig/meshdisk/internal/syncthing"
 )
 
-// ReplacedDevices: devices this device replaces (their tokens are disclosed).
-func (a *Agent) ReplacedDevices() []string {
-	s := LoadState(a.S)
-	set := map[string]bool{}
-	for _, r := range s.Recovering {
-		set[r.Owner] = true
-	}
-	for _, r := range s.Retired {
-		set[r] = true
-	}
-	delete(set, "")
-	return sortedSet(set)
-}
-
 // RecoverSpecs: repositories of a lost device that I download.
 func (a *Agent) RecoverSpecs(nodes model.Nodes, targets map[string][]string) map[string]reconcile.Recover {
 	out := map[string]reconcile.Recover{}

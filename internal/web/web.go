@@ -225,6 +225,12 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 
 	case "/api/invite-code":
 		result, err = a.CreateInviteCode(str(d, "name"), str(d, "group"))
+	case "/api/card": // emergency card: recovery key + devices of the group (contains the key)
+		var card jsonx.Map
+		if card, err = a.EmergencyCard(); err == nil {
+			card["qr_svg"], err = qrSVG(jsonx.Str(card["code"]))
+			result = card
+		}
 	case "/api/exclude":
 		on := true
 		if v, ok := d["on"]; ok {

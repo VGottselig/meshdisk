@@ -370,10 +370,13 @@ func (m *Mesh) ReadInvites() map[string]model.Invite {
 	return out
 }
 
-// WriteInvite: invite someone (signed).
-func (m *Mesh) WriteInvite(deviceID, name, invitedBy, address string) error {
+// WriteInvite: invite someone (signed). code: public key of the invite code used ("" = none).
+func (m *Mesh) WriteInvite(deviceID, name, invitedBy, address, code string) error {
 	doc := jsonx.Map{"id": deviceID, "name": name, "invited_by": invitedBy,
 		"address": address, "at": model.ISO(model.Now())}
+	if code != "" {
+		doc["code"] = code
+	}
 	return jsonx.WriteAtomic(filepath.Join(m.Dir, "invites", deviceID+".json"), m.sign(doc), 0o644)
 }
 

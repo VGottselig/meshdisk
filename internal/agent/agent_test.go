@@ -380,15 +380,47 @@ func TestAccountDeviceIsInvitedOnlyWithValidProof(t *testing.T) {
 	_ = a.Mesh.EnsureLayout()
 	_ = a.Mesh.InitGroup(nil)
 	good, bad := strings.Repeat("N", 56), strings.Repeat("F", 56)
-	proof := config.AccountProof(a.S.RecoveryKey, good)
+	proof := accountTag + config.CompactKey(config.AccountPublicKey(a.S.RecoveryKey)) + "." +
+		config.AccountSign(a.S.RecoveryKey, good) + "]"
 	f.pendingDevices = map[string]jsonx.Map{
-		good:                    {"name": "a-2 [meshdisk-account:" + proof + "]"},
-		bad:                     {"name": "x [meshdisk-account:" + proof + "]"},
+		good:                    {"name": "a-2 " + proof},
+		bad:                     {"name": "x " + proof}, // signature of another device
 		strings.Repeat("O", 56): {"name": "irgendwer"}}
 	a.AcceptPendingDevices(model.Nodes{}, nil)
 	inv := a.Mesh.ReadInvites()
 	if len(inv) != 1 || inv[good].Name != "a-2" {
 		t.Fatal(inv)
+	}
+}
+
+// Any member admits a device of an account in the group – no recovery key, no invitation.
+// The device of an account that is not in the group stays out.
+func TestMemberAdmitsDeviceOfAnotherAccount(t *testing.T) {
+	a, f := newAgent(t, t.TempDir(), "carla", "ME")
+	_ = a.Mesh.EnsureLayout()
+	_ = a.Mesh.InitGroup(nil)
+	const annaKey, evilKey = "ANNA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH", "EVIL-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH"
+	annaPC, annaNew, stranger := strings.Repeat("P", 56), strings.Repeat("N", 56), strings.Repeat("S", 56)
+	nodes := model.Nodes{annaPC: {ID: annaPC, Name: "anna", Account: config.AccountID(annaKey),
+		AccountKey: config.AccountPublicKey(annaKey), AccountSig: config.AccountSign(annaKey, annaPC)}}
+	tag := func(key, dev string) string {
+		return accountTag + config.CompactKey(config.AccountPublicKey(key)) + "." + config.AccountSign(key, dev) + "]"
+	}
+	f.pendingDevices = map[string]jsonx.Map{
+		annaNew:  {"name": "anna-neu " + tag(annaKey, annaNew)},
+		stranger: {"name": "evil " + tag(evilKey, stranger)}}
+	a.AcceptPendingDevices(nodes, nil)
+	inv := a.Mesh.ReadInvites()
+	if len(inv) != 1 || inv[annaNew].Name != "anna-neu" {
+		t.Fatal(inv)
+	}
+	// removed for good stays out, signature or not
+	_ = a.Mesh.WriteRemoval(annaNew, annaPC, "anna-neu")
+	a.Mesh.Trust.Data.Removed[annaNew] = jsonx.Map{"removed": true}
+	_ = os.Remove(filepath.Join(a.S.MeshDir(), "invites", annaNew+".json"))
+	a.AcceptPendingDevices(nodes, nil)
+	if _, ok := a.Mesh.ReadInvites()[annaNew]; ok {
+		t.Fatal("removed device admitted again")
 	}
 }
 
@@ -553,14 +585,15 @@ func TestExpiredOrBadCode(t *testing.T) {
 	if _, err := member.CreateInviteCode("", "Family"); err != nil {
 		t.Fatal(err)
 	}
-	var secret string
-	for k := range LoadState(member.S).InviteCodes {
-		secret = k
+	r, _ := member.CreateInviteCode("", "")
+	_, secret, err := ParseInviteCode(jsonx.Str(r["code"]))
+	if err != nil {
+		t.Fatal(err)
 	}
 	real := model.Now
 	model.Now = func() time.Time { return real().Add(8 * 24 * time.Hour) }
-	mf.pendingDevices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "x [meshdisk-invite:" +
-		config.InviteProof(secret, strings.Repeat("N", 56)) + "]"}}
+	mf.pendingDevices = map[string]jsonx.Map{strings.Repeat("N", 56): {"name": "x " + inviteTag +
+		config.CompactKey(config.InvitePublicKey(secret)) + "." + config.InviteSign(secret, strings.Repeat("N", 56)) + "]"}}
 	member.AcceptPendingDevices(model.Nodes{}, nil)
 	model.Now = real
 	if len(member.Mesh.ReadInvites()) != 0 {
@@ -1118,11 +1151,11 @@ func TestLANAnnouncementJoinsAccountDevice(t *testing.T) {
 	a, _ := newAgent(t, t.TempDir(), "laptop", "ME")
 	a.ReadNodes = func() model.Nodes { return model.Nodes{} }
 	key := a.S.RecoveryKey
-	packet := func(dev, proof, account string) []byte {
-		b, _ := json.Marshal(lanAnnouncement{MeshDisk: 1, Account: account, Device: dev, Name: "pc", Proof: proof})
+	packet := func(dev, sig, account string) []byte {
+		b, _ := json.Marshal(lanAnnouncement{MeshDisk: lanVersion, Account: account, Device: dev, Name: "pc", Sig: sig})
 		return b
 	}
-	good := packet(other, config.AccountProof(key, other), config.AccountID(key))
+	good := packet(other, config.AccountSign(key, other), config.AccountID(key))
 	if a.HandleLANAnnouncement(good) {
 		t.Fatal("joined without having taken over a key")
 	}
@@ -1133,9 +1166,10 @@ func TestLANAnnouncementJoinsAccountDevice(t *testing.T) {
 		t.Fatal("not searching after taking over the key")
 	}
 	for _, bad := range [][]byte{
-		packet(other, config.AccountProof(key, "SOMEONEELSE"), config.AccountID(key)), // proof of another device
+		packet(other, config.AccountSign(key, "SOMEONEELSE"), config.AccountID(key)), // signature of another device
 		packet(other, "forged", config.AccountID(key)),
-		packet("ME", config.AccountProof(key, "ME"), config.AccountID(key)), // myself
+		packet(other, config.AccountSign("ZZZZ-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH", other), config.AccountID(key)), // another key
+		packet("ME", config.AccountSign(key, "ME"), config.AccountID(key)),                                         // myself
 		[]byte("garbage"),
 	} {
 		if a.HandleLANAnnouncement(bad) {

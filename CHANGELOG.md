@@ -4,16 +4,29 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
-## 0.5.3 (unreleased)
+## 0.6.0 (unreleased)
+
+**Update all devices of the group:** devices now prove their account and invitations with
+signatures; older versions do not understand them (account devices, invite codes and the
+search in the local network fail between old and new versions).
 
 ### New
+- **Emergency card:** your recovery key plus a few devices of the group, as text and QR code to
+  print (*Settings → Recovery key*). After a total loss a new device finds the group with it and
+  is let in as your device – no invitation needed. MeshDisk warns when the devices on the card
+  are gone.
+- **Account key:** every device carries a signature of its account that any member can check.
+  Another device of yours or a replacement is let in by any member – not only by your own
+  devices.
+- **Invite codes work while you are offline:** any member that is online lets the new member
+  in. The code names the devices of the group that are most likely reachable (always on first).
 - **Your folders on your other devices without setting anything up:** a second device of your
   account sees all backed-up folders of your other devices and takes whichever it wants as
   normal files, synced in both directions (*My folders → Folders of your other devices*). The
   device that backs them up no longer needs a tick per folder.
 - **Another device of your own joins by itself in the local network:** after entering the
-  recovery key it finds your other devices there – no invite code needed. Elsewhere the invite
-  code stays.
+  recovery key it finds your other devices there – no invite code needed. Elsewhere the
+  emergency code or an invite code.
 - **MSIX updates itself:** installed from `https://meshdisk.com/MeshDisk.appinstaller`, Windows
   checks for a new MeshDisk at every start and in the background and installs it on its own.
 

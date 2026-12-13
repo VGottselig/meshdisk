@@ -161,14 +161,19 @@ services:
   missing, the English text is shown.
 - **Save the recovery key in a password manager.** Without it your backups are useless after
   losing the device, and nobody in the group can recover it.
+- **Make the emergency card** (*Settings → Recovery key*): the recovery key plus a few devices
+  of the group, as text and QR code to print. After a total loss a new device finds the group
+  with it and is let in as your device – nobody has to invite you. MeshDisk warns when the
+  devices on the card are gone and a new card is due.
 - **Joining a group:** a member creates an invite code under *Overview → Members → Invite
   someone* (valid once, 7 days) and sends it to you. You paste it in the wizard and are
-  admitted automatically as soon as the member is online. Without a code it also works via the
-  device IDs – then in both directions.
+  admitted automatically by any member that is online – the one who invited you need not be.
+  Without a code it also works via the device IDs – then in both directions.
 - **Another device of your own:** choose *Another device for my account* in the wizard and
-  enter your recovery key. In the same local network your other devices find it and take it
-  into the group by themselves (UDP broadcast on port 22027; a container needs
-  `network_mode: host` for that). Elsewhere you paste an invite code from one of your devices.
+  enter your recovery key or emergency code. Every member checks that the device belongs to your
+  account and lets it in. In the same local network your other devices also find it by
+  themselves (UDP broadcast on port 22027; a container needs `network_mode: host` for that);
+  elsewhere use the emergency code or an invite code.
 - **Restarts and updates:** all settings are in `data/config` and survive restarts, even
   recreating the container. The wizard only starts as long as no recovery key is stored.
 - **Your folders on your other devices (sync):** every backed-up folder can additionally be kept
@@ -256,8 +261,10 @@ Tear down: `docker compose down -v`.
   included) → *Restore* → choose where to (suggested: the folder the file comes from). The file
   lands in a new folder `restored-<date>-<time>` there; nothing is overwritten. This works as
   long as a member holding your copy is reachable.
-- **After a total loss:** reinstall MeshDisk, choose **"Replace a lost device"** in the wizard,
-  enter the recovery key and join the group. The old device's backups appear under *Restore*:
+- **After a total loss:** reinstall MeshDisk, choose **"Replace a lost device"** in the wizard
+  and enter the emergency code from your emergency card – the device finds the group and is let
+  in without an invitation (with just the recovery key you need an invite code). The old
+  device's backups appear under *Restore*:
   *Download* → choose where to – they land decrypted as normal files in a new folder
   `restored-…`. Move them where they belong, select the folders again under *What to back up* →
   *Mark as lost*.

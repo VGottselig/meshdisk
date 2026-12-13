@@ -3,6 +3,7 @@ package agent
 import (
 	"github.com/vgottselig/meshdisk/internal/config"
 	"github.com/vgottselig/meshdisk/internal/jsonx"
+	"github.com/vgottselig/meshdisk/internal/model"
 	"github.com/vgottselig/meshdisk/internal/reconcile"
 )
 
@@ -13,7 +14,7 @@ type Recovering struct {
 	Path  string `json:"path"`
 }
 
-// InviteCode: open invite code.
+// InviteCode: open invite code (keyed by its public key – the secret itself is only in the code).
 type InviteCode struct {
 	Name    string `json:"name"`
 	Expires string `json:"expires"`
@@ -61,8 +62,10 @@ type Switching struct {
 	ID      string `json:"id"`      // device ID from the invite code (or entered), "" = leave only
 	Address string `json:"address"` // optional address of that device
 	Secret  string `json:"secret"`  // invite code secret ("" = device ID only)
-	From    string `json:"from"`    // name of the group being left
-	Since   string `json:"since"`
+	// Boot: all members from the invite code (ID is the first of them)
+	Boot  []reconcile.Bootstrap `json:"boot,omitempty"`
+	From  string                `json:"from"` // name of the group being left
+	Since string                `json:"since"`
 }
 
 // State: state of the agent (agent-state.json): setup, joining, leaving etc.
@@ -86,6 +89,8 @@ type State struct {
 	Clone       *Clone                `json:"clone,omitempty"`
 	RTRequests  map[string]RTRequest  `json:"rt_requests,omitempty"`
 	Switching   *Switching            `json:"switching,omitempty"`
+	// Card: what is on the emergency card made last on this device
+	Card *model.Card `json:"card,omitempty"`
 
 	// JoinRequested: when the current join was asked for (to judge rejections of this code only)
 	JoinRequested string `json:"join_requested,omitempty"`

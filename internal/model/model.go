@@ -59,22 +59,26 @@ func (s *ShareEntry) UnmarshalJSON(b []byte) error {
 
 // Node: status entry of a device (nodes/<id>.json).
 type Node struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name,omitempty"`
-	AgentVersion   string            `json:"agent_version,omitempty"`
-	Heartbeat      string            `json:"heartbeat,omitempty"`
-	Instance       string            `json:"instance,omitempty"`
-	Started        string            `json:"started,omitempty"`
-	OfferedGB      float64           `json:"offered_gb"`
-	DonateGB       float64           `json:"donate_gb"`
-	Availability   string            `json:"availability,omitempty"`
-	Account        string            `json:"account,omitempty"`
-	AccountProof   string            `json:"account_proof,omitempty"`
-	AccountDevices []string          `json:"account_devices,omitempty"`
-	RecoveryCommit string            `json:"recovery_commit,omitempty"`
-	RecoveryTokens map[string]string `json:"recovery_tokens,omitempty"`
-	Recovering     []string          `json:"recovering,omitempty"`
-	Retired        []string          `json:"retired,omitempty"`
+	ID           string  `json:"id"`
+	Name         string  `json:"name,omitempty"`
+	AgentVersion string  `json:"agent_version,omitempty"`
+	Heartbeat    string  `json:"heartbeat,omitempty"`
+	Instance     string  `json:"instance,omitempty"`
+	Started      string  `json:"started,omitempty"`
+	OfferedGB    float64 `json:"offered_gb"`
+	DonateGB     float64 `json:"donate_gb"`
+	Availability string  `json:"availability,omitempty"`
+	// Account: account ID; AccountKey its public key; AccountSig the account's signature over
+	// this device's ID (config.AccountVerify) – anyone can check that the device belongs to it.
+	Account    string   `json:"account,omitempty"`
+	AccountKey string   `json:"account_key,omitempty"`
+	AccountSig string   `json:"account_sig,omitempty"`
+	Recovering []string `json:"recovering,omitempty"`
+	Retired    []string `json:"retired,omitempty"`
+	// OpenInvites: invitations of this device not used yet (public keys only).
+	OpenInvites []OpenInvite `json:"open_invites,omitempty"`
+	// Card: the device IDs on the account's emergency card (to warn when it gets stale).
+	Card *Card `json:"card,omitempty"`
 
 	Addresses []string              `json:"addresses,omitempty"`
 	Repos     map[string]Repo       `json:"repos"`
@@ -101,13 +105,27 @@ func Short(id string) string {
 	return id
 }
 
-// Invite: invitation (invites/<id>.json), written by the inviting member.
+// Invite: invitation (invites/<id>.json), written by the member that admitted the device.
 type Invite struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	InvitedBy string `json:"invited_by"`
 	Address   string `json:"address"`
 	At        string `json:"at"`
+	Code      string `json:"code,omitempty"` // public key of the invite code used (used up)
+}
+
+// OpenInvite: an invite code not used yet – only its public key (config.InvitePublicKey).
+type OpenInvite struct {
+	Key     string `json:"key"`
+	Name    string `json:"name,omitempty"`
+	Expires string `json:"expires"`
+}
+
+// Card: what is on the account's emergency card.
+type Card struct {
+	IDs  []string `json:"ids"`
+	Made string   `json:"made"`
 }
 
 // Nodes: all devices of the group.

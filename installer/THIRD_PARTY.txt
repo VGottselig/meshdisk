@@ -7,6 +7,6 @@ Included unchanged:
 
 Contained in MeshDisk.exe:
 - Go standard library, golang.org/x/crypto, golang.org/x/sys – BSD-3-Clause
-- miscreant.go – MIT
+- miscreant.go, github.com/skip2/go-qrcode – MIT
 - fyne.io/systray – Apache-2.0; github.com/godbus/dbus – BSD-2-Clause
 - Fonts Inter and Space Grotesk – SIL Open Font License 1.1
