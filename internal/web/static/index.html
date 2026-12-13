@@ -718,7 +718,8 @@
 
 <script>
 // ------------------------------------------------------------------ Language
-// The UI is written in English. For German, i18n/de.json translates everything that is
+// The UI is written in English. For German, i18n/de.json (plus i18n/de.extra.json, if a build
+// has one) translates everything that is
 // displayed: fixed texts directly, texts with values via patterns ({1}, {2} …) – including
 // messages from the agent. Anything missing stays in English.
 // ?lang=de / ?lang=en in the address preselects the language (and remembers it)
@@ -729,9 +730,13 @@ const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 async function loadI18n() {
   try {
     const d = await (await fetch("i18n/de.json")).json();
+    // i18n/de.extra.json (optional): texts of a special build only, e.g. the live demo – kept
+    // apart so that the build's branch never touches de.json and rebases without conflicts
+    const x = await fetch("i18n/de.extra.json").then(r => r.ok ? r.json() : null).catch(() => null);
+    const exact = { ...d.exact, ...(x?.exact || {}) }, patterns = [...(x?.patterns || []), ...d.patterns];
     // keys as when looking them up: whitespace (including line breaks) collapsed
-    I18N.exact = Object.fromEntries(Object.entries(d.exact).map(([k, v]) => [k.trim().replace(/\s+/g, " "), v]));
-    I18N.pats = d.patterns.map(([src, dst]) => {
+    I18N.exact = Object.fromEntries(Object.entries(exact).map(([k, v]) => [k.trim().replace(/\s+/g, " "), v]));
+    I18N.pats = patterns.map(([src, dst]) => {
       const order = (src.match(/\{\d+\}/g) || []).map(x => x.slice(1, -1));
       const re = new RegExp("^" + src.split(/\{\d+\}/).map(reEsc).join("(.+?)") + "$", "s");
       return [re, dst, order];

@@ -158,7 +158,8 @@ services:
 - **Language:** the web UI is in English by default; switch to **DE** at the top right (the
   browser remembers it). Translations: `internal/web/static/i18n/de.json` – fixed texts and
   patterns with placeholders `{1}`, `{2}` …, including messages from the agent. If an entry is
-  missing, the English text is shown.
+  missing, the English text is shown. Texts of a special build only (the live demo) go into
+  `de.extra.json` next to it, which main does not have.
 - **Save the recovery key in a password manager.** Without it your backups are useless after
   losing the device, and nobody in the group can recover it.
 - **Make the emergency card** (*Settings → Recovery key*): the recovery key plus a few devices
