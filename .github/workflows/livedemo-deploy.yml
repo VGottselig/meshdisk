@@ -1,0 +1,31 @@
+# Brings livedemo.meshdisk.com to the state of branch livedemo. Started by hand only
+# (Actions → "Update live demo" → Run workflow); the demo is never updated automatically.
+# The SSH key in LIVEDEMO_SSH_KEY can do nothing but run ~/bin/meshdisk-livedemo-update on the
+# demo server (forced command in authorized_keys): git reset to origin/livedemo, docker compose
+# up --build, wait until all devices are healthy.
+name: Update live demo
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: livedemo-deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Update the live demo server
+        env:
+          SSH_KEY: ${{ secrets.LIVEDEMO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LIVEDEMO_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/livedemo && chmod 600 ~/.ssh/livedemo
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          host=$(awk '{print $1; exit}' ~/.ssh/known_hosts)
+          ssh -i ~/.ssh/livedemo -o BatchMode=yes -o StrictHostKeyChecking=yes "ubuntu@$host"
