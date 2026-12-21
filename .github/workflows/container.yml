@@ -126,7 +126,7 @@ jobs:
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_PAT }}
           repository: ${{ secrets.DOCKER_USER }}/meshdisk
-          short-description: Encrypted backup and sync among family and friends – no cloud, no central server
+          short-description: Encrypted backup among family and friends, built on Syncthing – no cloud, no central server
           readme-filepath: docs/DOCKERHUB.md
 
   website:

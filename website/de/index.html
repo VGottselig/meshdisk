@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MeshDisk – verschlüsselte Datensicherung unter Freunden</title>
-<meta name="description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.">
+<meta name="description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server. Basiert auf Syncthing.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://meshdisk.com/de/">
 <link rel="alternate" hreflang="en" href="https://meshdisk.com/">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MeshDisk">
 <meta property="og:title" content="MeshDisk – verschlüsselte Datensicherung unter Freunden">
-<meta property="og:description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.">
+<meta property="og:description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server. Basiert auf Syncthing.">
 <meta property="og:url" content="https://meshdisk.com/de/">
 <meta property="og:image" content="https://meshdisk.com/img/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MeshDisk – verschlüsselte Datensicherung unter Freunden">
-<meta name="twitter:description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.">
+<meta name="twitter:description" content="MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server. Basiert auf Syncthing.">
 <meta name="twitter:image" content="https://meshdisk.com/img/og-image.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MeshDisk", "description": "MeshDisk: kostenlose, selbst gehostete Datensicherung und Synchronisation für Familie und Freunde. Jeder stellt etwas Speicher bereit und sichert verschlüsselt bei den anderen – ohne Cloud, ohne zentralen Server.", "url": "https://meshdisk.com/de/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows, Linux, Docker (amd64, arm64, armv7)", "softwareVersion": "{{VERSION}}", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "downloadUrl": "https://hub.docker.com/r/{{DOCKER_IMAGE}}", "codeRepository": "https://github.com/VGottselig/meshdisk", "image": "https://meshdisk.com/img/og-image.png", "inLanguage": "de"}</script>
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -43,6 +43,7 @@
     </nav>
   </header>
   <div class="top">
+    <p class="kicker">Freier, privater, kostenloser, dezentraler Open-Source-Cloud-Speicher</p>
     <h1>Deine Datensicherung bei Familie und Freunden.</h1>
     <p>MeshDisk läuft in jedem Haushalt auf einem NAS, einem Raspberry Pi oder einem PC. Jeder stellt etwas
       Speicherplatz bereit und bewahrt dafür verschlüsselte Kopien der Ordner der anderen auf. Geht deine
@@ -50,6 +51,8 @@
       kostenlos und braucht kein Cloud-Konto.</p>
     <a class="btn" href="#install">MeshDisk herunterladen</a>
     <a class="demo" href="https://livedemo.meshdisk.com/?lang=de">oder die Live-Demo ausprobieren und einer Testgruppe beitreten</a>
+    <p class="base"><b>Basiert auf <a href="https://syncthing.net">Syncthing</a></b>, dem Open-Source-Werkzeug, das seit 2013 Dateien zwischen Geräten abgleicht.
+      Syncthing überträgt, verschlüsselt und versioniert die Daten; MeshDisk organisiert darüber die Gruppe.</p>
   </div>
 </div>
 
@@ -75,6 +78,8 @@
   <section>
     <h2>Was MeshDisk kann</h2>
     <dl class="facts">
+      <dt>Bewährte Technik darunter</dt>
+      <dd>Die Daten überträgt <a href="https://syncthing.net">Syncthing</a>, quelloffen seit 2013 und weltweit im Einsatz. MeshDisk bringt keine eigene Übertragung oder Verschlüsselung mit: Es richtet Syncthing für die Gruppe ein und prüft, dass jede Kopie vollständig ist.</dd>
       <dt>Niemand kann deine Dateien lesen</dt>
       <dd>Dateien werden verschlüsselt, bevor sie dein Gerät verlassen. Die anderen speichern nur Blöcke mit unkenntlichen Namen und sehen weder Datei- noch Ordnernamen.</dd>
       <dt>Kein Server dazwischen</dt>
@@ -161,6 +166,8 @@ docker compose up -d</code></pre>
   <section id="faq">
     <h2>Fragen</h2>
     <div class="faq">
+      <div><h3>Warum Syncthing?</h3>
+        <p>Weil Übertragung, Verschlüsselung und Dateiversionen am besten bei einem Werkzeug liegen, auf das sich viele seit Jahren verlassen. MeshDisk liefert Syncthing unverändert mit und gehört nicht zum Syncthing-Projekt.</p></div>
       <div><h3>Können die anderen meine Dateien lesen?</h3>
         <p>Nein. Sie bekommen nur verschlüsselte Blöcke mit verschlüsselten Namen. Ohne deinen Schlüssel sind die Daten für sie wertlos.</p></div>
       <div><h3>Was kostet das?</h3>
@@ -177,11 +184,24 @@ docker compose up -d</code></pre>
   </section>
 </div>
 
+<div class="in">
+  <section id="haftungsausschluss" class="legal">
+    <h2>Haftungsausschluss</h2>
+    <p>MeshDisk wird so bereitgestellt, wie es ist, ohne jede Gewährleistung (siehe Abschnitte 15 und 16 der GNU AGPL-3.0).
+      Soweit gesetzlich zulässig, wird keine Haftung für Datenverlust, für Schäden an Geräten oder Daten
+      und für Folgeschäden aus der Nutzung übernommen. Von wichtigen Daten solltest du eine zweite Sicherung haben.</p>
+    <p>Jedes Mitglied einer Gruppe ist selbst für seine Daten verantwortlich und dafür, was es speichert oder teilt.
+      Kopien, die für andere aufbewahrt werden, sind verschlüsselt; niemand in der Gruppe kann sie lesen. Für die Inhalte
+      verlinkter Seiten sind deren Betreiber verantwortlich. MeshDisk ist ein unabhängiges Projekt und gehört nicht zum Syncthing-Projekt.</p>
+  </section>
+</div>
+
 <footer>
   <div class="in">
     <span>MeshDisk {{VERSION}}, freie Software unter der GNU AGPL-3.0, basiert auf Syncthing</span>
     <a href="https://github.com/VGottselig/meshdisk">Quellcode</a>
     <a href="https://hub.docker.com/r/{{DOCKER_IMAGE}}">Docker Hub</a>
+    <a href="#haftungsausschluss">Haftungsausschluss</a>
     <a href="/">English</a>
   </div>
 </footer>

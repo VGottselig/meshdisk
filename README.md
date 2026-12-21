@@ -6,6 +6,9 @@ Distributed, encrypted backup for small groups who know each other – family, f
 small office. Everyone provides some storage and in return backs up their data with the
 others.
 
+- **Built on Syncthing:** transfer, encryption and file versions come from
+  [Syncthing](https://syncthing.net), open source since 2013 and in use worldwide. MeshDisk
+  organises the group on top of it and ships Syncthing unchanged.
 - **Encrypted at the others:** whoever holds copies only sees encrypted blocks – no file
   names, no folder names, not even what the folder is called.
 - **No central server:** the devices coordinate through a shared folder and distribute the
@@ -306,6 +309,15 @@ Paths outside Docker can be set via environment variables: `MESHDISK_CONFIG`,
 `MESHDISK_HOLD_DIR`, `MESHDISK_SOURCES_ROOT`,
 `MESHDISK_STORAGE_ROOT`; `syncthing` is looked up next to the program or in the `PATH` (or
 `MESHDISK_SYNCTHING`).
+
+## Disclaimer
+
+MeshDisk is provided as is, without any warranty (see sections 15 and 16 of the
+[GNU AGPL-3.0](LICENSE)). To the extent permitted by law, no liability is accepted for loss of
+data, for damage to devices or data, or for any consequential damage arising from its use.
+Keep a second backup of anything important. Every member of a group is responsible for their
+own data and for what they store or share. MeshDisk is an independent project and not
+affiliated with the Syncthing project.
 
 ## License
 

@@ -5,6 +5,9 @@
 Free, self-hosted backup and sync for family and friends. Everyone provides some storage and
 keeps encrypted copies of the others' folders – no cloud, no subscription, no central server.
 
+- **Built on Syncthing:** transfer, encryption and file versions come from
+  [Syncthing](https://syncthing.net), open source since 2013 and in use worldwide; MeshDisk
+  organises the group on top of it.
 - **Encrypted at the others:** whoever holds your copies only sees encrypted blocks – no file
   names, no folder names.
 - **No central server:** the devices coordinate themselves; if one fails for good, its copies

@@ -19,6 +19,10 @@ header nav a{color:var(--mut);text-decoration:none}
 header nav a:hover{color:var(--ink)}
 .top{padding-block:28px 30px}
 .top p{font-size:19px;color:var(--mut);max-width:40em;margin:18px 0 26px}
+.top p.kicker{font-size:15px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);margin:0 0 12px}
+.legal p{font-size:15px;color:var(--mut);max-width:48em}
+.top p.base{font-size:16px;margin:24px 0 0;padding-left:12px;border-left:3px solid var(--blue)}
+.top p.base b{color:var(--ink)}
 .btn{display:inline-block;background:var(--blue);color:var(--onblue);font-weight:600;text-decoration:none;padding:12px 22px;border-radius:6px;margin-right:18px}
 .btn:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .sketch{background:var(--field)}
