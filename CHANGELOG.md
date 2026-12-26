@@ -4,6 +4,14 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
+## 0.6.2 (2026-12-26)
+
+### Changed
+- **Much quieter in the background:** a device passes its status on to the group only when
+  something has changed, and otherwise every 15 minutes – no longer every 30 seconds. That saves
+  network traffic, log entries and writes to SD cards and disks. It takes full effect once all
+  devices of the group are updated; old and new versions work together.
+
 ## 0.6.1 (2026-12-13)
 
 ### New

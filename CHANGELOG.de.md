@@ -3,6 +3,14 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.6.2 (2026-12-26)
+
+### Geändert
+- **Viel ruhiger im Hintergrund:** Ein Gerät gibt seinen Status nur noch an die Gruppe weiter,
+  wenn sich etwas geändert hat, sonst alle 15 Minuten – nicht mehr alle 30 Sekunden. Das spart
+  Netzverkehr, Logeinträge und Schreibzugriffe auf SD-Karten und Festplatten. Voll wirkt es,
+  sobald alle Geräte der Gruppe aktualisiert sind; alte und neue Versionen arbeiten zusammen.
+
 ## 0.6.1 (2026-12-13)
 
 ### Neu
