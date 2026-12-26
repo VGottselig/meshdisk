@@ -310,6 +310,13 @@ func (m *Mesh) ReadNodeVersions(deviceID string) []model.Node {
 	return out
 }
 
+// ReadNode: the entry of a device as it is on disk (unchecked, without conflict copies).
+func (m *Mesh) ReadNode(deviceID string) (model.Node, error) {
+	var n model.Node
+	err := jsonx.ReadFile(filepath.Join(m.Dir, "nodes", deviceID+".json"), &n)
+	return n, err
+}
+
 // WriteNode writes the own entry (signed).
 func (m *Mesh) WriteNode(n model.Node) error {
 	doc, err := jsonx.ToMap(n)

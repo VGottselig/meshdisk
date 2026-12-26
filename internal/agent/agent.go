@@ -2,6 +2,7 @@
 package agent
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -110,6 +111,7 @@ type Agent struct {
 	events      []Event
 	connected   map[string]bool
 	lastHolding map[string]model.Holding
+	written     model.Node        // own entry as last written (writeOwnNode)
 	members     map[string]string // device ID -> name at the last cycle (log joins/leaves)
 
 	// detect duplicate operation: every process writes its own instance ID into its node file
@@ -555,6 +557,42 @@ func trimFloat(v float64) string {
 	return s
 }
 
+// writeOwnNode writes the own entry only when needed – every write is transferred to and
+// stored by every member of the group: when something changed, when the last heartbeat is
+// older than the group's heartbeat interval, or when the entry on disk is not the one written
+// last (missing, or written by a second container with this device ID: answering at once lets
+// both sides notice each other quickly, see CheckClone).
+func (a *Agent) writeOwnNode(mine model.Node) error {
+	if !a.ownNodeDue(mine) {
+		return nil
+	}
+	if err := a.Mesh.WriteNode(mine); err != nil {
+		return err
+	}
+	a.written = mine
+	return nil
+}
+
+func (a *Agent) ownNodeDue(mine model.Node) bool {
+	disk, err := a.Mesh.ReadNode(mine.ID)
+	if err != nil || disk.Instance != a.written.Instance || disk.Heartbeat != a.written.Heartbeat {
+		return true
+	}
+	last, err := model.ParseISO(a.written.Heartbeat)
+	if err != nil {
+		return true
+	}
+	age := model.Now().Sub(last).Seconds()
+	if age < 0 || age >= float64(a.Mesh.ReadGroup().HeartbeatIntervalS) { // < 0: clock set back
+		return true
+	}
+	old, now := a.written, mine
+	old.Heartbeat, now.Heartbeat = "", ""
+	x, errX := jsonx.Marshal(old)
+	y, errY := jsonx.Marshal(now)
+	return errX != nil || errY != nil || !bytes.Equal(x, y)
+}
+
 // RunOnce: one run – write status, read the group, compute the desired state, apply it.
 func (a *Agent) RunOnce() error {
 	s, mesh := a.S, a.Mesh
@@ -606,7 +644,7 @@ func (a *Agent) RunOnce() error {
 	if a.cloneActive() {
 		a.HoldClone()
 	} else if !removedSelf {
-		if err := mesh.WriteNode(mine); err != nil {
+		if err := a.writeOwnNode(mine); err != nil {
 			a.Log("Own entry not written: " + err.Error())
 		}
 	}

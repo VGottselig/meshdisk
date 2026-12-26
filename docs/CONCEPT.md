@@ -421,7 +421,8 @@ Technology – how do the holders know they may trust the new device?
 
 ```
 every N seconds:
-  1. write own heartbeat + status to _mesh/nodes/<id>.json (signed)
+  1. write own heartbeat + status to _mesh/nodes/<id>.json (signed) - only if the status
+     changed, heartbeat_interval_s has passed or the file is not the one written last
   2. read all nodes/*.json + group.json (check signatures)
   3. compute the desired state (placement, quota, states)
   4. align the Syncthing config via REST (devices, shares, folder types, passwords)
