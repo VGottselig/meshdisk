@@ -138,6 +138,30 @@ func TestForgedEntryKeepsLastGood(t *testing.T) {
 	}
 }
 
+// Only a signed removal ends a membership – not a file that is missing or half written.
+func TestMissingEntryKeepsLastGood(t *testing.T) {
+	e := setup(t)
+	ma, mb := e.mesh(e.a, "ta.json"), e.mesh(e.b, "tb.json")
+	_ = ma.WriteNodeMap(entry(e.ida, 0, nil))
+	mb.ReadNodes()
+	file := filepath.Join(e.meshDir, "nodes", e.ida+".json")
+	_ = os.WriteFile(file, []byte(`{"id": "`), 0o644)
+	if _, ok := mb.ReadNodes()[e.ida]; !ok {
+		t.Fatal("half written: member lost")
+	}
+	_ = os.Remove(file)
+	if _, ok := mb.ReadNodes()[e.ida]; !ok {
+		t.Fatal("missing: member lost")
+	}
+	if _, ok := e.mesh(e.b, "tb.json").ReadNodes()[e.ida]; !ok {
+		t.Fatal("missing after a restart: member lost")
+	}
+	_ = ma.WriteRemoval(e.ida, e.ida, "a")
+	if _, ok := mb.ReadNodes()[e.ida]; ok {
+		t.Fatal("removed, but still there")
+	}
+}
+
 func TestUnsignedAfterSignedIsRejected(t *testing.T) {
 	e := setup(t)
 	ma, mb := e.mesh(e.a, "ta.json"), e.mesh(nil, "tb.json")

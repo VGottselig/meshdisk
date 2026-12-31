@@ -203,6 +203,14 @@ func (m *Mesh) acceptNodes(raw map[string]jsonx.Map) map[string]jsonx.Map {
 		}
 		out[nid] = doc
 	}
+	// A member leaves only with a signed removal. A missing or unreadable file (e.g. just being
+	// replaced) means nothing: the last good state stays valid.
+	for nid, prev := range t.Nodes {
+		_, gone := t.Removed[nid]
+		if _, ok := out[nid]; !ok && !gone {
+			out[nid] = prev
+		}
+	}
 	if changed {
 		_ = m.Trust.Save()
 	}
