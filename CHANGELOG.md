@@ -4,6 +4,17 @@ What changed in each MeshDisk version. The app shows this list under Settings â†
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here â€“ the pipeline
 takes it as the release notes on GitHub.
 
+## 0.6.3 (2026-12-31)
+
+### Fixed
+- **A copy could be deleted although its owner was still in the group:** if the status file of a
+  member could not be read for a moment, a holder took that for leaving, deleted the member's copy
+  including its old versions and transferred it again right after. Now only a signed removal ends
+  a membership. In addition a holder waits an hour before it deletes a copy.
+- **Old versions survive when a copy moves to another member** (for example because someone new
+  joined): the previous holder keeps them until the trash period is over, and they stay available
+  under *Restore*. For this, both your device and the holder need this version.
+
 ## 0.6.2 (2026-12-26)
 
 ### Changed

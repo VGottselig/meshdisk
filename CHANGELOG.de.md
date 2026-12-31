@@ -3,6 +3,19 @@
 Was sich in jeder MeshDisk-Version geändert hat. Die App zeigt diese Liste unter
 Einstellungen → Updates; die englische Fassung ist CHANGELOG.md.
 
+## 0.6.3 (2026-12-31)
+
+### Behoben
+- **Eine Kopie konnte gelöscht werden, obwohl ihr Besitzer noch in der Gruppe war:** Ließ sich
+  die Statusdatei eines Mitglieds kurz nicht lesen, hielt ein anderes Gerät das für einen
+  Austritt, löschte dessen Kopie samt alten Versionen und übertrug sie gleich darauf neu. Jetzt
+  beendet nur noch ein signierter Austritt die Mitgliedschaft. Außerdem wartet ein Gerät eine
+  Stunde, bevor es eine Kopie löscht.
+- **Alte Versionen bleiben erhalten, wenn eine Kopie zu einem anderen Mitglied umzieht** (zum
+  Beispiel weil jemand dazugekommen ist): Das bisherige Gerät behält sie bis zum Ende der
+  Papierkorb-Frist, und sie bleiben unter *Wiederherstellen* abrufbar. Dafür brauchen dein Gerät
+  und das bisherige Gerät diese Version.
+
 ## 0.6.2 (2026-12-26)
 
 ### Geändert
