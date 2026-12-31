@@ -135,7 +135,7 @@ func TestPlaintextForeignRepoRemoved(t *testing.T) {
 func TestDeselectedOwnFolderUnsharedButDataKept(t *testing.T) {
 	old := map[string]jsonx.Map{FID("a", "old"): folder(FID("a", "old"), "sendonly", "/sources/old")}
 	p, _ := plan("a", Nodes(N("a"), N("b"), N("c")), old, "secret", nil)
-	want := []Removal{{FID("a", "old"), "", "folder is no longer backed up - share stopped"}}
+	want := []Removal{{FID("a", "old"), "", "folder is no longer backed up - share stopped", false, false}}
 	if !reflect.DeepEqual(p.Remove, want) {
 		t.Fatal(p.Remove)
 	}
@@ -166,7 +166,8 @@ func TestDrainUntilNewTargetsComplete(t *testing.T) {
 	a.Repos[f] = r
 	ns["ID-A"] = a
 	p, _ = plan(outsider, ns, held, "secret", nil)
-	if len(p.Remove) == 0 || p.Remove[0].ID != f || p.Remove[0].DeletePath != "/data/hold/"+f {
+	if len(p.Remove) == 0 || p.Remove[0].ID != f || p.Remove[0].DeletePath != "/data/hold/"+f ||
+		!p.Remove[0].Wait || !p.Remove[0].KeepVersions {
 		t.Fatal(p.Remove)
 	}
 }

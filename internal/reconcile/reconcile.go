@@ -46,6 +46,10 @@ type Removal struct {
 	ID         string
 	DeletePath string
 	Why        string
+	// Wait: based on the state of the group – delete only once the reason has persisted
+	Wait bool
+	// KeepVersions: leave the data in place, the agent keeps the old versions in it for a while
+	KeepVersions bool
 }
 
 // Plan: actions of one reconciliation.
@@ -376,7 +380,7 @@ func Make(in Input) Plan {
 				p.Log = append(p.Log, fid+": accepted share waits – this device still holds the encrypted copy")
 			} else {
 				p.Remove = append(p.Remove, Removal{fid, deletable(st.S(cur, "path")),
-					"encrypted copy replaced by the accepted share"})
+					"encrypted copy replaced by the accepted share", false, false})
 			}
 			continue
 		}
@@ -400,7 +404,7 @@ func Make(in Input) Plan {
 	for _, fid := range sortedKeys(in.StFolders) {
 		if _, ok := in.Shares[fid]; strings.HasPrefix(fid, prefs.SharePrefix) && !ok {
 			// files stay: they are the user's original data
-			p.Remove = append(p.Remove, Removal{fid, "", "share stopped"})
+			p.Remove = append(p.Remove, Removal{fid, "", "share stopped", false, false})
 		}
 	}
 
@@ -414,7 +418,7 @@ func Make(in Input) Plan {
 	}
 	for _, fid := range sortedKeys(in.StFolders) {
 		if strings.HasPrefix(fid, realtime.OutboxPrefix) && !wanted[fid] {
-			p.Remove = append(p.Remove, Removal{fid, "", "outbox for versions no longer needed"})
+			p.Remove = append(p.Remove, Removal{fid, "", "outbox for versions no longer needed", false, false})
 		}
 	}
 
@@ -431,7 +435,7 @@ func Make(in Input) Plan {
 		cur := in.StFolders[fid]
 		if cur != nil && st.S(cur, "type") == Encrypted { // was a holder of this copy so far
 			p.Remove = append(p.Remove, Removal{fid, deletable(st.S(cur, "path")),
-				"restored decrypted instead"})
+				"restored decrypted instead", false, false})
 			continue
 		}
 		devs := map[string]string{}
@@ -457,12 +461,12 @@ func Make(in Input) Plan {
 		tgts, placed := in.Placement[fid]
 		if st.S(f, "type") == "sendonly" && !placed { // own folder that was deselected
 			p.Remove = append(p.Remove, Removal{fid, "",
-				"folder is no longer backed up - share stopped"})
+				"folder is no longer backed up - share stopped", false, false})
 			continue
 		}
 		if st.S(f, "type") != Encrypted {
 			p.Remove = append(p.Remove, Removal{fid, "",
-				"repository not encrypted - share removed"})
+				"repository not encrypted - share removed", false, false})
 			continue
 		}
 		if placed && contains(tgts, in.Me) {
@@ -470,7 +474,7 @@ func Make(in Input) Plan {
 		}
 		if !placed {
 			p.Remove = append(p.Remove, Removal{fid, deletable(st.S(f, "path")),
-				"repository no longer in the group"})
+				"repository no longer in the group", true, false})
 			continue
 		}
 		ownerNode := in.Nodes[in.Owners[fid]]
@@ -495,7 +499,7 @@ func Make(in Input) Plan {
 		}
 		if allTargets || (in.Nodes[in.Me].Leaving && need > 0 && elsewhere >= need) {
 			p.Remove = append(p.Remove, Removal{fid, deletable(st.S(f, "path")),
-				"replica moved, new targets complete"})
+				"replica moved, new targets complete", true, true})
 		} else {
 			p.Log = append(p.Log, fid+": no longer assigned, holding until the new targets are complete")
 		}
@@ -612,7 +616,7 @@ func Apply(api st.API, p Plan, me string, log func(string)) {
 	for _, r := range p.Remove {
 		_ = api.DeleteFolder(r.ID)
 		log(fmt.Sprintf("Folder %s removed: %s", r.ID, r.Why))
-		if r.DeletePath != "" {
+		if r.DeletePath != "" && !r.KeepVersions {
 			if fi, err := os.Stat(r.DeletePath); err == nil && fi.IsDir() {
 				_ = os.RemoveAll(r.DeletePath)
 			}

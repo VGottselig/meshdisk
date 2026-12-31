@@ -691,6 +691,10 @@ func (a *Agent) forgetGroup(state *State) {
 	state.Leaving, state.Removed = false, false
 	state.Excluded, state.InviteCodes, state.Retired, state.Recovering = nil, nil, nil, nil
 	state.RTRequests = nil
+	for _, k := range state.Kept {
+		_ = os.RemoveAll(k.Path)
+	}
+	state.Kept = nil
 }
 
 // CancelJoin: stop a join that has not been admitted yet – the device is then in no group,

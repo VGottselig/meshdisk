@@ -111,8 +111,9 @@ type Agent struct {
 	events      []Event
 	connected   map[string]bool
 	lastHolding map[string]model.Holding
-	written     model.Node        // own entry as last written (writeOwnNode)
-	members     map[string]string // device ID -> name at the last cycle (log joins/leaves)
+	removeSince map[string]time.Time // since when a copy is to be deleted (kept.go)
+	written     model.Node           // own entry as last written (writeOwnNode)
+	members     map[string]string    // device ID -> name at the last cycle (log joins/leaves)
 
 	// detect duplicate operation: every process writes its own instance ID into its node file
 	instance            string
@@ -163,6 +164,7 @@ func NewWithAPI(s *config.Settings, api st.API) *Agent {
 		snapshot:      jsonx.Map{"ready": false, "name": s.Name, "version": version.Version},
 		connected:     map[string]bool{},
 		lastHolding:   map[string]model.Holding{},
+		removeSince:   map[string]time.Time{},
 		instance:      randHex(6),
 		started:       model.Now(),
 		rejected:      map[string]map[int64]bool{},
@@ -464,7 +466,7 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 		Recovering: recovering, Retired: retired,
 		OpenInvites: openInv,
 		Card:        state.Card,
-		Addresses:   addrs, Repos: repos, Holding: holding,
+		Addresses:   addrs, Repos: repos, Holding: holding, Kept: a.keptBytes(stFolders),
 		Leaving:  state.Leaving,
 		Excluded: excluded,
 		// shares with other devices of my account: only opaque ID + device IDs
@@ -473,18 +475,30 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 	}
 }
 
-// StorageUsage: {storage location: GB used} from the copies actually held.
+// StorageUsage: {storage location: GB used} from the copies actually held and the versions kept
+// of former ones.
 func (a *Agent) StorageUsage(holding map[string]model.Holding) map[string]float64 {
 	used := map[string]float64{}
 	for _, x := range a.Prefs.Get().Storages {
 		used[x.Path] = 0
 	}
 	sep := string(filepath.Separator)
-	for _, h := range holding {
+	add := func(path string, bytes int64) {
 		for root := range used {
-			if strings.HasPrefix(h.Path, strings.TrimRight(root, sep)+sep) {
-				used[root] += float64(h.Bytes) / gb
+			if strings.HasPrefix(path, strings.TrimRight(root, sep)+sep) {
+				used[root] += float64(bytes) / gb
 			}
+		}
+	}
+	for _, h := range holding {
+		add(h.Path, h.Bytes)
+	}
+	kept := LoadState(a.S).Kept
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for fid, k := range kept {
+		if _, ok := holding[fid]; !ok {
+			add(k.Path, a.versionScan[fid].bytes)
 		}
 	}
 	return used
@@ -495,6 +509,7 @@ func (a *Agent) HoldPaths(pl placement.Placement, nodes model.Nodes,
 	stFolders map[string]jsonx.Map, holding map[string]model.Holding) map[string]string {
 	storages := a.Prefs.Get().Storages
 	used := a.StorageUsage(holding)
+	kept := LoadState(a.S).Kept
 	out := map[string]string{}
 	fids := make([]string, 0, len(pl.Targets))
 	for fid := range pl.Targets {
@@ -510,6 +525,10 @@ func (a *Agent) HoldPaths(pl placement.Placement, nodes model.Nodes,
 			continue
 		}
 		size := nodes[pl.Owners[fid]].Repos[fid].SizeGB
+		if p := a.keptPath(kept, fid); p != "" { // its old versions are still there
+			out[fid] = p
+			continue
+		}
 		root := placement.ChooseStorage(storages, used, size)
 		if root == "" {
 			continue
@@ -770,6 +789,11 @@ func (a *Agent) RunOnce() error {
 		holdRoots = append(holdRoots, x.Path)
 	}
 	holdRoots = append(holdRoots, s.HoldDir)
+	reasons, grace := map[string]bool{}, graceFor(group)
+	if !a.cloneActive() && !removedSelf && (len(others) == 0 || a.everConnected) {
+		a.tendKept(nodes, pl, stFolders, isolated, now, grace, reasons)
+		state.Kept = LoadState(s).Kept
+	}
 	plan := reconcile.Make(reconcile.Input{
 		Me: a.Me, StPassword: s.StPassword, MeshDir: s.MeshDir(),
 		OwnRepos:  a.PlanOwnRepos(),
@@ -778,7 +802,7 @@ func (a *Agent) RunOnce() error {
 		Invites: invites, Bootstrap: state.Bootstrap, Placement: pl.Targets, Owners: pl.Owners,
 		Gone: gone, Recover: a.RecoverSpecs(nodes, pl.Targets), ShareWith: shareWith,
 		Shares: a.ShareSpecs(nodes), OwnDevices: ownDevices, ExtDevices: a.ShareExtOK(nodes),
-		HoldExtra: a.HoldExtra(nodes, pl), Extra: a.RTFolders(nodes, pl),
+		HoldExtra: a.HoldExtra(nodes, pl), Extra: a.RTFolders(nodes, pl, stFolders),
 	})
 	if isolated {
 		var keep []reconcile.Removal
@@ -796,10 +820,15 @@ func (a *Agent) RunOnce() error {
 		// nobody lets in) - only add devices, do not change folders.
 		plan.Folders, plan.Remove, plan.Log = nil, nil, nil
 	}
+	if len(others) > 0 { // alone after leaving: everything of the group goes at once
+		a.delayRemovals(&plan, now, grace, reasons)
+	}
+	a.forgetReasons(reasons)
 	if !a.cloneActive() && !removedSelf { // otherwise change nothing in Syncthing
 		for _, line := range plan.Log {
 			a.Log(line)
 		}
+		state.Kept = a.noteKept(&plan, nodes, pl.Owners, now)
 		reconcile.Apply(a.ST, plan, a.Me, a.Log)
 		a.ApplyMembership(state)
 		folders := stFolders

@@ -407,6 +407,7 @@
   "repository not encrypted - share removed": "Repository nicht verschlüsselt - Freigabe entfernt",
   "repository no longer in the group": "Repository nicht mehr in der Gruppe",
   "replica moved, new targets complete": "Replikat umgezogen, neue Ziele vollständig",
+  "old versions only": "nur alte Versionen",
   "WARN: folder password missing - own repositories are not shared": "WARN: Ordnerpasswort fehlt - eigene Repositories werden nicht geteilt",
   "Availability: always or irregular": "Verfügbarkeit: always oder irregular",
   "Bandwidth: number expected": "Bandbreite: Zahl erwartet",
@@ -803,6 +804,14 @@
   [
    "{1} is mounted read-only – mount it without :ro for two-way sharing",
    "{1} ist nur lesbar eingebunden – für eine Freigabe in beide Richtungen ohne :ro einbinden"
+  ],
+  [
+   "{1}: copy no longer needed here, deleting it after a waiting time",
+   "{1}: Kopie wird hier nicht mehr gebraucht, wird nach einer Wartezeit gelöscht"
+  ],
+  [
+   "{1}: trash period over, old versions deleted",
+   "{1}: Papierkorb-Frist abgelaufen, alte Versionen gelöscht"
   ],
   [
    "{1}: no longer assigned, holding until the new targets are complete",

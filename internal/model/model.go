@@ -80,13 +80,15 @@ type Node struct {
 	// Card: the device IDs on the account's emergency card (to warn when it gets stale).
 	Card *Card `json:"card,omitempty"`
 
-	Addresses []string              `json:"addresses,omitempty"`
-	Repos     map[string]Repo       `json:"repos"`
-	Holding   map[string]Holding    `json:"holding"`
-	Leaving   bool                  `json:"leaving"`
-	Excluded  []string              `json:"excluded,omitempty"`
-	Shares    map[string]ShareEntry `json:"shares,omitempty"`
-	Warnings  []string              `json:"warnings,omitempty"`
+	Addresses []string           `json:"addresses,omitempty"`
+	Repos     map[string]Repo    `json:"repos"`
+	Holding   map[string]Holding `json:"holding"`
+	// Kept: bytes of old versions of copies that have moved away from this device
+	Kept     map[string]int64      `json:"kept,omitempty"`
+	Leaving  bool                  `json:"leaving"`
+	Excluded []string              `json:"excluded,omitempty"`
+	Shares   map[string]ShareEntry `json:"shares,omitempty"`
+	Warnings []string              `json:"warnings,omitempty"`
 }
 
 // DisplayName: name or short ID.

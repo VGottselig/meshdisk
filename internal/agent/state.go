@@ -89,6 +89,7 @@ type State struct {
 	Clone       *Clone                `json:"clone,omitempty"`
 	RTRequests  map[string]RTRequest  `json:"rt_requests,omitempty"`
 	Switching   *Switching            `json:"switching,omitempty"`
+	Kept        map[string]Kept       `json:"kept,omitempty"` // folder -> old versions still here
 	// Card: what is on the emergency card made last on this device
 	Card *model.Card `json:"card,omitempty"`
 

@@ -1125,7 +1125,8 @@ function render(s) {
   for (const h of s.holding) {
     let x = byOwner.find(y => y.owner === h.owner);
     if (!x) byOwner.push(x = { owner: h.owner, gb: 0, n: 0, errors: 0, busy: false });
-    x.gb += h.gb; x.n++; x.errors += h.pull_errors; x.busy = x.busy || h.state !== "idle";
+    const old = h.state === "versions"; // copy moved away, only its old versions are still here
+    x.gb += h.gb; x.n += old ? 0 : 1; x.errors += h.pull_errors; x.busy = x.busy || (!old && h.state !== "idle");
   }
   byOwner.sort((a, b) => b.gb - a.gb);
   $("holdDonut").innerHTML = holdDonut(byOwner, me.offered_gb);
@@ -1137,7 +1138,7 @@ function render(s) {
   $("holding").innerHTML = s.holding.length ? s.holding.map(h => `
     <div class="row"><div class="grow">${esc(h.owner)} <span class="muted small" title="${esc(h.folder)}">Backup ${esc(h.folder.slice(-6))} · encrypted, contents not visible</span></div>
       <div class="small">${gb(h.gb)}</div>
-      ${h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : esc(h.state)}</span>`}
+      ${h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : h.state === "versions" ? "old versions only" : esc(h.state)}</span>`}
     </div>`).join("") : '<div class="muted small">Currently no copies of other members.</div>';
 
   // group

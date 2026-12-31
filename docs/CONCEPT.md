@@ -243,7 +243,14 @@ Properties:
 ### Moving a replica
 
 1. The new host accepts the folder and syncs.
-2. Only once the new host is complete does the old host release the replica.
+2. Only once the new host is complete does the old host release the replica – after a waiting
+   time of one hour in which nothing may have changed about that (at most the group's rebalance
+   deadline). The same wait applies when a repository is no longer in the group.
+3. The old host deletes the current files but keeps the **old versions** (`.stversions`) until the
+   owner's trash period is over: noted in `agent-state.json` (`kept`), published as `kept` (bytes)
+   in the node file, still listed in `_mesh/versions` and handed out through the outbox. The new
+   host starts without old versions. If the copy comes back earlier, it goes to the same place.
+   Not kept if the owner has left the group or one of the two excludes the other.
 
 So the number of replicas never drops below the target as long as enough hosts are available.
 
@@ -307,7 +314,11 @@ Restoring individual versions:
    the file comes from) and deletes the request; the holder then empties its outbox. Nothing
    existing is ever overwritten.
 
-Limits: restoring needs a reachable holder. The space of the versions at the holder counts
+Members leave only with a signed removal entry; if a node file is missing or unreadable, the last
+good state stays valid.
+
+Limits: restoring needs a reachable holder. Versions on a device that never comes back are lost
+unless another holder has them, too. The space of the versions at the holder counts
 towards its used storage, but not towards the owner's quota.
 
 ### Former archive mode

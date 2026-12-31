@@ -61,9 +61,25 @@ func (a *Agent) inboxDir(holder string) string {
 	return filepath.Join(a.S.ConfigDir, "inbox", model.Short(holder))
 }
 
-// RTHeld: {folder_id: owner} of the real-time folders I hold.
-func (a *Agent) RTHeld(nodes model.Nodes, pl placement.Placement) map[string]string {
+// RTHeld: {folder_id: owner} of the real-time folders whose versions I have: assigned copies,
+// copies still held until the new holders are complete, and versions kept after that.
+func (a *Agent) RTHeld(nodes model.Nodes, pl placement.Placement,
+	stFolders map[string]jsonx.Map) map[string]string {
 	out := map[string]string{}
+	add := func(fid string) {
+		if _, ok := rtRepo(nodes, pl.Owners, fid); ok && pl.Owners[fid] != a.Me &&
+			!excludedEither(nodes, a.Me, pl.Owners[fid]) {
+			out[fid] = pl.Owners[fid]
+		}
+	}
+	for fid, f := range stFolders {
+		if st.S(f, "type") == reconcile.Encrypted {
+			add(fid)
+		}
+	}
+	for fid := range LoadState(a.S).Kept {
+		add(fid)
+	}
 	for fid, tgts := range pl.Targets {
 		if _, ok := rtRepo(nodes, pl.Owners, fid); ok && contains(tgts, a.Me) {
 			out[fid] = pl.Owners[fid]
@@ -80,7 +96,8 @@ func (a *Agent) RTHolders(nodes model.Nodes, pl placement.Placement) map[string]
 			out[t] = true
 		}
 		for nid, n := range nodes {
-			if _, ok := n.Holding[fid]; ok {
+			_, holds := n.Holding[fid]
+			if _, kept := n.Kept[fid]; holds || kept {
 				out[nid] = true
 			}
 		}
@@ -91,10 +108,11 @@ func (a *Agent) RTHolders(nodes model.Nodes, pl placement.Placement) map[string]
 
 // RTFolders: outboxes (as holder) and inboxes (as owner) for requested versions. The content
 // is already encrypted by Syncthing – hence without a password.
-func (a *Agent) RTFolders(nodes model.Nodes, pl placement.Placement) []reconcile.FolderSpec {
+func (a *Agent) RTFolders(nodes model.Nodes, pl placement.Placement,
+	stFolders map[string]jsonx.Map) []reconcile.FolderSpec {
 	var specs []reconcile.FolderSpec
 	owners := map[string]bool{}
-	for _, o := range a.RTHeld(nodes, pl) {
+	for _, o := range a.RTHeld(nodes, pl, stFolders) {
 		owners[o] = true
 	}
 	for _, owner := range sortedSet(owners) {
@@ -138,10 +156,17 @@ func sameItems(a, b []realtime.Version) bool {
 // RTHolderDuties: as a holder, publish version lists and put requests into the outbox.
 func (a *Agent) RTHolderDuties(nodes model.Nodes, pl placement.Placement,
 	stFolders map[string]jsonx.Map) {
-	held := a.RTHeld(nodes, pl)
+	held := a.RTHeld(nodes, pl, stFolders)
+	kept := LoadState(a.S).Kept
+	pathOf := func(fid string) string {
+		if p := st.S(stFolders[fid], "path"); p != "" {
+			return p
+		}
+		return kept[fid].Path
+	}
 	now := time.Now()
 	for fid := range held {
-		path := st.S(stFolders[fid], "path")
+		path := pathOf(fid)
 		if fi, err := os.Stat(path); path == "" || err != nil || !fi.IsDir() {
 			continue
 		}
@@ -193,7 +218,7 @@ func (a *Agent) RTHolderDuties(nodes model.Nodes, pl placement.Placement,
 			if _, err := os.Stat(filepath.Join(dest, "status.json")); err == nil {
 				continue
 			}
-			holdPath := st.S(stFolders[req.Folder], "path")
+			holdPath := pathOf(req.Folder)
 			missing := []int{}
 			for n, it := range req.Items {
 				if len(it) < 2 {

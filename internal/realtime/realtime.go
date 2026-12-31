@@ -302,3 +302,31 @@ func DecryptTree(syncthingBin, srcDir, destDir, folderID, password string) error
 	}
 	return nil
 }
+
+// PruneToVersions deletes everything in a copy except its old versions.
+func PruneToVersions(folderPath string) {
+	entries, err := os.ReadDir(folderPath)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.Name() != VersionsDir {
+			_ = os.RemoveAll(filepath.Join(folderPath, e.Name()))
+		}
+	}
+}
+
+// ExpireVersions deletes versions made before limit and returns how many are left. Syncthing
+// does this itself for folders it runs; the tag is in local time.
+func ExpireVersions(folderPath string, limit time.Time) int {
+	left := 0
+	for _, v := range ScanVersions(folderPath) {
+		t, err := time.ParseInLocation("20060102-150405", v.Tag, time.Local)
+		if err == nil && t.Before(limit) &&
+			os.Remove(filepath.Join(folderPath, VersionsDir, filepath.FromSlash(v.Enc)+"~"+v.Tag)) == nil {
+			continue
+		}
+		left++
+	}
+	return left
+}

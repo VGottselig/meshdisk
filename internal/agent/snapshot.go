@@ -63,6 +63,9 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 				holds["?"] = true
 			}
 		}
+		for _, b := range n.Kept {
+			heldGB += float64(b)
+		}
 		peers := []string{}
 		for _, m := range sortedNodeIDs(nodes) {
 			if m != nid && acct[m] == acct[nid] {
@@ -133,6 +136,15 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		holding = append(holding, jsonx.Map{"folder": f, "owner": owner,
 			"gb": jsonx.Round(float64(h.Bytes)/gb, 6), "state": h.State, "path": h.Path,
 			"pull_errors": h.PullErrors, "heals": a.Healer.Heals[f]})
+	}
+	for _, f := range sortedKeysV(mine.Kept) { // copy moved, only its old versions are still here
+		owner := "?"
+		if _, ok := nodes[pl.Owners[f]]; ok {
+			owner = nodeName(nodes, pl.Owners[f])
+		}
+		holding = append(holding, jsonx.Map{"folder": f, "owner": owner,
+			"gb": jsonx.Round(float64(mine.Kept[f])/gb, 6), "state": "versions",
+			"path": state.Kept[f].Path, "pull_errors": 0, "heals": 0})
 	}
 	a.mu.Lock()
 	heldByPath := a.heldByPath
