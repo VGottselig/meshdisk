@@ -716,6 +716,17 @@
 </dialog>
 
 
+<dialog id="keyDialog" style="max-width:520px">
+  <h2 style="margin-top:0">Please enter your recovery key</h2>
+  <p>The stored recovery key cannot be read any more, probably because of a power cut or a disk error. Your backups are still there and keep running, but MeshDisk changes nothing until you enter the key.</p>
+  <input id="keyIn" autocomplete="off" spellcheck="false" placeholder="Recovery key or emergency code" style="width:100%">
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px">
+    <button id="keyOk">Use this key</button>
+    <button class="ghost" id="keyNew">I no longer have the key</button>
+  </div>
+  <div id="keyMsg" class="small" style="margin-top:8px"></div>
+</dialog>
+
 <script>
 // ------------------------------------------------------------------ Language
 // The UI is written in English. For German, i18n/de.json (plus i18n/de.extra.json, if a build
@@ -971,7 +982,7 @@ function folderCard(f, full, shareOf, keepDays) {
     <div class="top"><span class="fi">${icon("folder")}</span>
       <div><h3>${esc(f.label)}</h3><div class="meta"><code>${esc(f.path)}</code></div><div class="meta">${gb(f.size_gb)}</div></div>
       ${ring(done, f.copies)}</div>
-    <div class="avs"><span>at</span>${reps || '<span class="muted">nobody yet</span>'}${miss ? `<span class="chip warn">${miss} missing</span>` : ""}</div>
+    <div class="avs"><span>at</span>${reps || '<span class="muted">nobody yet</span>'}${miss ? `<span class="chip warn">${miss} missing</span>` : ""}${f.unavailable ? '<span class="chip warn">not available</span>' : ""}${f.ignore_rules ? '<span class="chip" title="The folder contains a .stignore file. Files it names are not backed up.">with exceptions (.stignore)</span>' : ""}</div>
     <div class="meta">Transferred continuously · old versions ${keepDays} days</div>
     ${detail}</div>`;
 }
@@ -1062,6 +1073,9 @@ function holdDonut(byOwner, offered) {
 
 // ------------------------------------------------------------------ Status
 function render(s) {
+  const kd = $("keyDialog");
+  if (s.key_missing) { $("sub").textContent = "recovery key missing"; $("dot").style.background = "var(--bad)"; if (!kd.open) kd.showModal(); return; }
+  if (kd.open) kd.close();
   if (!s.ready) { $("sub").textContent = "starting …"; return; }
   const me = s.me, p = s.prefs;
   $("dot").style.background = s.warnings.length ? "var(--warn)" : "#22A06B";
@@ -1126,19 +1140,19 @@ function render(s) {
     let x = byOwner.find(y => y.owner === h.owner);
     if (!x) byOwner.push(x = { owner: h.owner, gb: 0, n: 0, errors: 0, busy: false });
     const old = h.state === "versions"; // copy moved away, only its old versions are still here
-    x.gb += h.gb; x.n += old ? 0 : 1; x.errors += h.pull_errors; x.busy = x.busy || (!old && h.state !== "idle");
+    x.gb += h.gb; x.n += old ? 0 : 1; x.errors += h.pull_errors; x.missing = x.missing || h.missing; x.busy = x.busy || (!old && h.state !== "idle");
   }
   byOwner.sort((a, b) => b.gb - a.gb);
   $("holdDonut").innerHTML = holdDonut(byOwner, me.offered_gb);
   const maxGb = Math.max(1e-9, ...byOwner.map(x => x.gb));
   $("holdWho").innerHTML = byOwner.length ? byOwner.map(x => `<div class="row">${avatar(x.owner, false, true)}<div class="grow"><b>${esc(x.owner)}</b>
       <div class="bar" style="margin-top:6px"><i style="width:${x.gb / maxGb * 100}%; background:${colorOf(x.owner)}"></i></div></div>
-      <div style="text-align:right; white-space:nowrap"><b>${gb(x.gb)}</b><div class="small muted">${x.n} backup(s) · ${x.errors ? `${x.errors} errors` : x.busy ? "syncing" : "up to date"}</div></div></div>`).join("")
+      <div style="text-align:right; white-space:nowrap"><b>${gb(x.gb)}</b><div class="small muted">${x.n} backup(s) · ${x.missing ? "not available" : x.errors ? `${x.errors} errors` : x.busy ? "syncing" : "up to date"}</div></div></div>`).join("")
     : '<div class="small muted">Currently no copies of other members.</div>';
   $("holding").innerHTML = s.holding.length ? s.holding.map(h => `
     <div class="row"><div class="grow">${esc(h.owner)} <span class="muted small" title="${esc(h.folder)}">Backup ${esc(h.folder.slice(-6))} · encrypted, contents not visible</span></div>
       <div class="small">${gb(h.gb)}</div>
-      ${h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : h.state === "versions" ? "old versions only" : esc(h.state)}</span>`}
+      ${h.missing ? '<span class="chip warn">not available</span>' : h.pull_errors ? `<span class="chip warn">${h.pull_errors} errors</span>` : `<span class="chip ok">${h.state === "idle" ? "up to date" : h.state === "versions" ? "old versions only" : esc(h.state)}</span>`}
     </div>`).join("") : '<div class="muted small">Currently no copies of other members.</div>';
 
   // group
@@ -1464,6 +1478,15 @@ code{font-size:15px;word-break:break-all}.k{font-size:20px;letter-spacing:1px;fo
 <p><small>${esc(tr("After losing your devices: install MeshDisk, choose “Replace a lost device” and enter the emergency code (or scan the QR code with your phone and paste the text). Keep this card as safe as the key – it opens your backups."))}</small></p>
 </body></html>`);
   w.document.close(); w.focus(); w.print();
+};
+$("keyDialog").oncancel = (e) => e.preventDefault();   // Esc: nothing works without the key
+const restoreKey = async (body) => {
+  try { await api("/api/key/restore", body); $("keyMsg").textContent = ""; $("keyIn").value = ""; setTimeout(refresh, 1500); }
+  catch (e) { $("keyMsg").textContent = e.message; }
+};
+$("keyOk").onclick = () => restoreKey({ key: $("keyIn").value });
+$("keyNew").onclick = () => {
+  if (confirm(tr("Create a new recovery key? All folders are transferred to the others again, and the old backups can only be read with the old key."))) restoreKey({ new: true });
 };
 $("cloneKeep").onclick = async () => {
   if (!confirm("Is the other container shut down or reset? Otherwise the duplicate will be detected again right away.")) return;
@@ -2006,7 +2029,7 @@ let joinLocal = 0, joinKey = "";   // joinLocal: clicked, the status does not re
 function joinStarted() { joinLocal = Date.now(); renderJoin(); }
 function joinFailed() { joinLocal = 0; renderJoin(); }
 function joinNow() {
-  if (!last) return null;
+  if (!last?.nodes) return null;
   if (last.join) { joinLocal = 0; return last.join; }
   if (last.nodes.some(n => !n.me) && !last.removed_self) joinLocal = 0;   // admitted
   if (joinLocal && Date.now() - joinLocal < 20000)

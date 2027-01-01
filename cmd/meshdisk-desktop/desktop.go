@@ -78,7 +78,7 @@ func main() {
 		}
 		ag = a
 		close(started)
-		if jsonx.Truthy(a.Snapshot()["needs_setup"]) || !a.S.ReadSecrets().Confirmed() {
+		if a.S.KeyMissing || jsonx.Truthy(a.Snapshot()["needs_setup"]) || !a.S.ReadSecrets().Confirmed() {
 			openBrowser(webURL) // first start: the setup wizard
 		}
 		a.Loop()

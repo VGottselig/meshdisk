@@ -256,7 +256,7 @@ func NewTrust(path string) *Trust {
 func (t *Trust) Save() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return jsonx.WriteAtomic(t.path, t.Data, 0o644)
+	return jsonx.WriteDurable(t.path, t.Data, 0o644)
 }
 
 // Reset: forget everything (the device switched to another group).

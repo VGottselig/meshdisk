@@ -106,6 +106,7 @@ type Input struct {
 	Nodes      model.Nodes
 	Invites    map[string]model.Invite
 	Bootstrap  []Bootstrap
+	Removed    map[string]bool // left the group or were removed: never connect again
 	Placement  map[string][]string
 	Owners     map[string]string
 	Gone       map[string]bool
@@ -116,6 +117,9 @@ type Input struct {
 	ExtDevices map[string]string    // devices with Syncthing only {id: name}
 	HoldExtra  map[string]jsonx.Map // Syncthing fields for held copies (versioning)
 	Extra      []FolderSpec         // further folders (outbox/inbox for versions)
+	// Missing: held copies whose disk is not available. true: keep them in Syncthing, the disk may
+	// come back; false: lost for good (storage location given up or the copy was deleted).
+	Missing map[string]bool
 }
 
 type member struct {
@@ -143,6 +147,11 @@ func members(in Input) map[string]member {
 			id = n.ID
 		}
 		out[id] = member{n.Name, append([]string{}, n.Addresses...)}
+	}
+	// a device I joined through (invite code, emergency card) may have left since: adding it here
+	// while the membership check deletes it would go on forever
+	for id := range in.Removed {
+		delete(out, id)
 	}
 	delete(out, in.Me)
 	return out
@@ -248,7 +257,7 @@ func Make(in Input) Plan {
 	mem := members(in)
 	ext := map[string]string{}
 	for d, n := range in.ExtDevices {
-		if d != in.Me {
+		if d != in.Me && !in.Removed[d] {
 			ext[d] = n
 		}
 	}
@@ -469,8 +478,16 @@ func Make(in Input) Plan {
 				"repository not encrypted - share removed", false, false})
 			continue
 		}
+		if keep, missing := in.Missing[fid]; missing && !keep {
+			p.Remove = append(p.Remove, Removal{fid, "",
+				"it is gone from the disk", false, false})
+			continue
+		}
 		if placed && contains(tgts, in.Me) {
 			continue
+		}
+		if in.Missing[fid] && placed {
+			continue // nothing there to delete; letting go would only make room for a new copy
 		}
 		if !placed {
 			p.Remove = append(p.Remove, Removal{fid, deletable(st.S(f, "path")),

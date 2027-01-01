@@ -4,6 +4,43 @@ What changed in each MeshDisk version. The app shows this list under Settings �
 German version is CHANGELOG.de.md. A release needs a section `## X.Y.Z` here – the pipeline
 takes it as the release notes on GitHub.
 
+## 0.6.4 (2027-01-01)
+
+### Fixed
+- **A replacement copy starts sooner:** while a device was off, MeshDisk restarted the folder for
+  it every 10 minutes – pointless, and it blocked the same repair for the device taking over, whose
+  copy could stay at 0 % for up to 10 minutes. Now only connected devices count.
+- **Leaving a group really deletes the copies of the others:** they stayed on the disk, encrypted
+  and invisible in the app. Leftovers from earlier are removed once the device has been a member
+  of a group for a day.
+- **Damaged copies are repaired:** if files of a copy vanished or changed on the holder's disk, the
+  owner still saw 100 % and nobody fetched them again. Now the copy no longer counts as complete,
+  and the holder fetches exactly these files again as soon as the owner is connected.
+- **A warning when a folder cannot be backed up,** for example because its disk is not connected.
+  The copies were kept before, too, but nothing told you that the backup stood still.
+- **Folders mounted read-only (`:ro` in Docker) no longer empty their copies:** if the disk was
+  missing when MeshDisk started, the holders took all files for deleted and only kept them as old
+  versions until the trash period was over. Now the folder stays stopped until the disk is back.
+- **A holder's missing disk is noticed:** if the disk with the copies was not connected or broken,
+  the owner still saw 100 %. Now these copies no longer count, both sides get a warning, and if the
+  disk stays away as long as it takes to consider a device lost, another member takes over. For
+  that, all devices of the group need this version.
+- **A warning when files cannot be read:** files without read permission were missing in the backup,
+  although it was shown as complete. A `.stignore` file that excludes files is shown, too.
+- **Devices with a clock that is ahead** no longer count as online after they have failed.
+- **Invite codes and emergency cards name devices that are there:** devices that had been off for up
+  to a week could take all three places, and nobody could join with the code.
+- **A warning when a storage location is full** and copies of others cannot be completed, or when the
+  disk with MeshDisk's own data is full.
+- **The recovery key is never replaced silently:** if the stored key was damaged, e.g. by a power
+  cut, MeshDisk created a new one that no longer matched your emergency card. Now there is a
+  second copy, and if both are lost MeshDisk asks for the key.
+- **No endless loop after someone leaves:** devices that had joined with an invite code or an
+  emergency card naming the former member connected and removed it again in every cycle, which
+  disturbed the exchange in the group.
+- **Warnings that name folders stay on your device:** notices about shared folders were published
+  in the status the group can read.
+
 ## 0.6.3 (2026-12-31)
 
 ### Fixed

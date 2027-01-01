@@ -173,3 +173,48 @@ func TestReturningCopyReusesPlaceWithVersions(t *testing.T) {
 		t.Fatal("copy again: versions must stay, note must go")
 	}
 }
+
+func TestForgottenCopiesAreDeletedCarefully(t *testing.T) {
+	r := newKeptRig(t, time.Hour)
+	mk := func(name string) string {
+		p := filepath.Join(r.a.S.HoldDir, name)
+		_ = os.MkdirAll(p, 0o755)
+		return p
+	}
+	old, used, mine, other := mk("md-repo-old-x"), mk("md-repo-used-x"), mk("md-repo-mine-x"), mk("holiday")
+	r.pl.Targets["md-repo-mine-x"] = []string{"ME"}
+	run := func(at time.Duration) {
+		seen := map[string]bool{}
+		r.a.removeOrphans(r.nodes, r.pl, map[string]jsonx.Map{"md-repo-used-x": {"path": used}}, nil,
+			r.now.Add(at), time.Hour, seen)
+		r.a.forgetReasons(seen)
+	}
+	run(0)
+	run(23 * time.Hour)
+	if !exists(old) {
+		t.Fatal("too early")
+	}
+	run(24 * time.Hour)
+	if exists(old) {
+		t.Fatal("forgotten copy still there")
+	}
+	// r.path: the copy moved, but BERND is not complete yet
+	for _, p := range []string{used, mine, other, r.path} {
+		if !exists(p) {
+			t.Fatal(p, "deleted")
+		}
+	}
+}
+
+func TestCancelledJoinKeepsCopies(t *testing.T) {
+	r := newKeptRig(t, time.Hour)
+	st := LoadState(r.a.S)
+	st.Bootstrap = []reconcile.Bootstrap{{ID: "X"}}
+	_ = SaveState(r.a.S, st)
+	if err := r.a.CancelJoin(); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(r.path) {
+		t.Fatal("copies deleted")
+	}
+}

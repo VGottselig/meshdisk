@@ -205,6 +205,31 @@ func RepoCopies(r model.Repo, g config.Group) int {
 	return c
 }
 
+// missingTooLong: has the disk with this copy been unavailable for as long as it takes to consider
+// a device lost?
+func missingTooLong(h model.Holding, n model.Node, now time.Time, g config.Group) bool {
+	if h.MissingSince == "" {
+		return false
+	}
+	since, err := model.ParseISO(h.MissingSince)
+	_, lost := Thresholds(n, g)
+	return err == nil && now.Sub(since).Seconds() >= float64(lost)
+}
+
+// canHold: false if the holder's disk with the copy is lost. A device with such a disk gets no
+// further copies either – its storage is not what it offers.
+func canHold(n model.Node, fid string, now time.Time, g config.Group) bool {
+	if h, holds := n.Holding[fid]; holds {
+		return !missingTooLong(h, n, now, g)
+	}
+	for _, h := range n.Holding {
+		if missingTooLong(h, n, now, g) {
+			return false
+		}
+	}
+	return true
+}
+
 // Placement: targets and owners per repository.
 type Placement struct {
 	Targets  map[string][]string // folder_id -> target IDs
@@ -263,7 +288,8 @@ func Compute(nodes model.Nodes, g config.Group, now time.Time) Placement {
 		size := repo.SizeGB
 		var ranked []string
 		for _, c := range candidates {
-			if acct[c] != acct[owner] && !excl[c][owner] && !excl[owner][c] {
+			if acct[c] != acct[owner] && !excl[c][owner] && !excl[owner][c] &&
+				canHold(nodes[c], fid, now, g) {
 				ranked = append(ranked, c)
 			}
 		}

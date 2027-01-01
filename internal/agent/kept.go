@@ -192,3 +192,64 @@ func (a *Agent) keptBytes(stFolders map[string]jsonx.Map) map[string]int64 {
 	}
 	return out
 }
+
+// orphanGrace: copies nobody remembers any more wait longer.
+const orphanGrace = 24 * time.Hour
+
+// copyDirs: folders with copies of others in the storage locations.
+func (a *Agent) copyDirs() []string {
+	roots := map[string]bool{filepath.Clean(a.S.HoldDir): true}
+	for _, x := range a.Prefs.Get().Storages {
+		roots[filepath.Clean(x.Path)] = true
+	}
+	var out []string
+	for _, root := range sortedSet(roots) {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() && strings.HasPrefix(e.Name(), config.RepoPrefix) {
+				out = append(out, filepath.Join(root, e.Name()))
+			}
+		}
+	}
+	return out
+}
+
+// removeOrphans deletes copies that neither Syncthing nor MeshDisk knows any more, e.g. left
+// behind by versions up to 0.6.3 when leaving a group. Only as a connected member of a group: a
+// device set up again without one may hold the last copy of somebody's data.
+func (a *Agent) removeOrphans(nodes model.Nodes, pl placement.Placement,
+	stFolders map[string]jsonx.Map, kept map[string]Kept, now time.Time, grace time.Duration,
+	seen map[string]bool) {
+	used := map[string]bool{}
+	for _, f := range stFolders {
+		used[filepath.Clean(st.S(f, "path"))] = true
+	}
+	for _, k := range kept {
+		used[filepath.Clean(k.Path)] = true
+	}
+	if grace >= removeGrace {
+		grace = orphanGrace
+	}
+	for _, p := range a.copyDirs() {
+		fid := filepath.Base(p)
+		if used[p] || contains(pl.Targets[fid], a.Me) {
+			continue
+		}
+		if owner, known := pl.Owners[fid]; known { // only if the copies in use are complete
+			complete := len(pl.Targets[fid]) > 0
+			for _, t := range pl.Targets[fid] {
+				complete = complete && placement.ReplicaComplete(nodes[owner], fid, t)
+			}
+			if !complete {
+				continue
+			}
+		}
+		if a.persisted("orphan:"+p, now, grace, seen) {
+			_ = os.RemoveAll(p)
+			a.Log(fid + ": forgotten copy deleted")
+		}
+	}
+}

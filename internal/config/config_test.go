@@ -129,3 +129,40 @@ func TestDesktopModeFromEnv(t *testing.T) {
 		t.Fatal(s.Desktop, s.SourcesRoot, s.GUIBind)
 	}
 }
+
+func TestDamagedSecretsComeFromSecondCopy(t *testing.T) {
+	dir := t.TempDir()
+	load := func() *Settings {
+		s := Defaults("a")
+		s.ConfigDir = dir
+		if err := s.LoadSecrets(); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	a := load()
+	_ = os.WriteFile(a.StateFile(), []byte(`{"setup_done":true}`), 0o644)
+	for _, broken := range []string{"", `{"recovery_key": "K3Q`, `{}`} {
+		_ = os.WriteFile(a.SecretsFile(), []byte(broken), 0o600)
+		if b := load(); b.KeyMissing || b.RecoveryKey != a.RecoveryKey || b.StAPIKey != a.StAPIKey {
+			t.Fatalf("%q: key lost", broken)
+		}
+	}
+	// an older version only wrote the first file
+	_ = os.Remove(a.secretsBackup())
+	load()
+	if _, err := os.Stat(a.secretsBackup()); err != nil {
+		t.Fatal("no second copy")
+	}
+	// both lost: ask, do not create another key
+	_ = os.WriteFile(a.SecretsFile(), nil, 0o600)
+	_ = os.WriteFile(a.secretsBackup(), nil, 0o600)
+	if b := load(); !b.KeyMissing || b.RecoveryKey != "" {
+		t.Fatal("key replaced")
+	}
+	// never set up: a first start that was interrupted
+	_ = os.WriteFile(a.StateFile(), []byte(`{"setup_done":false}`), 0o644)
+	if b := load(); b.KeyMissing || b.RecoveryKey == "" {
+		t.Fatal("first start")
+	}
+}

@@ -162,16 +162,19 @@ func Truthy(v string) bool {
 
 // Settings: operating settings of the agent.
 type Settings struct {
-	Name            string
-	NameSource      string // state (saved) | host (host name, suggestion only)
-	ConfigDir       string
-	HoldDir         string
-	SourcesRoot     string // folders may only be backed up below this
-	StorageRoot     string // storage locations for copies of others are only below this
-	StURL           string
-	StAPIKey        string
-	StPassword      string
-	RecoveryKey     string
+	Name        string
+	NameSource  string // state (saved) | host (host name, suggestion only)
+	ConfigDir   string
+	HoldDir     string
+	SourcesRoot string // folders may only be backed up below this
+	StorageRoot string // storage locations for copies of others are only below this
+	StURL       string
+	StAPIKey    string
+	StPassword  string
+	RecoveryKey string
+	// KeyMissing: set up before, but the recovery key can no longer be read. MeshDisk asks for it
+	// instead of creating another one; Syncthing keeps running with its configuration.
+	KeyMissing      bool
 	StGUIPassword   string // set -> Syncthing GUI with login on all interfaces
 	GUIPort         int
 	GUIPassword     string // set -> own GUI with basic auth (user: admin)
@@ -312,16 +315,52 @@ type Secrets struct {
 // Confirmed: a missing value counts as confirmed (older installations).
 func (x Secrets) Confirmed() bool { return x.RecoveryConfirmed == nil || *x.RecoveryConfirmed }
 
-// ReadSecrets reads secrets.json (empty on error).
+func (x Secrets) usable() bool {
+	_, err := NormalizeRecoveryKey(x.RecoveryKey)
+	return err == nil
+}
+
+// secretsBackup: second copy of secrets.json, in case a power cut or disk error damages the first.
+func (s *Settings) secretsBackup() string { return filepath.Join(s.ConfigDir, "secrets.backup.json") }
+
+// ReadSecrets reads secrets.json, or its second copy if it is damaged (empty on error).
 func (s *Settings) ReadSecrets() Secrets {
-	var sec Secrets
-	_ = jsonx.ReadFile(s.SecretsFile(), &sec)
+	var sec, second Secrets
+	err := jsonx.ReadFile(s.SecretsFile(), &sec)
+	if err == nil && sec.usable() {
+		return sec
+	}
+	if jsonx.ReadFile(s.secretsBackup(), &second) == nil && second.usable() {
+		return second
+	}
+	if err != nil {
+		return Secrets{}
+	}
 	return sec
 }
 
-// SaveSecrets writes secrets.json readable by the owner only.
+// usedBefore: has this configuration folder been set up already? Then a missing recovery key is
+// a loss, not a first start.
+func (s *Settings) usedBefore() bool {
+	var st struct {
+		SetupDone *bool `json:"setup_done"`
+	}
+	if _, err := os.Stat(s.StateFile()); err != nil {
+		_, err = os.Stat(filepath.Join(s.ConfigDir, "settings.json"))
+		return err == nil
+	}
+	if err := jsonx.ReadFile(s.StateFile(), &st); err != nil {
+		return true // damaged as well
+	}
+	return st.SetupDone == nil || *st.SetupDone
+}
+
+// SaveSecrets writes secrets.json and its second copy, readable by the owner only.
 func (s *Settings) SaveSecrets(sec Secrets) error {
-	return jsonx.WriteAtomic(s.SecretsFile(), sec, 0o600)
+	if err := jsonx.WriteDurable(s.SecretsFile(), sec, 0o600); err != nil {
+		return err
+	}
+	return jsonx.WriteDurable(s.secretsBackup(), sec, 0o600)
 }
 
 func randomToken(n int) string {
@@ -344,6 +383,11 @@ func (s *Settings) LoadSecrets() error {
 		}
 		s.StAPIKey = sec.StAPIKey
 	}
+	if !sec.usable() && s.usedBefore() {
+		// never replace the key silently: the backups and the emergency card belong to the old one
+		s.KeyMissing = true
+		return nil
+	}
 	if sec.RecoveryKey == "" {
 		sec.RecoveryKey = NewRecoveryKey()
 		f := false
@@ -352,7 +396,11 @@ func (s *Settings) LoadSecrets() error {
 	}
 	s.RecoveryKey = sec.RecoveryKey
 	s.StPassword = FolderPassword(s.RecoveryKey)
-	if changed {
+	var first, second Secrets // both copies there and equal?
+	_ = jsonx.ReadFile(s.SecretsFile(), &first)
+	_ = jsonx.ReadFile(s.secretsBackup(), &second)
+	if changed || first.RecoveryKey != sec.RecoveryKey || second.RecoveryKey != sec.RecoveryKey ||
+		first.Confirmed() != second.Confirmed() {
 		return s.SaveSecrets(sec)
 	}
 	return nil

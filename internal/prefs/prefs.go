@@ -212,7 +212,7 @@ func (p *Prefs) save() error {
 	p.mu.Lock()
 	d := jsonx.Clone(p.data)
 	p.mu.Unlock()
-	return jsonx.WriteAtomic(p.path, d, 0o644)
+	return jsonx.WriteDurable(p.path, d, 0o644)
 }
 
 // Get: copy of all settings.

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -59,6 +60,9 @@ func main() {
 	case "status":
 		status(s)
 	case "key":
+		if s.KeyMissing {
+			fail(errors.New("The stored recovery key cannot be read - please enter it in the web UI"))
+		}
 		fmt.Println(s.RecoveryKey)
 		if opt(args, 0) == "confirm" {
 			sec := s.ReadSecrets()

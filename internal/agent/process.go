@@ -55,6 +55,7 @@ func (p *Process) loop() {
 			p.mu.Unlock()
 			return
 		}
+		guardSources(p.S)
 		cmd := exec.Command(p.S.SyncthingBin, "serve", "--no-browser")
 		cmd.Env = p.env()
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

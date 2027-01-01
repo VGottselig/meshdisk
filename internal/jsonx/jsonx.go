@@ -58,6 +58,16 @@ func MarshalIndent(v any) ([]byte, error) {
 // WriteAtomic writes v as JSON via a temporary file (never half written).
 // The temporary file starts with "." and ends in ".tmp" – Syncthing ignores it.
 func WriteAtomic(path string, v any, perm os.FileMode) error {
+	return write(path, v, perm, false)
+}
+
+// WriteDurable like WriteAtomic, but the content has reached the disk before it replaces the old
+// file: for files whose loss in a power cut would hurt (without it they can end up empty).
+func WriteDurable(path string, v any, perm os.FileMode) error {
+	return write(path, v, perm, true)
+}
+
+func write(path string, v any, perm os.FileMode, sync bool) error {
 	b, err := MarshalIndent(v)
 	if err != nil {
 		return err
@@ -67,13 +77,28 @@ func WriteAtomic(path string, v any, perm os.FileMode) error {
 		return err
 	}
 	tmp := filepath.Join(dir, "."+filepath.Base(path)+".tmp")
-	if err := os.WriteFile(tmp, b, perm); err != nil {
+	if err := writeFile(tmp, b, perm, sync); err != nil {
 		return err
 	}
 	if err := os.Chmod(tmp, perm); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+func writeFile(path string, b []byte, perm os.FileMode, sync bool) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err == nil && sync {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	return err
 }
 
 // ToMap converts a value (struct) into a generic JSON object.

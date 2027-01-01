@@ -25,13 +25,18 @@ const (
 	cardStale    = 30 * 24 * time.Hour // a device on the card not seen for longer no longer counts
 )
 
-// ReachableMembers: up to codeMembers device IDs, the most reliable first. foreignFirst: devices
-// of other accounts before my own (emergency card).
+// ReachableMembers: up to codeMembers device IDs, the most reliable first. Devices connected right
+// now come before all others: whoever joins has to reach one of them. foreignFirst: devices of other
+// accounts before my own (emergency card).
 func (a *Agent) ReachableMembers(nodes model.Nodes, n int, foreignFirst bool) []string {
 	now := model.Now()
-	acct := placement.AccountGroups(nodes)
+	acct, lost := placement.AccountGroups(nodes), placement.RetiredIDs(nodes)
+	a.mu.Lock()
+	connected := a.connected
+	a.mu.Unlock()
 	type cand struct {
 		id      string
+		online  bool
 		always  bool
 		foreign bool
 		started time.Time
@@ -39,7 +44,7 @@ func (a *Agent) ReachableMembers(nodes model.Nodes, n int, foreignFirst bool) []
 	var list []cand
 	for id, nd := range nodes {
 		hb, err := model.ParseISO(nd.Heartbeat)
-		if err != nil || now.Sub(hb) > memberRecent || nd.Leaving {
+		if err != nil || now.Sub(hb) > memberRecent || nd.Leaving || lost[id] {
 			continue
 		}
 		if _, gone := a.Mesh.Removed()[id]; gone {
@@ -49,11 +54,15 @@ func (a *Agent) ReachableMembers(nodes model.Nodes, n int, foreignFirst bool) []
 		if err != nil {
 			started = now
 		}
-		list = append(list, cand{id: id, always: placement.Availability(nd) == config.Always,
+		list = append(list, cand{id: id, online: id == a.Me || connected[id],
+			always:  placement.Availability(nd) == config.Always,
 			foreign: acct[id] != acct[a.Me] && id != a.Me, started: started})
 	}
 	sort.Slice(list, func(i, j int) bool {
 		x, y := list[i], list[j]
+		if x.online != y.online {
+			return x.online
+		}
 		if x.always != y.always {
 			return x.always
 		}

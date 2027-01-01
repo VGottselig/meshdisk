@@ -47,7 +47,9 @@ type API interface {
 	Ping() bool
 	Completion(folder, device string) (jsonx.Map, error)
 	File(folder, file string) (jsonx.Map, error)
-	Scan(folder, sub string) error
+	Scan(folder string, subs ...string) error
+	LocalChanged(folder string, limit int) ([]jsonx.Map, error)
+	Revert(folder string) error
 }
 
 // Client talks to the REST interface.
@@ -257,9 +259,29 @@ func (c *Client) File(folder, file string) (jsonx.Map, error) {
 	return m, c.req("GET", "/rest/db/file", nil, url.Values{"folder": {folder}, "file": {file}}, &m)
 }
 
-// Scan: scan a subfolder right away instead of waiting for the file system watcher.
-func (c *Client) Scan(folder, sub string) error {
-	return c.req("POST", "/rest/db/scan", nil, url.Values{"folder": {folder}, "sub": {sub}}, nil)
+// Scan: scan subfolders or files (none: the whole folder) right away instead of waiting for the
+// file system watcher.
+func (c *Client) Scan(folder string, subs ...string) error {
+	q := url.Values{"folder": {folder}}
+	if len(subs) > 0 {
+		q["sub"] = subs
+	}
+	return c.req("POST", "/rest/db/scan", nil, q, nil)
+}
+
+// LocalChanged: entries of a receive-only or encrypted folder that were changed on this disk.
+func (c *Client) LocalChanged(folder string, limit int) ([]jsonx.Map, error) {
+	var out struct {
+		Files []jsonx.Map `json:"files"`
+	}
+	err := c.req("GET", "/rest/db/localchanged", nil,
+		url.Values{"folder": {folder}, "page": {"1"}, "perpage": {fmt.Sprint(limit)}}, &out)
+	return out.Files, err
+}
+
+// Revert drops local changes of such a folder; changed files are fetched again.
+func (c *Client) Revert(folder string) error {
+	return c.req("POST", "/rest/db/revert", nil, url.Values{"folder": {folder}}, nil)
 }
 
 // --- helpers for generic Syncthing objects -------------------------------------

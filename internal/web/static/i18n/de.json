@@ -1,5 +1,22 @@
 {
  "exact": {
+  "Please enter your recovery key": "Bitte gib deinen Notfall-Schlüssel ein",
+  "The stored recovery key cannot be read any more, probably because of a power cut or a disk error. Your backups are still there and keep running, but MeshDisk changes nothing until you enter the key.": "Der gespeicherte Notfall-Schlüssel ist nicht mehr lesbar, vermutlich wegen eines Stromausfalls oder Plattenfehlers. Deine Sicherungen sind noch da und laufen weiter, aber MeshDisk ändert nichts, bis du den Schlüssel eingibst.",
+  "Recovery key or emergency code": "Notfall-Schlüssel oder Notfall-Code",
+  "Use this key": "Diesen Schlüssel verwenden",
+  "I no longer have the key": "Ich habe den Schlüssel nicht mehr",
+  "recovery key missing": "Notfall-Schlüssel fehlt",
+  "not available": "nicht verfügbar",
+  "The disk with the data of MeshDisk itself is full - nothing is synced or backed up until there is space again": "Die Platte mit den eigenen Daten von MeshDisk ist voll - bis wieder Platz ist, wird nichts abgeglichen und nichts gesichert",
+  "with exceptions (.stignore)": "mit Ausnahmen (.stignore)",
+  "The folder contains a .stignore file. Files it names are not backed up.": "Im Ordner liegt eine Datei .stignore. Dateien, die sie nennt, werden nicht gesichert.",
+  "Create a new recovery key? All folders are transferred to the others again, and the old backups can only be read with the old key.": "Neuen Notfall-Schlüssel erzeugen? Alle Ordner werden neu zu den anderen übertragen, und die alten Sicherungen lassen sich nur mit dem alten Schlüssel lesen.",
+  "Please enter the recovery key first": "Bitte zuerst den Notfall-Schlüssel eingeben",
+  "The recovery key is not missing": "Der Notfall-Schlüssel fehlt nicht",
+  "This is not the recovery key this device was set up with": "Das ist nicht der Notfall-Schlüssel, mit dem dieses Gerät eingerichtet wurde",
+  "The stored recovery key cannot be read - please enter it again": "Der gespeicherte Notfall-Schlüssel ist nicht lesbar - bitte neu eingeben",
+  "New recovery key created - all folders are transferred again": "Neuer Notfall-Schlüssel erzeugt - alle Ordner werden neu übertragen",
+  "Recovery key entered again": "Notfall-Schlüssel neu eingegeben",
   ") and paste it here:": ") und füge ihn hier ein:",
   ") and paste it above.": ") und fügst ihn oben ein.",
   "folder was copied. To keep things consistent, syncing and backups are paused here. Check which container is the right one:": "-Ordner kopiert wurde. Damit nichts durcheinanderkommt, sind Synchronisation und Backups hier angehalten. Prüfe, welcher Container der richtige ist:",
@@ -810,6 +827,10 @@
    "{1}: Kopie wird hier nicht mehr gebraucht, wird nach einer Wartezeit gelöscht"
   ],
   [
+   "{1}: forgotten copy deleted",
+   "{1}: vergessene Kopie gelöscht"
+  ],
+  [
    "{1}: trash period over, old versions deleted",
    "{1}: Papierkorb-Frist abgelaufen, alte Versionen gelöscht"
   ],
@@ -840,6 +861,42 @@
   [
    "{1} conflict file(s) – changed on two devices at the same time",
    "{1} Konfliktdatei(en) – gleichzeitig auf zwei Geräten geändert"
+  ],
+  [
+   "Folder {1} is not available (disk not connected?) - it is not being backed up at the moment, the existing copies are kept",
+   "Ordner {1} ist nicht verfügbar (Platte nicht angeschlossen?) - er wird gerade nicht gesichert, die vorhandenen Kopien bleiben erhalten"
+  ],
+  [
+   "Storage location {1} is not available (disk not connected?) - the copies of others on it do not count at the moment. If the disk is lost, remove the storage location or set it to 0 GB",
+   "Speicherort {1} ist nicht verfügbar (Platte nicht angeschlossen?) - die Kopien der anderen darauf zählen gerade nicht. Ist die Platte verloren, den Speicherort entfernen oder auf 0 GB stellen"
+  ],
+  [
+   "Storage location {1} is full - copies of others cannot be completed",
+   "Speicherort {1} ist voll - Kopien der anderen werden nicht fertig"
+  ],
+  [
+   "The disk with your copies at {1} is not available - they do not count at the moment",
+   "Die Platte mit deinen Kopien bei {1} ist nicht verfügbar - sie zählen gerade nicht"
+  ],
+  [
+   "Folder {1}: {2} file(s) or folder(s) cannot be read and are not being backed up, e.g. {3}",
+   "Ordner {1}: {2} Datei(en) oder Ordner können nicht gelesen werden und werden nicht gesichert, z. B. {3}"
+  ],
+  [
+   "The clocks of {1} and this device differ by {2} - please check date and time on both",
+   "Die Uhren von {1} und diesem Gerät gehen um {2} auseinander - bitte Datum und Uhrzeit auf beiden prüfen"
+  ],
+  [
+   "Folder {1} is not being backed up: {2}",
+   "Ordner {1} wird nicht gesichert: {2}"
+  ],
+  [
+   "{1}: {2} damaged or missing file(s) in the copy - fetching them again",
+   "{1}: {2} beschädigte oder fehlende Datei(en) in der Kopie - werden neu geholt"
+  ],
+  [
+   "{1}: repairing the copy failed: {2}",
+   "{1}: Reparatur der Kopie fehlgeschlagen: {2}"
   ],
   [
    "{1}: {2} has the folder, exchange missing - restarting folder",

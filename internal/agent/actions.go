@@ -598,6 +598,16 @@ func asMap(x any) jsonx.Map {
 // device is in the same state as before it ever joined. Then join the new group, if any.
 func (a *Agent) finishSwitch(state State) {
 	sw := state.Switching
+	// copies held for others: at once – the new device ID starts with an empty Syncthing
+	// configuration, nothing would remember them afterwards
+	for fid, f := range safeMap(a.ST.Folders()) {
+		if st.S(f, "type") == reconcile.Encrypted {
+			_ = a.ST.DeleteFolder(fid)
+		}
+	}
+	for _, p := range a.copyDirs() {
+		_ = os.RemoveAll(p)
+	}
 	a.forgetGroup(&state)
 	if sw.ID != "" {
 		state.Bootstrap = sw.Boot
@@ -675,8 +685,7 @@ func (a *Agent) forgetGroup(state *State) {
 	if a.Mesh.Trust != nil { // removals and keys of the old group, including my own removal
 		_ = a.Mesh.Trust.Reset()
 	}
-	// requested versions: inbox (as owner) and outboxes (as holder) belonged to the old group;
-	// the copies held for others are removed by the next reconciliation (no longer placed)
+	// requested versions: inbox (as owner) and outboxes (as holder) belonged to the old group
 	_ = os.RemoveAll(filepath.Join(a.S.ConfigDir, "inbox"))
 	for _, x := range a.Prefs.Get().Storages {
 		_ = os.RemoveAll(filepath.Join(x.Path, ".outbox"))

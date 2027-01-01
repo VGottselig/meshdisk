@@ -35,6 +35,7 @@ var folders = map[string]jsonx.Map{
 }
 
 type rig struct {
+	off string
 	t   float64
 	st  *fakeST
 	h   *Healer
@@ -51,7 +52,7 @@ func newRig() *rig {
 
 func (r *rig) at(t float64) []string {
 	r.t = t
-	return r.h.Check(r.st, folders, func(s string) { r.log = append(r.log, s) }, nil, nil, nil)
+	return r.h.Check(r.st, folders, func(s string) { r.log = append(r.log, s) }, nil, nil, nil, nil)
 }
 
 func TestHealsOnlyAfterErrorsPersist(t *testing.T) {
@@ -72,9 +73,9 @@ func TestHealsRecoveryDownload(t *testing.T) {
 	r := newRig()
 	f := map[string]jsonx.Map{"md-repo-old": {"type": "receiveonly"}}
 	r.st.pullErrors["md-repo-old"] = 1
-	r.h.Check(r.st, f, func(string) {}, nil, nil, nil)
+	r.h.Check(r.st, f, func(string) {}, nil, nil, nil, nil)
 	r.t = 100
-	if got := r.h.Check(r.st, f, func(string) {}, nil, nil, nil); !reflect.DeepEqual(got, []string{"md-repo-old"}) {
+	if got := r.h.Check(r.st, f, func(string) {}, nil, nil, nil, nil); !reflect.DeepEqual(got, []string{"md-repo-old"}) {
 		t.Fatal(got)
 	}
 }
@@ -131,7 +132,31 @@ var ownerNodes = model.Nodes{
 func (r *rig) owner(t float64, reps map[string]model.Replica) []string {
 	r.t = t
 	return r.h.Check(r.st, folders, func(s string) { r.log = append(r.log, s) },
-		map[string]map[string]model.Replica{"md-repo-own": reps}, ownerNodes, nil)
+		map[string]map[string]model.Replica{"md-repo-own": reps}, ownerNodes, r.connected(), nil)
+}
+
+// connected: all but r.off.
+func (r *rig) connected() map[string]bool {
+	return map[string]bool{"ID-B": r.off != "ID-B", "ID-C": r.off != "ID-C"}
+}
+
+// A holder that is off must not use up the restart its replacement needs.
+func TestOfflineHolderDoesNotBlockRestartForAnother(t *testing.T) {
+	r := newRig()
+	r.off = "ID-B"
+	reps := map[string]model.Replica{"ID-B": {}}
+	r.owner(0, reps)
+	if got := r.owner(100, reps); got != nil {
+		t.Fatal("restarted for a device that is off", got)
+	}
+	ownerNodes["ID-C"].Holding["md-repo-own"] = model.Holding{} // carla takes over
+	defer delete(ownerNodes["ID-C"].Holding, "md-repo-own")
+	reps["ID-C"] = model.Replica{}
+	r.owner(200, reps)
+	if got := r.owner(300, reps); !reflect.DeepEqual(got, []string{"md-repo-own"}) ||
+		strings.Contains(r.log[len(r.log)-1], "bernd") {
+		t.Fatal(got, r.log)
+	}
 }
 
 func TestNotSharingButHoldingIsHealed(t *testing.T) {
@@ -158,11 +183,11 @@ func TestNotSharingButNotYetHoldingIsWaiting(t *testing.T) {
 func TestStaleConnectedPeerRestartsMesh(t *testing.T) {
 	r := newRig()
 	log := func(s string) { r.log = append(r.log, s) }
-	if got := r.h.Check(r.st, folders, log, nil, nil, []string{"dora"}); got != nil {
+	if got := r.h.Check(r.st, folders, log, nil, nil, nil, []string{"dora"}); got != nil {
 		t.Fatal(got)
 	}
 	r.t = 100
-	got := r.h.Check(r.st, folders, log, nil, nil, []string{"dora"})
+	got := r.h.Check(r.st, folders, log, nil, nil, nil, []string{"dora"})
 	if !reflect.DeepEqual(got, []string{"meshdisk-mesh"}) || !strings.Contains(r.log[len(r.log)-1], "dora") {
 		t.Fatal(got, r.log)
 	}

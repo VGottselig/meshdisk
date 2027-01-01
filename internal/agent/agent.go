@@ -103,17 +103,24 @@ type Agent struct {
 	Restart             func()          // restart the process (after turning into the copy)
 	Updates             *update.Checker // newer version on GitHub? (nil: no check)
 
-	mu          sync.Mutex
-	wake        chan struct{}
-	snapshot    jsonx.Map
-	stVersion   string
-	warnings    []string
-	events      []Event
-	connected   map[string]bool
-	lastHolding map[string]model.Holding
-	removeSince map[string]time.Time // since when a copy is to be deleted (kept.go)
-	written     model.Node           // own entry as last written (writeOwnNode)
-	members     map[string]string    // device ID -> name at the last cycle (log joins/leaves)
+	mu        sync.Mutex
+	wake      chan struct{}
+	snapshot  jsonx.Map
+	stVersion string
+	warnings  []string
+	// groupWarnings: those published in the own entry – without the ones naming folders
+	groupWarnings []string
+	problems      map[string]string     // own folder -> why it is not being backed up (source.go)
+	unreadable    map[string]unreadable // own folder -> files that cannot be read (source.go)
+	clocks        map[string]clockSeen  // devices whose clock is ahead (clock.go)
+	rescanned     map[string]time.Time  // folder -> last scan asked for because of a problem
+	full          []string              // storage locations without space for the copies (storage.go)
+	events        []Event
+	connected     map[string]bool
+	lastHolding   map[string]model.Holding
+	removeSince   map[string]time.Time // since when a copy is to be deleted (kept.go)
+	written       model.Node           // own entry as last written (writeOwnNode)
+	members       map[string]string    // device ID -> name at the last cycle (log joins/leaves)
 
 	// detect duplicate operation: every process writes its own instance ID into its node file
 	instance            string
@@ -165,6 +172,10 @@ func NewWithAPI(s *config.Settings, api st.API) *Agent {
 		connected:     map[string]bool{},
 		lastHolding:   map[string]model.Holding{},
 		removeSince:   map[string]time.Time{},
+		problems:      map[string]string{},
+		rescanned:     map[string]time.Time{},
+		unreadable:    map[string]unreadable{},
+		clocks:        map[string]clockSeen{},
 		instance:      randHex(6),
 		started:       model.Now(),
 		rejected:      map[string]map[int64]bool{},
@@ -296,7 +307,7 @@ func (a *Agent) OwnRepos() map[string]prefs.Source {
 }
 
 // PlanOwnRepos: own folders as the reconciliation needs them.
-func (a *Agent) PlanOwnRepos() map[string]reconcile.OwnRepo {
+func (a *Agent) PlanOwnRepos(stFolders map[string]jsonx.Map) map[string]reconcile.OwnRepo {
 	out := map[string]reconcile.OwnRepo{}
 	nodes := a.ReadNodes()
 	for fid, src := range a.OwnRepos() {
@@ -306,9 +317,9 @@ func (a *Agent) PlanOwnRepos() map[string]reconcile.OwnRepo {
 		if len(plain) > 0 && rw {
 			ftype = "sendreceive"
 		}
-		marker := "." // mounted read-only: .stfolder cannot be created
-		if rw {
-			marker = ".stfolder"
+		marker := defaultMarker
+		if !rw {
+			marker = readOnlyMarker(src.Path, st.S(stFolders[fid], "markerName"))
 		}
 		out[fid] = reconcile.OwnRepo{Path: src.Path, Label: filepath.Base(src.Path), Type: ftype,
 			Plain: plain, Extra: jsonx.Map{"markerName": marker}}
@@ -391,7 +402,8 @@ func nodeName(nodes model.Nodes, id string) string {
 // Report: own entry for the group.
 func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 	s, me := a.S, a.Me
-	own := a.OwnRepos()
+	own, nodes := a.OwnRepos(), a.ReadNodes()
+	a.forgetProblems(own)
 	repos := map[string]model.Repo{}
 	for fid, src := range own {
 		// no names/paths into the group: only size, copies, replica state. Holders keep
@@ -401,6 +413,8 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 		if f, ok := stFolders[fid]; ok {
 			stat := safeObj(a.ST.FolderStatus(fid))
 			repo.SizeGB = jsonx.Round(st.F(stat, "localBytes")/gb, 6)
+			repo.Unavailable = a.checkSource(fid, src.Path, stat)
+			a.checkReadable(fid, stat)
 			list, _ := f["devices"].([]any)
 			for _, x := range list {
 				d, _ := x.(jsonx.Map)
@@ -411,13 +425,19 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 				}
 				c := safeObj(a.ST.Completion(fid, did))
 				rs := st.S(c, "remoteState")
-				repo.Replicas[did] = model.Replica{Pct: jsonx.Round(st.F(c, "completion"), 2),
-					Valid: rs == "" || rs == "valid"}
+				held := nodes[did].Holding[fid]
+				pct := lessDamaged(jsonx.Round(st.F(c, "completion"), 2), held.Damaged,
+					st.I(stat, "localTotalItems"))
+				if held.MissingSince != "" {
+					pct = 0 // Syncthing still counts it as complete
+				}
+				repo.Replicas[did] = model.Replica{Pct: pct, Valid: rs == "" || rs == "valid"}
 			}
 		}
 		repos[fid] = repo
 	}
 	holding := map[string]model.Holding{}
+	lacking := map[string]int64{}
 	for fid, f := range stFolders {
 		if _, mine := own[fid]; strings.HasPrefix(fid, config.RepoPrefix) && !mine &&
 			st.S(f, "type") == reconcile.Encrypted {
@@ -427,9 +447,14 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 			a.mu.Unlock()
 			holding[fid] = model.Holding{Bytes: st.I(stat, "localBytes") + vbytes,
 				State: st.S(stat, "state"), PullErrors: int(st.I(stat, "pullErrors")),
-				Path: st.S(f, "path")}
+				Path: st.S(f, "path"), Damaged: int(st.I(stat, "receiveOnlyTotalItems")),
+				MissingSince: a.missingSince(f, stat, nodes[me].Holding[fid].MissingSince)}
+			if n := st.I(stat, "needBytes"); n > 0 {
+				lacking[fid] = n
+			}
 		}
 	}
+	a.noteFull(holding, lacking)
 	state := LoadState(s)
 	var recovering []string
 	for fid := range state.Recovering {
@@ -454,7 +479,7 @@ func (a *Agent) Report(stFolders map[string]jsonx.Map) model.Node {
 	}
 	p := a.Prefs.Get()
 	a.mu.Lock()
-	warnings := append([]string(nil), a.warnings...)
+	warnings := append([]string(nil), a.groupWarnings...)
 	a.mu.Unlock()
 	return model.Node{
 		ID: me, Name: s.Name, AgentVersion: version.Version,
@@ -507,7 +532,14 @@ func (a *Agent) StorageUsage(holding map[string]model.Holding) map[string]float6
 // HoldPaths: path per copy I am to hold – existing ones stay, new ones go to the freest location.
 func (a *Agent) HoldPaths(pl placement.Placement, nodes model.Nodes,
 	stFolders map[string]jsonx.Map, holding map[string]model.Holding) map[string]string {
-	storages := a.Prefs.Get().Storages
+	var storages []placement.Storage
+	lost := a.missingStorages(holding)
+	for _, x := range a.Prefs.Get().Storages {
+		if !lost[x.Path] {
+			storages = append(storages, x)
+		}
+	}
+	given := a.missingCopiesHere(holding)
 	used := a.StorageUsage(holding)
 	kept := LoadState(a.S).Kept
 	out := map[string]string{}
@@ -521,11 +553,13 @@ func (a *Agent) HoldPaths(pl placement.Placement, nodes model.Nodes,
 			continue
 		}
 		if f, ok := stFolders[fid]; ok && st.S(f, "path") != "" {
-			out[fid] = st.S(f, "path")
+			if keep, missing := given[fid]; keep || !missing {
+				out[fid] = st.S(f, "path")
+			}
 			continue
 		}
 		size := nodes[pl.Owners[fid]].Repos[fid].SizeGB
-		if p := a.keptPath(kept, fid); p != "" { // its old versions are still there
+		if p := a.keptPath(kept, fid); p != "" && !lost[a.storageOf(p)] { // its old versions are still there
 			out[fid] = p
 			continue
 		}
@@ -620,6 +654,10 @@ func (a *Agent) RunOnce() error {
 		return err
 	}
 	a.Me = me
+	if s.KeyMissing {
+		a.waitForKey()
+		return nil
+	}
 	conns := safeMap(a.ST.Connections())
 	for _, c := range conns {
 		if st.B(c, "connected") {
@@ -639,9 +677,6 @@ func (a *Agent) RunOnce() error {
 	} else if a.leftByOthers(state) {
 		return nil // fresh state: the next run starts like on a device that never joined
 	}
-	for _, x := range a.Prefs.Get().Storages {
-		_ = os.MkdirAll(x.Path, 0o755)
-	}
 	if err := mesh.EnsureLayout(); err != nil {
 		return err
 	}
@@ -655,6 +690,12 @@ func (a *Agent) RunOnce() error {
 		return err
 	}
 	mine := a.Report(stFolders)
+	lost := a.missingStorages(mine.Holding)
+	for _, x := range a.Prefs.Get().Storages {
+		if !lost[x.Path] { // otherwise the copies would end up on the wrong disk
+			_ = os.MkdirAll(x.Path, 0o755)
+		}
+	}
 	a.mu.Lock()
 	a.lastHolding = mine.Holding
 	a.mu.Unlock()
@@ -669,6 +710,7 @@ func (a *Agent) RunOnce() error {
 	}
 
 	group, nodes, invites := mesh.ReadGroup(), a.ReadNodes(), a.ReadInvites()
+	wrongClocks := a.checkClocks(nodes, model.Now())
 	a.logMembers(nodes)
 	if r, ok := mesh.Removed()[a.Me]; ok {
 		removedSelf = true
@@ -690,6 +732,12 @@ func (a *Agent) RunOnce() error {
 		}
 	}
 
+	connected := map[string]bool{}
+	for nid, c := range conns {
+		if st.B(c, "connected") {
+			connected[nid] = true
+		}
+	}
 	// connected, but outdated heartbeat -> my _mesh is stuck
 	staleAfter := maxF(3*float64(group.HeartbeatIntervalS), 3*float64(s.IntervalS), 60)
 	var staleConnected []string
@@ -726,6 +774,7 @@ func (a *Agent) RunOnce() error {
 		warnings = append(warnings, q)
 	}
 	warnings = append(warnings, a.DoubledPeers(nodes)...)
+	warnings = append(warnings, wrongClocks...)
 	seenRej := map[string]bool{}
 	for _, r := range mesh.Rejected() {
 		if seenRej[r.ID] {
@@ -754,6 +803,13 @@ func (a *Agent) RunOnce() error {
 		warnings = append([]string{w}, warnings...)
 	}
 	warnings = append(warnings, a.BackupWarnings()...)
+	groupWarnings := append([]string(nil), warnings...)
+	warnings = append(a.storageWarnings(lost), warnings...)
+	warnings = append(missingCopies(a.OwnRepos(), pl.Targets, nodes), warnings...)
+	warnings = append(a.sourceWarnings(), warnings...)
+	if spaceError(safeObj(a.ST.FolderStatus(config.MeshFolderID))) {
+		warnings = append([]string{dataFullText}, warnings...)
+	}
 	shares := a.ShareRows(nodes)
 	warnings = append(warnings, a.ShareWarnings(shares, nodes)...)
 	heldByPath := a.StorageUsage(mine.Holding)
@@ -793,16 +849,24 @@ func (a *Agent) RunOnce() error {
 	if !a.cloneActive() && !removedSelf && (len(others) == 0 || a.everConnected) {
 		a.tendKept(nodes, pl, stFolders, isolated, now, grace, reasons)
 		state.Kept = LoadState(s).Kept
+		if len(others) > 0 && !isolated {
+			a.removeOrphans(nodes, pl, stFolders, state.Kept, now, grace, reasons)
+		}
+	}
+	removed := map[string]bool{}
+	for id := range mesh.Removed() {
+		removed[id] = true
 	}
 	plan := reconcile.Make(reconcile.Input{
 		Me: a.Me, StPassword: s.StPassword, MeshDir: s.MeshDir(),
-		OwnRepos:  a.PlanOwnRepos(),
+		OwnRepos:  a.PlanOwnRepos(stFolders),
 		HoldPaths: a.HoldPaths(pl, nodes, stFolders, mine.Holding),
 		HoldRoots: holdRoots, StFolders: stFolders, StDevices: stDevices, Nodes: nodes,
-		Invites: invites, Bootstrap: state.Bootstrap, Placement: pl.Targets, Owners: pl.Owners,
+		Invites: invites, Bootstrap: state.Bootstrap, Removed: removed, Placement: pl.Targets, Owners: pl.Owners,
 		Gone: gone, Recover: a.RecoverSpecs(nodes, pl.Targets), ShareWith: shareWith,
 		Shares: a.ShareSpecs(nodes), OwnDevices: ownDevices, ExtDevices: a.ShareExtOK(nodes),
 		HoldExtra: a.HoldExtra(nodes, pl), Extra: a.RTFolders(nodes, pl, stFolders),
+		Missing: a.missingCopiesHere(mine.Holding),
 	})
 	if isolated {
 		var keep []reconcile.Removal
@@ -841,13 +905,8 @@ func (a *Agent) RunOnce() error {
 		for fid, r := range mine.Repos {
 			ownReps[fid] = r.Replicas
 		}
-		a.Healer.Check(a.ST, folders, a.Log, ownReps, nodes, staleConnected)
-	}
-	connected := map[string]bool{}
-	for nid, c := range conns {
-		if st.B(c, "connected") {
-			connected[nid] = true
-		}
+		a.Healer.Check(a.ST, folders, a.Log, ownReps, nodes, connected, staleConnected)
+		a.Healer.Repair(a.ST, folders, a.Log, repairable(nodes, pl.Owners, connected))
 	}
 	a.mu.Lock()
 	a.connected = connected
@@ -870,7 +929,7 @@ func (a *Agent) RunOnce() error {
 	}
 	recovery := a.RecoveryRows(nodes, states, pl.Targets)
 	a.mu.Lock()
-	a.warnings = warnings
+	a.warnings, a.groupWarnings = warnings, groupWarnings
 	a.recovery = recovery
 	a.mu.Unlock()
 	a.updateSnapshot(group, nodes, invites, states, pl, mine, state)

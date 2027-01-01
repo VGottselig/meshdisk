@@ -26,6 +26,8 @@ import (
 //go:embed static
 var static embed.FS
 
+const keyMissing = "Please enter the recovery key first"
+
 // Server: HTTP UI for an agent.
 type Server struct {
 	A        *agent.Agent
@@ -115,6 +117,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		send(w, 200, b, "application/json; charset=utf-8")
 		return
 	}
+	if a.S.KeyMissing && strings.HasPrefix(p, "/api/") && p != "/api/status" && p != "/api/changelog" {
+		errJSON(w, 409, keyMissing)
+		return
+	}
 	switch p {
 	case "/", "/index.html":
 		b, _ := static.ReadFile("static/index.html")
@@ -182,8 +188,14 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a := s.A
+	if a.S.KeyMissing && r.URL.Path != "/api/key/restore" {
+		errJSON(w, 409, keyMissing)
+		return
+	}
 	var result any
 	switch r.URL.Path {
+	case "/api/key/restore": // the stored key was lost: enter it again or start over with a new one
+		err = a.RestoreKey(str(d, "key"), jsonx.Truthy(d["new"]))
 	case "/api/join": // only with an invite code: no device IDs to exchange in both directions
 		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(str(d, "device_id"))), "meshdisk:") {
 			err = errors.New("Please paste an invite code (meshdisk:…). A member creates it under " +

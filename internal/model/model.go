@@ -23,8 +23,10 @@ type Repo struct {
 	Replicas map[string]Replica `json:"replicas"`
 	Mode     string             `json:"mode,omitempty"`
 	KeepDays int                `json:"keep_days,omitempty"`
-	Label    string             `json:"label,omitempty"` // tests/older versions only
-	Slug     string             `json:"slug,omitempty"`
+	// Unavailable: the folder cannot be read at the moment (e.g. disk not connected)
+	Unavailable bool   `json:"unavailable,omitempty"`
+	Label       string `json:"label,omitempty"` // tests/older versions only
+	Slug        string `json:"slug,omitempty"`
 }
 
 // Holding: a copy a device holds for others.
@@ -33,6 +35,10 @@ type Holding struct {
 	State      string `json:"state"`
 	PullErrors int    `json:"pull_errors"`
 	Path       string `json:"path"`
+	// Damaged: files of the copy that are missing or changed on the holder's disk
+	Damaged int `json:"damaged,omitempty"`
+	// MissingSince: the disk with the copy cannot be read since then (e.g. not connected)
+	MissingSince string `json:"missing_since,omitempty"`
 }
 
 // ShareEntry: share with other devices of the account (folder name encrypted).

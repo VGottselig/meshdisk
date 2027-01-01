@@ -45,6 +45,7 @@ func groupNodes(a *Agent) model.Nodes {
 func TestReachableMembers(t *testing.T) {
 	a, _ := newAgent(t, t.TempDir(), "pc", "ME")
 	nodes := groupNodes(a)
+	a.connected = map[string]bool{idNAS: true, idOra: true, idVM: true, idLap: true}
 	if got := a.ReachableMembers(nodes, 3, false); strings.Join(got, ",") != idNAS+","+idOra+","+idVM {
 		t.Errorf("invite: %v", got)
 	}
@@ -56,11 +57,31 @@ func TestReachableMembers(t *testing.T) {
 	}
 }
 
+// Dead devices, however long they had been running, must not crowd out the ones that are there.
+func TestReachableMembersPrefersConnected(t *testing.T) {
+	a, _ := newAgent(t, t.TempDir(), "pc", "ME")
+	nodes := groupNodes(a)
+	a.connected = map[string]bool{idLap: true}
+	for _, card := range []bool{false, true} {
+		got := a.ReachableMembers(nodes, 3, card)
+		if len(got) != 3 || !contains(got[:2], "ME") || !contains(got[:2], idLap) {
+			t.Error(card, got)
+		}
+	}
+	me := nodes["ME"]
+	me.Retired = []string{idNAS} // my old device, marked as lost
+	nodes["ME"] = me
+	if got := a.ReachableMembers(nodes, 9, false); contains(got, idNAS) || contains(got, idGone) || len(got) != 4 {
+		t.Error("lost devices", got)
+	}
+}
+
 // The emergency code makes a replacement device join through the devices on it, as a device of
 // the account; the card warns once its devices are gone.
 func TestEmergencyCardAndStaleness(t *testing.T) {
 	a, _ := newAgent(t, t.TempDir(), "pc", "ME")
 	nodes := groupNodes(a)
+	a.connected = map[string]bool{idNAS: true, idOra: true, idVM: true}
 	a.ReadNodes = func() model.Nodes { return nodes }
 	_ = a.Mesh.EnsureLayout()
 	_ = a.Mesh.InitGroup(nil)

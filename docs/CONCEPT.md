@@ -202,8 +202,8 @@ backed up can be shared – the backup still lies encrypted at other accounts.
   account can read it. Devices with Syncthing only are not listed.
 - Another MeshDisk device of the account accepts a share (`received`) into a new or empty,
   writable folder under `/sources`; *Stop* only removes the share.
-- Mounted read-only (`:ro`): `sendonly`, marker = the folder itself (`markerName "."`, because
-  `.stfolder` cannot be created), notice in the web UI.
+- Mounted read-only (`:ro`): `sendonly`, marker = one of the folder's own entries, because
+  `.stfolder` cannot be created; notice in the web UI.
 - Conflicts: on simultaneous changes Syncthing keeps both versions (`*.sync-conflict-*`). The
   agent looks for them as soon as the folder changes (Syncthing `sequence`), otherwise every
   10 minutes, and shows them.
@@ -317,6 +317,33 @@ Restoring individual versions:
 Members leave only with a signed removal entry; if a node file is missing or unreadable, the last
 good state stays valid.
 
+**Own folder not available** (disk not connected): Syncthing stops the folder because its marker is
+missing, so nothing is passed on as deleted; the device warns and publishes `unavailable` in the
+repository entry. An empty or missing folder is never given the marker `.`, which would be present on
+an empty mount point, too. Configurations of older versions with that marker are corrected before
+every start of Syncthing, which scans right away.
+
+**Unreadable files** (no permission) are missing in the index, so the copies count as complete without
+them: the device warns with their number and an example. A `.stignore` in the folder is shown as an
+exception.
+
+**Clock ahead:** the heartbeat of such a device lies in the future, and it would count as online long
+after it is gone. Instead of the heartbeat, the time counts at which this device saw it first.
+
+**Disk with copies not available** at a holder: the holder publishes `missing_since` for these copies.
+The owner counts them as 0 %, both sides warn. After the rebalance deadline of the holder it is no
+target for them any more and gets no further copies; it keeps the folders in Syncthing, so
+everything returns to normal if the disk comes back (the folder is restarted then: started without the
+disk, Syncthing does not know the encryption token of the copy and would not share it). Removing the storage location or setting it to
+0 GB gives the copies up. Nothing is created in a storage location in this state.
+
+**Damaged copies:** files of a held copy that vanish or change on the holder's disk are local changes
+for Syncthing – it neither fetches them again nor tells the owner. The holder publishes their number
+(`damaged`), so the owner no longer counts the copy as complete. Once the damage has lasted 90 s and
+the owner is connected and has the folder available, the holder puts empty placeholders where files
+are missing and reverts the local changes: Syncthing fetches exactly these files again. Changes
+that keep size and modification time are not noticed (that would need reading everything).
+
 Limits: restoring needs a reachable holder. Versions on a device that never comes back are lost
 unless another holder has them, too. The space of the versions at the holder counts
 towards its used storage, but not towards the owner's quota.
@@ -345,7 +372,11 @@ Everyone is responsible for their own key. **A password manager is a prerequisit
 - Reinstall after a loss: enter the existing key in the wizard (deliberately no environment
   variable – the key does not belong in Compose files). It can only be replaced as long as
   nothing has been encrypted with it.
-- Locally it is stored for automatic operation in `/config/secrets.json` (mode 600).
+- Locally it is stored for automatic operation in `/config/secrets.json` (mode 600), with a second
+  copy in `secrets.backup.json`. If a device that was set up can read neither, it does not create
+  another key: Syncthing keeps running with its configuration, MeshDisk changes nothing and the web
+  UI asks for the key (checked against the account in the own node file) or, on request, starts
+  over with a new one.
 - Copy at a holder + recovery key are enough for a restore.
 - The group holds no keys or parts of them (deliberate decision: no Shamir or similar).
 
@@ -372,7 +403,7 @@ Invite codes: `meshdisk:` + Base64 of `{"s": secret, "m": [device IDs], "a": {id
 The secret has 128 bits; an Ed25519 key pair is derived from it (HKDF, label
 `meshdisk/invite`). The inviting device keeps only the public key and publishes it in its node
 file (`open_invites: [{key: "mdinv1:…", name, expires}]`, 7 days). The new device connects to
-the devices in `m` – the most reliable ones (always on first, then the longest running) – and
+the devices in `m` – the most reliable ones (connected right now first, then always on, then the longest running) – and
 shows `[meshdisk-invite:<key>.<signature over its device ID>]` in its device name. **Any member**
 checks the signature against the published key and invites it; the invitation names the code
 (`invites/<id>.json`: `code`), after that nobody accepts it again. The inviter need not be
@@ -386,6 +417,8 @@ online.
 Right away, like a failure announced in advance: the device writes its removal entry, waits
 until one member has it (at most 10 seconds, not at all if nobody is connected), then
 disconnects and deletes everything of the group, including the copies it held for others.
+Copies nobody knows any more (left behind by versions up to 0.6.3) are deleted after 24 hours as a
+connected member of a group – not on a device without a group, which may hold the last copy.
 The copies are not moved first – the group has to cope with a device dropping out at any time
 anyway and redistributes them among the remaining members.
 
@@ -438,7 +471,7 @@ every N seconds:
   3. compute the desired state (placement, quota, states)
   4. align the Syncthing config via REST (devices, shares, folder types, passwords)
   5. check/enforce the encryption rules
-  6. heal stuck folders, real-time duties (version lists, requests)
+  6. heal stuck folders, repair damaged copies, real-time duties (version lists, requests)
 ```
 
 Additionally: the web UI.

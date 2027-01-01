@@ -112,3 +112,20 @@ func TestNeverIndexed(t *testing.T) {
 		t.Fatal("index not marked noindex")
 	}
 }
+
+func TestOnlyKeyRestoreWhileKeyIsMissing(t *testing.T) {
+	s := server(t, "")
+	s.A.S.KeyMissing = true
+	if w := do(s, "POST", "/api/settings", "application/json", "{}", false); w.Code != 409 {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "GET", "/api/card", "", "", false); w.Code != 409 {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "GET", "/api/status", "", "", false); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if w := do(s, "POST", "/api/key/restore", "application/json", `{"key":"wrong"}`, false); w.Code != 400 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

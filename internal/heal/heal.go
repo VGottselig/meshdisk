@@ -45,6 +45,9 @@ type Healer struct {
 	firstBad map[string]float64
 	lastHeal map[string]float64
 	Heals    map[string]int // for the status
+
+	damaged    map[string]float64 // since when a held copy has local damage (repair.go)
+	lastRepair map[string]float64
 }
 
 // New with a real clock.
@@ -53,7 +56,8 @@ func New(stuckAfterS, cooldownS float64) *Healer {
 	return &Healer{StuckAfter: stuckAfterS, Cooldown: cooldownS,
 		Clock:    func() float64 { return time.Since(start).Seconds() },
 		Sleep:    func(s float64) { time.Sleep(time.Duration(s * float64(time.Second))) },
-		firstBad: map[string]float64{}, lastHeal: map[string]float64{}, Heals: map[string]int{}}
+		firstBad: map[string]float64{}, lastHeal: map[string]float64{}, Heals: map[string]int{},
+		damaged: map[string]float64{}, lastRepair: map[string]float64{}}
 }
 
 func (h *Healer) due(fid string, bad bool, now float64) bool {
@@ -88,10 +92,11 @@ func (h *Healer) restart(api API, fid, why string, log func(string)) bool {
 }
 
 // Check checks replicas (holder side), own repositories (owner side) and _mesh.
-// ownRepos: {folder_id: state of the replicas} of my repositories.
+// ownRepos: {folder_id: state of the replicas} of my repositories; connected: devices reachable
+// right now.
 func (h *Healer) Check(api API, folders map[string]jsonx.Map, log func(string),
 	ownRepos map[string]map[string]model.Replica, nodes model.Nodes,
-	staleConnected []string) []string {
+	connected map[string]bool, staleConnected []string) []string {
 	now := h.Clock()
 	var healed []string
 	ids := make([]string, 0, len(folders))
@@ -135,7 +140,9 @@ func (h *Healer) Check(api API, folders map[string]jsonx.Map, log func(string),
 		}
 		var stuck []string
 		for did, rep := range ownRepos[fid] {
-			if _, holds := nodes[did].Holding[fid]; !rep.Valid && holds {
+			// a device that is off looks the same, but a restart does not help there – and its
+			// cooldown would delay the restart another device needs
+			if _, holds := nodes[did].Holding[fid]; !rep.Valid && holds && connected[did] {
 				stuck = append(stuck, did)
 			}
 		}

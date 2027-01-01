@@ -124,6 +124,7 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 			"folder_id": fid, "slug": src.Slug, "path": src.Path,
 			"label": filepath.Base(src.Path), "copies": src.Copies,
 			"writable": writableDir(src.Path), "size_gb": r.SizeGB, "replicas": replicas,
+			"unavailable": r.Unavailable, "ignore_rules": ignoreRules(src.Path),
 		})
 	}
 	holding := []jsonx.Map{}
@@ -135,7 +136,7 @@ func (a *Agent) updateSnapshot(group config.Group, nodes model.Nodes,
 		}
 		holding = append(holding, jsonx.Map{"folder": f, "owner": owner,
 			"gb": jsonx.Round(float64(h.Bytes)/gb, 6), "state": h.State, "path": h.Path,
-			"pull_errors": h.PullErrors, "heals": a.Healer.Heals[f]})
+			"pull_errors": h.PullErrors, "heals": a.Healer.Heals[f], "missing": h.MissingSince != ""})
 	}
 	for _, f := range sortedKeysV(mine.Kept) { // copy moved, only its old versions are still here
 		owner := "?"

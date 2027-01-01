@@ -77,8 +77,10 @@ func TestLeavingLeavesNoTraces(t *testing.T) {
 	_ = a.Prefs.AddReceived(prefs.Received{ID: "md-repo-sib-x", Path: filepath.Join(src, "FromSib"), Label: "x"})
 	inbox := filepath.Join(cfg, "inbox", "OLD")
 	outbox := filepath.Join(a.S.HoldDir, ".outbox", "OLD")
+	copyOf := filepath.Join(a.S.HoldDir, "md-repo-old-x")
 	_ = os.MkdirAll(inbox, 0o755)
 	_ = os.MkdirAll(outbox, 0o755)
+	_ = os.MkdirAll(copyOf, 0o755)
 	st := LoadState(a.S)
 	st.Founder = true
 	st.InviteCodes = map[string]InviteCode{"c": {}}
@@ -98,7 +100,7 @@ func TestLeavingLeavesNoTraces(t *testing.T) {
 	if a.Mesh.HasGroup() || len(a.Mesh.Removed()) != 0 {
 		t.Fatal("group or removal left")
 	}
-	for _, p := range []string{inbox, outbox} {
+	for _, p := range []string{inbox, outbox, copyOf} {
 		if _, err := os.Stat(p); err == nil {
 			t.Fatal(p, "left")
 		}
@@ -732,7 +734,7 @@ func TestShareOnlyWithOwnDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the share runs in the backed-up folder itself
-	own := a.PlanOwnRepos()
+	own := a.PlanOwnRepos(nil)
 	if len(own) != 1 {
 		t.Fatal(own)
 	}
@@ -868,7 +870,7 @@ func TestNewFolderIsSharedDirectly(t *testing.T) {
 			t.Fatal(fid)
 		}
 	}
-	info := a.PlanOwnRepos()[fid]
+	info := a.PlanOwnRepos(nil)[fid]
 	if info.Path != photos || info.Type != "sendonly" {
 		t.Fatal(info)
 	}
@@ -1118,14 +1120,14 @@ func TestFolderOfferedToAccountAndSharedOnSubscription(t *testing.T) {
 	if e, ok := a.PublishedShares()[fid]; !ok || !reflect.DeepEqual(e.Devices, []string{"PC"}) || e.Name == "" {
 		t.Fatalf("not offered: %+v", e)
 	}
-	if own := a.PlanOwnRepos()[fid]; len(own.Plain) != 0 || own.Type != "sendonly" {
+	if own := a.PlanOwnRepos(nil)[fid]; len(own.Plain) != 0 || own.Type != "sendonly" {
 		t.Fatalf("shared before anyone accepted: %+v", own)
 	}
 	// PC accepts: it lists the folder among its shares
 	pc := r.nodes["PC"]
 	pc.Shares = map[string]model.ShareEntry{fid: {Devices: []string{}}}
 	r.nodes["PC"] = pc
-	if own := a.PlanOwnRepos()[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) || own.Type != "sendreceive" {
+	if own := a.PlanOwnRepos(nil)[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) || own.Type != "sendreceive" {
 		t.Fatalf("not shared after accepting: %+v", own)
 	}
 	if rows := a.ShareRows(r.nodes); len(rows) == 0 || jsonx.Str(rows[0]["kind"]) != "source" {
@@ -1133,13 +1135,13 @@ func TestFolderOfferedToAccountAndSharedOnSubscription(t *testing.T) {
 	}
 	// a stranger listing the folder gets nothing
 	r.nodes["STRANGER"] = model.Node{ID: "STRANGER", Shares: map[string]model.ShareEntry{fid: {}}}
-	if own := a.PlanOwnRepos()[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) {
+	if own := a.PlanOwnRepos(nil)[fid]; !reflect.DeepEqual(own.Plain, []string{"PC"}) {
 		t.Fatalf("stranger subscribed: %+v", own)
 	}
 	// PC stops
 	pc.Shares = nil
 	r.nodes["PC"] = pc
-	if own := a.PlanOwnRepos()[fid]; len(own.Plain) != 0 {
+	if own := a.PlanOwnRepos(nil)[fid]; len(own.Plain) != 0 {
 		t.Fatalf("still shared after stopping: %+v", own)
 	}
 }

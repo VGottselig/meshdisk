@@ -91,7 +91,7 @@ func PrepareAccountDevice(s *config.Settings, p prefs.Data, oldID string, names 
 		storages = append(storages, placement.Storage{Path: x.Path, OfferedGB: 0})
 	}
 	p.Storages, p.DonateGB = storages, 0
-	if err := jsonx.WriteAtomic(filepath.Join(cfg, "settings.json"), p, 0o644); err != nil {
+	if err := jsonx.WriteDurable(filepath.Join(cfg, "settings.json"), p, 0o644); err != nil {
 		return "", "", err
 	}
 	if err := s.SaveSecrets(sec); err != nil {

@@ -119,7 +119,7 @@ func SaveState(s *config.Settings, st State) error {
 	if st.Bootstrap == nil {
 		st.Bootstrap = []reconcile.Bootstrap{}
 	}
-	return jsonx.WriteAtomic(s.StateFile(), st, 0o644)
+	return jsonx.WriteDurable(s.StateFile(), st, 0o644)
 }
 
 // rawStateHasSetup: is there already a saved state with setup_done?

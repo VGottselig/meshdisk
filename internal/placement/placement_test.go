@@ -315,3 +315,34 @@ func anyContains(list []string, sub string) bool {
 	}
 	return false
 }
+
+func TestLostDiskWithCopies(t *testing.T) {
+	list := []model.Node{N("a", Folders("docs")), N("b", Folders()), N("c", Folders()), N("d", Folders())}
+	before := Compute(Nodes(list...), G, Now)
+	var fid string
+	for f := range before.Targets {
+		fid = f
+	}
+	holder := before.Targets[fid][0]
+	with := func(age time.Duration) []string {
+		ns := Nodes(list...)
+		n := ns[holder]
+		n.Holding = map[string]model.Holding{fid: {MissingSince: model.ISO(Now.Add(-age))}}
+		ns[holder] = n
+		return Compute(ns, G, Now).Targets[fid]
+	}
+	if got := with(time.Hour); !reflect.DeepEqual(got, before.Targets[fid]) {
+		t.Fatal("moved too early", got)
+	}
+	if got := with(8 * 24 * time.Hour); contains(got, holder) || len(got) != 2 {
+		t.Fatal("no replacement", got)
+	}
+	// nothing else goes to that device either
+	ns := Nodes(list...)
+	n := ns[holder]
+	n.Holding = map[string]model.Holding{"md-repo-other": {MissingSince: model.ISO(Now.Add(-8 * 24 * time.Hour))}}
+	ns[holder] = n
+	if got := Compute(ns, G, Now).Targets[fid]; contains(got, holder) {
+		t.Fatal("new copy on a lost disk", got)
+	}
+}

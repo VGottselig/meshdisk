@@ -520,3 +520,42 @@ func TestShareReplacesHeldEncryptedCopy(t *testing.T) {
 		t.Fatalf("share not set up: %+v", s)
 	}
 }
+
+// Joined through a device (invite code, emergency card) that has left the group since.
+func TestRemovedBootstrapDeviceIsNotAddedAgain(t *testing.T) {
+	in := base("ME", model.Nodes{}, placement.Placement{})
+	in.Bootstrap = []Bootstrap{{ID: "GONE"}, {ID: "THERE"}}
+	in.ExtDevices = map[string]string{"GONE": "old"}
+	in.Removed = map[string]bool{"GONE": true}
+	p := Make(in)
+	if len(p.Devices) != 1 || p.Devices[0].ID != "THERE" {
+		t.Fatal(p.Devices)
+	}
+	if devs := specs(p)[config.MeshFolderID].Devices; len(devs) != 1 {
+		t.Fatal(devs)
+	}
+}
+
+func TestCopyOnMissingDisk(t *testing.T) {
+	fid := "md-repo-pc-abc"
+	plan := func(targets []string, missing map[string]bool) Plan {
+		return Make(Input{Me: "ME", MeshDir: "/data/mesh", HoldRoots: []string{"/data/hold"},
+			StFolders: map[string]jsonx.Map{fid: folder(fid, Encrypted, "/data/hold/"+fid)},
+			Nodes: model.Nodes{"PC": {ID: "PC", Repos: map[string]model.Repo{fid: {Copies: 1,
+				Replicas: map[string]model.Replica{"NEW": {Pct: 100, Valid: true}}}}}},
+			Placement: map[string][]string{fid: targets}, Owners: map[string]string{fid: "PC"},
+			Missing: missing})
+	}
+	if p := plan([]string{"NEW"}, nil); len(p.Remove) != 1 {
+		t.Fatal("moved copy not released", p)
+	}
+	if p := plan([]string{"NEW"}, map[string]bool{fid: true}); len(p.Remove) != 0 {
+		t.Fatal("the disk may come back", p.Remove)
+	}
+	for _, targets := range [][]string{{"NEW"}, {"ME"}} {
+		p := plan(targets, map[string]bool{fid: false})
+		if len(p.Remove) != 1 || p.Remove[0].DeletePath != "" {
+			t.Fatal("given up", p.Remove)
+		}
+	}
+}
